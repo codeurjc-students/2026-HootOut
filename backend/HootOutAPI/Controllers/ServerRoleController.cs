@@ -1,8 +1,6 @@
-﻿using HootOut.ChatServers.Services;
-using HootOut.Contracts.ChatServers.Dtos;
-using HootOut.Contracts.ChatServers.Requests;
-using HootOut.Contracts.Common;
+﻿using HootOut.Contracts.Common;
 using HootOut.Contracts.Permissions.Dtos;
+using HootOut.Contracts.Permissions.Enums;
 using HootOut.Contracts.Permissions.Requests;
 using HootOut.Contracts.Permissions.Services;
 using HootOut.HootOutAPI.Helpers;
@@ -13,7 +11,7 @@ namespace HootOut.HootOutAPI.Controllers
 {
     [ApiController]
     [Route("api/v1/[controller]")]
-    public class ServerRoleController: ControllerBase
+    public class ServerRoleController : ControllerBase
     {
         private readonly ILogger<ServerRoleController> logger;
         private readonly IPermissionsService permissionsService;
@@ -24,7 +22,7 @@ namespace HootOut.HootOutAPI.Controllers
         {
             this.logger = logger ?? throw new ArgumentNullException(nameof(logger));
             this.permissionsService = permissionsService ?? throw new ArgumentNullException(nameof(permissionsService));
-        } 
+        }
 
         /// <summary>
         /// Create a Server Role
@@ -47,7 +45,7 @@ namespace HootOut.HootOutAPI.Controllers
                (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
            );
         }
-         
+
         /// <summary>
         /// Update a Server Role
         /// </summary>
@@ -91,7 +89,7 @@ namespace HootOut.HootOutAPI.Controllers
                BadRequest,
                (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
            );
-        } 
+        }
 
         /// <summary>
         /// Get a server role
@@ -122,7 +120,7 @@ namespace HootOut.HootOutAPI.Controllers
         /// <param name="serverId"></param>
         /// <param name="ct"></param>
         /// <returns></returns>
-        [HttpGet("/{serverId:guid}/roles")]
+        [HttpGet("{serverId:guid}/roles")]
         public async Task<ActionResult<PageResult<ServerRoleDto>>> GetServerRolesAsync(PageRequest page, [FromRoute] Guid serverId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
@@ -135,7 +133,7 @@ namespace HootOut.HootOutAPI.Controllers
                BadRequest,
                (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
            );
-        } 
+        }
 
         /// <summary>
         /// Add Member to role
@@ -146,7 +144,7 @@ namespace HootOut.HootOutAPI.Controllers
         /// <param name="ct"></param>
         /// <returns></returns>
         [HttpPost("{serverId:guid}/role/{roleId:guid}/member")]
-        public async Task<ActionResult<MemberRoleDto>> AddMemberToRoleAsync([FromBody] AddMemberToRoleRequest request, [FromRoute] Guid serverId, [FromRoute] Guid roleId,  CancellationToken ct)
+        public async Task<ActionResult<MemberRoleDto>> AddMemberToRoleAsync([FromBody] AddMemberToRoleRequest request, [FromRoute] Guid serverId, [FromRoute] Guid roleId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
             if (userId is null)
@@ -158,7 +156,7 @@ namespace HootOut.HootOutAPI.Controllers
                BadRequest,
                (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
            );
-        } 
+        }
 
         /// <summary>
         /// Remove Member From Role 
@@ -168,8 +166,8 @@ namespace HootOut.HootOutAPI.Controllers
         /// <param name="roleId"></param>
         /// <param name="ct"></param>
         /// <returns></returns>
-        [HttpDelete("{serverId:guid}/role/{roleId:guid}/member")]
-        public async Task<ActionResult> RemoveMemberFromRoleAsync([FromRoute] RemoveMemberFromRoleRequest request, [FromRoute] Guid serverId, [FromRoute] Guid roleId, CancellationToken ct)
+        [HttpDelete("{serverId:guid}/role/{roleId:guid}/member/{memberId:guid}")]
+        public async Task<ActionResult> RemoveMemberFromRoleAsync([FromRoute] Guid serverId, [FromRoute] Guid roleId, [FromRoute] Guid memberId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
             if (userId is null)
@@ -177,12 +175,12 @@ namespace HootOut.HootOutAPI.Controllers
 
             return await CommandLaunchHelper.LaunchAsync(
                logger,
-               async () => await permissionsService.RemoveMemberFromRoleAsync(request, serverId, roleId, Guid.Parse(userId), ct),
+               async () => await permissionsService.RemoveMemberFromRoleAsync(serverId, roleId, memberId, Guid.Parse(userId), ct),
                BadRequest,
                (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
            );
         }
-         
+
         /// <summary>
         /// Update Role Permissions  
         /// </summary>
@@ -204,7 +202,7 @@ namespace HootOut.HootOutAPI.Controllers
                BadRequest,
                (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
            );
-        } 
+        }
         /// <summary>
         /// Get User Permissions in a Server
         /// </summary>
@@ -212,7 +210,7 @@ namespace HootOut.HootOutAPI.Controllers
         /// <param name="ct"></param>
         /// <returns></returns>
         [HttpGet("{serverId:guid}/permissions")]
-        public async Task<ActionResult<ServerRoleDto?>> GetUserPermissionsAsync([FromRoute] Guid serverId, CancellationToken ct)
+        public async Task<ActionResult<IEnumerable<ServerPermissionType>>> GetUserPermissionsAsync([FromRoute] Guid serverId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
             if (userId is null)

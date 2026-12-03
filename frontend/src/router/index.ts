@@ -13,6 +13,8 @@ import UserServerInvitations from '@/components/user/settings/UserServerInvitati
 import SentFriendRequests from '@/components/user/settings/friendRequests/SentFriendRequests.vue'
 import ReceivedFriendRequests from '@/components/user/settings/friendRequests/ReceivedFriendRequests.vue'
 import FriendRequestsSettings from '@/components/user/settings/FriendRequestsSettings.vue'
+import RolesSettingsList from '@/components/server/settings/RolesSettingsList.vue'
+import RoleSettingsSections from '@/components/server/settings/roles/RoleSettingsSections.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -103,6 +105,13 @@ const router = createRouter({
               name: 'serverInvitations',
               component: ServerInvitations,
             },
+          ],
+        },
+        {
+          path: 'roles',
+          children: [
+            { path: '', name: 'serverRoles', component: RolesSettingsList },
+            { path: ':roleId', name: 'roleSettings', component: RoleSettingsSections },
           ],
         },
       ],

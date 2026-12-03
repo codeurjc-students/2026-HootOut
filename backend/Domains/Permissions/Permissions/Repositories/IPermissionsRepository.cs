@@ -2,9 +2,6 @@
 using HootOut.Contracts.Permissions.Dtos;
 using HootOut.Contracts.Permissions.Enums;
 using HootOut.Permissions.Entities;
-using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace HootOut.Permissions.Repositories
 {

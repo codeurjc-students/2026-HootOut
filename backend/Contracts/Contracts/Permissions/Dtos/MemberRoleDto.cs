@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace HootOut.Contracts.Permissions.Dtos
+﻿namespace HootOut.Contracts.Permissions.Dtos
 {
     public class MemberRoleDto
     {

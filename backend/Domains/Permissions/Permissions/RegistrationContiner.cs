@@ -2,9 +2,6 @@
 using HootOut.Contracts.Permissions.Services;
 using HootOut.Infraestructure.DI;
 using HootOut.Permissions.Services;
-using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace HootOut.Permissions
 {

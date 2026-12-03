@@ -1,5 +1,5 @@
 import type { UploadFileResponse } from '@/types'
-import { getBlob, post } from '../common/api/ApiService'
+import { post } from '../common/api/ApiService'
 
 const MediaFileService = {
   uploadFile: async function (file: File | null): Promise<UploadFileResponse | undefined> {

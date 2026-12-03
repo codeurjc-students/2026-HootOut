@@ -14,7 +14,7 @@
 - All messages will have the username, the profile picture, the local time when the message was stored on the server and the message content. (done)
 - Messages can include text, pictures, GIFs, videos, audio files, and documents. The user will be able to download them. (done)
 - Messages composed of text, pictures, GIFs, videos or audio will be displayed on the applications. (done)
-- Users will have a connection status. These statuses are connected or disconnected. Users will be able to see friend and Server members status.
+- Users will have a connection status. These statuses are connected or disconnected. Users will be able to see friend and Server members status. (done)
 - Messages sent on a Channel will be sent to all the Server members with status connected. (done)
 - When a disconnected user connects, it will receive the last messages of a Server. After that, the user will be able to fetch older messages in a paginated way. (done)
 

@@ -1,6 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
-
-namespace HootOut.Contracts.Permissions.Requests
+﻿namespace HootOut.Contracts.Permissions.Requests
 {
     public sealed record RemoveMemberFromRoleRequest
     {

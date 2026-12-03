@@ -2,9 +2,7 @@
 using HootOut.Contracts.Permissions.Dtos;
 using HootOut.Contracts.Permissions.Enums;
 using HootOut.Contracts.Permissions.Requests;
-using System;
-using System.Collections.Generic;
-using System.Text;
+using System.Data.Common;
 
 namespace HootOut.Contracts.Permissions.Services
 {
@@ -17,9 +15,10 @@ namespace HootOut.Contracts.Permissions.Services
         Task<PageResult<ServerRoleDto>> GetServerRolesAsync(PageRequest request, Guid serverId, Guid userId, CancellationToken ct);
 
         Task<MemberRoleDto> AddMemberToRoleAsync(AddMemberToRoleRequest request, Guid serverId, Guid roleId, Guid userId, CancellationToken ct);
-        Task RemoveMemberFromRoleAsync(RemoveMemberFromRoleRequest request, Guid serverId, Guid roleId, Guid userId, CancellationToken ct);
+        Task RemoveMemberFromRoleAsync(Guid serverId, Guid roleId, Guid memberId, Guid userId, CancellationToken ct);
         Task<IEnumerable<RolePermissionDto>> UpdateRolePermissionsAsync(UpdateRolePermissionsRequest request, Guid serverId, Guid roleId, Guid userId, CancellationToken ct);
         Task<IEnumerable<ServerPermissionType>> GetUserPermissionsInServerByIdAsync(Guid serverId, Guid userId, CancellationToken ct);
+
         /// <summary>
         /// Throws a Forbidden exception if the user doesn't have the permission in the server
         /// </summary>
@@ -39,6 +38,7 @@ namespace HootOut.Contracts.Permissions.Services
         /// <param name="permission"></param>
         /// <param name="ct"></param>
         /// <returns></returns>
-        Task<bool> UserHasPermissionAsync(Guid serverId, Guid userId, ServerPermissionType permission, CancellationToken ct);
+        Task<bool> UserHasPermissionAsync(Guid serverId, Guid userId, ServerPermissionType permission, CancellationToken ct); 
+        Task CreateDefaultServerRoles(Guid serverId, Guid memberId, DbTransaction tx,  CancellationToken ct);
     }
 }

@@ -58,11 +58,7 @@ then
 		CONSTRAINT fk_server_role_id FOREIGN KEY ("ServerRoleId") REFERENCES "HootOut"."ServerRole" ("Id")
 	);
 
-end if;  
-
-CREATE UNIQUE INDEX IF NOT EXISTS ux_role_permission_active
-ON "HootOut"."RolePermission" ("ServerRoleId", "Permission")
-WHERE "Deleted" = false;
+end if;
 
 -- MEMBER ROLE TABLE ---------------------------------------------------------------
 ----------------------------------------------------------------------------------

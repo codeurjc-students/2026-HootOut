@@ -1,9 +1,5 @@
-﻿using HootOut.Contracts.Friends.Dtos;
-using HootOut.Contracts.Permissions.Dtos;
+﻿using HootOut.Contracts.Permissions.Dtos;
 using HootOut.Permissions.Entities;
-using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace HootOut.Permissions.Mappers
 {

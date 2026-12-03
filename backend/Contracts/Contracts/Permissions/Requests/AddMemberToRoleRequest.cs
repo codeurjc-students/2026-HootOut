@@ -2,6 +2,6 @@
 {
     public sealed record AddMemberToRoleRequest
     {
-       public Guid ServerMemberId { get; set; }
+        public Guid ServerMemberId { get; set; }
     }
 }

@@ -2,9 +2,7 @@
 using HootOut.CommonDomain.Persistence;
 using HootOut.Contracts.Common.Saver;
 using HootOut.Permissions.Entities;
-using System;
-using System.Collections.Generic;
-using System.Text;
+using System.Data.Common;
 
 namespace HootOut.PostgreSQL.Savers.Permissions
 {
@@ -24,15 +22,7 @@ namespace HootOut.PostgreSQL.Savers.Permissions
 
             try
             {
-                await conn.ExecuteAsync(
-                   new CommandDefinition("""
-                INSERT INTO "HootOut"."ServerRole" ("Id", "Name", "ChatServerId", "Type", "Deleted", "CreatedAt", "ModifiedAt") 
-                   VALUES (@Id, @Name, @ChatServerId, @Type, @Deleted, @CreatedAt, @ModifiedAt)
-                ON CONFLICT ("Id") DO UPDATE
-                       SET "Name" = @Name,
-                           "ModifiedAt" = @ModifiedAt
-               """, item, tx, cancellationToken: ct));
-
+                await SaveAsync(item, tx, ct); 
                 await tx.CommitAsync(ct);
             }
             catch (Exception ex)
@@ -40,6 +30,18 @@ namespace HootOut.PostgreSQL.Savers.Permissions
                 var msg = $"Error while trying to save Server Role {item.Id}";
                 throw new Exception(msg, ex);
             }
+        }
+
+        public async Task SaveAsync(ServerRole item, DbTransaction tx, CancellationToken ct = default)
+        {  
+            await tx.Connection!.ExecuteAsync(
+                new CommandDefinition("""
+            INSERT INTO "HootOut"."ServerRole" ("Id", "Name", "ChatServerId", "Type", "Deleted", "CreatedAt", "ModifiedAt") 
+                VALUES (@Id, @Name, @ChatServerId, @Type, @Deleted, @CreatedAt, @ModifiedAt)
+            ON CONFLICT ("Id") DO UPDATE
+                    SET "Name" = @Name,
+                        "ModifiedAt" = @ModifiedAt
+            """, item, tx, cancellationToken: ct));  
         }
 
         public async Task DeleteAsync(ServerRole item, CancellationToken ct = default)

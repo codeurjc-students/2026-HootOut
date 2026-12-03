@@ -11,6 +11,7 @@ using HootOut.Permissions.Entities;
 using HootOut.Permissions.Mappers;
 using HootOut.Permissions.Repositories;
 using System.Data;
+using System.Data.Common;
 
 namespace HootOut.Permissions.Services
 {
@@ -18,15 +19,18 @@ namespace HootOut.Permissions.Services
     {
         private readonly ISaver<ServerRole> serverRoleSaver;
         private readonly ISaver<MemberRole> memberRoleSaver;
+        private readonly ISaver<RolePermission> permissionsSaver;
         private readonly IPermissionsRepository permissionsRepository;
 
         public PermissionsService(
             ISaver<ServerRole> serverRoleSaver,
             ISaver<MemberRole> memberRoleSaver,
+            ISaver<RolePermission> permissionsSaver,
             IPermissionsRepository permissionsRepository)
         {
             this.serverRoleSaver = serverRoleSaver ?? throw new ArgumentNullException(nameof(serverRoleSaver));
             this.memberRoleSaver = memberRoleSaver ?? throw new ArgumentNullException(nameof(memberRoleSaver));
+            this.permissionsSaver = permissionsSaver ?? throw new ArgumentNullException(nameof(permissionsSaver));
             this.permissionsRepository = permissionsRepository ?? throw new ArgumentNullException(nameof(permissionsRepository));
         }
 
@@ -174,7 +178,7 @@ namespace HootOut.Permissions.Services
             return memberRole.ToDto();
         }
 
-        public async Task RemoveMemberFromRoleAsync(RemoveMemberFromRoleRequest request, Guid serverId, Guid roleId, Guid userId, CancellationToken ct)
+        public async Task RemoveMemberFromRoleAsync(Guid serverId, Guid roleId, Guid memberId, Guid userId, CancellationToken ct)
         {
             await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.ModifyRoles, ct);
 
@@ -188,7 +192,7 @@ namespace HootOut.Permissions.Services
 
             await ValidateUserCanModifyRole(serverId, userId, role, ct);
 
-            var memberRole = await permissionsRepository.GetMemberRoleByMemberId(role.Id, request.ServerMemberId, ct);
+            var memberRole = await permissionsRepository.GetMemberRoleByMemberId(role.Id, memberId, ct);
             if (memberRole == null)
             {
                 throw new ValidationException(new[] { new ValidationFailure("Member", "The member is not part of this role") });
@@ -256,6 +260,42 @@ namespace HootOut.Permissions.Services
                     throw new ForbiddenException("Cannot modify this role");
                 }
             }
+        }
+
+        public async Task CreateDefaultServerRoles(Guid serverId, Guid memberId, DbTransaction tx, CancellationToken ct)
+        {
+            // Admin role
+            var adminRole = Persistable.CreateNew<ServerRole>();
+            adminRole.Name = "Admin";
+            adminRole.ChatServerId = serverId;
+            adminRole.Type = ServerRoleType.Admin;
+            await serverRoleSaver.SaveAsync(adminRole, tx, ct);
+
+            // Default role
+            var defaultRole = Persistable.CreateNew<ServerRole>();
+            defaultRole.Name = "Member";
+            defaultRole.ChatServerId = serverId;
+            defaultRole.Type = ServerRoleType.Default;
+            await serverRoleSaver.SaveAsync(defaultRole, tx, ct);
+
+            // Default role permission
+            var rolePermission = Persistable.CreateNew<RolePermission>();
+            rolePermission.ServerRoleId = defaultRole.Id;
+            rolePermission.Permission = ServerPermissionType.SendMessages;
+            await permissionsSaver.SaveAsync(rolePermission, tx, ct); 
+
+            // Admin member
+            var adminMember = Persistable.CreateNew<MemberRole>();
+            adminMember.ServerMemberId = memberId;
+            adminMember.ServerRoleId = adminRole.Id;
+            await memberRoleSaver.SaveAsync(adminMember, tx, ct);
+
+            // Default member 
+            var defaultMember = Persistable.CreateNew<MemberRole>();
+            defaultMember.ServerMemberId = memberId;
+            defaultMember.ServerRoleId = defaultRole.Id;
+            await memberRoleSaver.SaveAsync(defaultMember, tx, ct);
+
         }
     }
 }

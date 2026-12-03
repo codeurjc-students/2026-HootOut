@@ -165,8 +165,6 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
                 HttpMethod.Post, "/api/v1/chatServers", new CreateChatServerRequest { Name = "", Description = description }, auth!.AccessToken!, ct);
 
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-            var error = await response.Content.ReadFromJsonAsync<object[]>(ct);
-            Console.Write(error?.ToString());
         }
 
         [Fact]

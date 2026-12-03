@@ -32,6 +32,9 @@ namespace HootOut.CommonIntegrationTests.PostgreSQL
             await conn.ExecuteAsync("""TRUNCATE TABLE "HootOut"."FriendRelation" CASCADE;""");
             await conn.ExecuteAsync("""TRUNCATE TABLE "HootOut"."DirectConversation" CASCADE;""");
             await conn.ExecuteAsync("""TRUNCATE TABLE "HootOut"."ChatConversation" CASCADE;""");
+            await conn.ExecuteAsync("""TRUNCATE TABLE "HootOut"."ServerRole" CASCADE;""");
+            await conn.ExecuteAsync("""TRUNCATE TABLE "HootOut"."MemberRole" CASCADE;""");
+            await conn.ExecuteAsync("""TRUNCATE TABLE "HootOut"."RolePermission" CASCADE;""");
         }
     }
 }

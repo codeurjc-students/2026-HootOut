@@ -4,12 +4,14 @@ using HootOut.ChatServers.Entities;
 using HootOut.ChatServers.Mappers;
 using HootOut.ChatServers.Repositories;
 using HootOut.CommonDomain.FileStorage;
+using HootOut.CommonDomain.Persistence;
 using HootOut.Contracts.ChatServers.Dtos;
 using HootOut.Contracts.ChatServers.Requests;
 using HootOut.Contracts.ChatServers.Services;
 using HootOut.Contracts.Common;
 using HootOut.Contracts.Common.Enums;
 using HootOut.Contracts.Common.Saver;
+using HootOut.Contracts.Permissions.Services;
 using HootOut.Contracts.Users.Dtos;
 using HootOut.Contracts.Users.Services;
 
@@ -25,6 +27,8 @@ namespace HootOut.ChatServers.Services
         private readonly IServerInvitationRepository invitationRepository;
         private readonly IUserService userService;
         private readonly IMediaUrlService mediaUrlService;
+        private readonly IPersistenceProvider provider;
+        private readonly IPermissionsService permissionsService;
 
         public ChatServerService(
             ISaver<ChatServer> serverSaver,
@@ -34,7 +38,9 @@ namespace HootOut.ChatServers.Services
             IUserService userService,
             IServerInvitationRepository invitationRepository,
             IServerMemberRepository memberRepository,
-            IMediaUrlService mediaUrlService
+            IMediaUrlService mediaUrlService,
+            IPersistenceProvider provider,
+            IPermissionsService permissionsService
             )
         {
             this.serverSaver = serverSaver ?? throw new ArgumentNullException(nameof(serverSaver));
@@ -45,6 +51,8 @@ namespace HootOut.ChatServers.Services
             this.invitationRepository = invitationRepository ?? throw new ArgumentNullException(nameof(invitationRepository));
             this.memberRepository = memberRepository ?? throw new ArgumentNullException(nameof(memberRepository));
             this.mediaUrlService = mediaUrlService ?? throw new ArgumentException(nameof(mediaUrlService));
+            this.provider = provider ?? throw new ArgumentNullException(nameof(provider));
+            this.permissionsService = permissionsService ?? throw new ArgumentNullException(nameof(permissionsService));
         }
 
         public async Task<ChatServerDto> CreateChatServerAsync(CreateChatServerRequest request, Guid ownerId, CancellationToken ct = default)
@@ -53,6 +61,9 @@ namespace HootOut.ChatServers.Services
 
             request.Validate();
 
+            await using var conn = await provider.OpenConnectionAsync(ct);
+            await using var tx = await conn.BeginTransactionAsync(ct);
+
             var newServer = Persistable.CreateNew<ChatServer>();
 
             newServer.Name = request.Name;
@@ -60,13 +71,17 @@ namespace HootOut.ChatServers.Services
             newServer.ProfilePictureId = request.ProfilePictureId;
             newServer.OwnerId = ownerId;
 
-            await serverSaver.SaveAsync(newServer, ct);
+            await serverSaver.SaveAsync(newServer, tx, ct);
 
             var member = Persistable.CreateNew<ServerMember>();
             member.ChatServerId = newServer.Id;
             member.UserId = ownerId;
 
-            await memberSaver.SaveAsync(member, ct);
+            await memberSaver.SaveAsync(member, tx, ct);
+             
+            await permissionsService.CreateDefaultServerRoles(newServer.Id, member.Id, tx, ct);
+
+            await tx.CommitAsync(ct);
 
             var server = newServer.ToDto();
 

@@ -1,20 +1,12 @@
 ﻿using Dapper;
 using HootOut.CommonDomain.Persistence;
 using HootOut.Contracts.Common;
-using HootOut.Contracts.Common.Enums;
 using HootOut.Contracts.Common.Saver;
-using HootOut.Contracts.Friends.Dtos;
 using HootOut.Contracts.Permissions.Dtos;
 using HootOut.Contracts.Permissions.Enums;
-using HootOut.Contracts.Permissions.Requests;
 using HootOut.Permissions.Entities;
 using HootOut.Permissions.Repositories;
 using HootOut.PostgreSQL.Helpers;
-using HootOut.Users.Entities;
-using System;
-using System.Collections.Generic;
-using System.Text;
-using System.Xml.Linq;
 
 namespace HootOut.PostgreSQL.Repositories.Permissions
 {
@@ -39,7 +31,7 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
         {
             { "createdat", """m."CreatedAt" """ },
             { "type", """ m."Type" """ },
-            { "name", """ lower(u."Name") COLLATE "es-x-icu" """ },
+            { "name", """ lower(m."Name") COLLATE "es-x-icu" """ },
         };
 
         public async Task<ServerRoleDto?> GetServerRoleByServerIdAndName(Guid serverId, string name, CancellationToken ct)
@@ -50,7 +42,7 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
                 $"""
                 SELECT {ServerRoleColumns} 
                 FROM "HootOut"."ServerRole" m
-                WHERE lower(m."Name") = lower(@Name) AND m."ChatServerId" = @ChatServerId AND m."Deleted" = FALSE
+                WHERE lower(m."Name") = lower(@Name) AND m."ChatServerId" = @ChatServerId AND m."Deleted" = FALSE;
                 """,
                 new { Name = name, ChatServerId = serverId }, cancellationToken: ct));
         }
@@ -63,7 +55,7 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
                $"""
                 SELECT {ServerRoleColumns}
                 FROM "HootOut"."ServerRole" m 
-                WHERE m."Id" = @RoleId AND m."ChatServerId" = @ChatServerId AND m."Deleted" = FALSE
+                WHERE m."Id" = @RoleId AND m."ChatServerId" = @ChatServerId AND m."Deleted" = FALSE;
                 """,
                new { RoleId = roleId, ChatServerId = serverId }, cancellationToken: ct));
         }
@@ -77,9 +69,7 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
                 sort = serverRolesSortColumns["createdat"];
             }
 
-            var serverRolesFrom = """
-                FROM "HootOut"."ServerRoles" m
-                """;
+            var serverRolesFrom = """ FROM "HootOut"."ServerRole" m """;
 
             var serverRolesWhere = """ WHERE m."ChatServerId" = @ChatServerId AND m."Deleted" = FALSE """;
 
@@ -120,8 +110,10 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
                 FROM "HootOut"."RolePermission" m
                 INNER JOIN "HootOut"."ServerRole" role
                     ON m."ServerRoleId" = role."Id" AND role."ChatServerId" = @ChatServerId AND role."Deleted" = FALSE
+                INNER JOIN "HootOut"."MemberRole" mr
+                    ON mr."ServerRoleId" = role."Id" AND mr."Deleted" = FALSE
                 INNER JOIN "HootOut"."ServerMember" member
-                    ON member."Id" = role."ServerMemberId" AND m."Id" = m."ServerMemberId" AND m."UserId" = @UserId AND member."Deleted" = FALSE
+                   ON member."Id" = mr."ServerMemberId" AND member."UserId" = @UserId AND member."Deleted" = FALSE;
                 """,
                 new { ChatServerId = serverId, UserId = userId }, cancellationToken: ct)) ?? [];
         }
@@ -135,7 +127,7 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
                 SELECT {RolePermissionColumns}
                 FROM "HootOut"."RolePermission" m
                 INNER JOIN "HootOut"."ServerRole" role
-                    ON m."ServerRoleId" = role."Id" AND role."Id" = @RoleId AND role."Deleted" = FALSE
+                    ON m."ServerRoleId" = role."Id" AND role."Id" = @RoleId AND role."Deleted" = FALSE;
                 """,
                 new { RoleId = roleId }, cancellationToken: ct)) ?? [];
         }
@@ -158,7 +150,7 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
             await conn.ExecuteAsync(new CommandDefinition(
                """
                 INSERT INTO "HootOut"."RolePermission" ("Id", "Permission", "RolePermissionId", "CreatedAt", "ModifiedAt")
-                VALUES (@Id, @Permission, @RolePermissionId, @CreatedAt, @ModifiedAt)
+                VALUES (@Id, @Permission, @RolePermissionId, @CreatedAt, @ModifiedAt);
                 """,
                addPermissionsEntities, tx, cancellationToken: ct));
 
@@ -167,7 +159,7 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
             await conn.ExecuteAsync(new CommandDefinition(
                """
                 DELETE FROM "HootOut"."RolePermission" m
-                WHERE m."RoleId" = @RoleId AND m."Permission" IN @RemovePermissions
+                WHERE m."RoleId" = @RoleId AND m."Permission" IN @RemovePermissions;
                 """,
                new { RoleId = roleId }, tx, cancellationToken: ct));
 
@@ -185,9 +177,9 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
                 SELECT COUNT(m."Id")
                 FROM "HootOut"."MemberRole" m
                 INNER JOIN "HootOut"."ServerMember" member
-                    ON member."ChatServerId" = @ServerId AND member."Id" = m."ServerMemberId" AND member."UserId" = @UserId AND member."Deleted" = FALSE
+                    ON member."ChatServerId" = @ChatServerId AND member."Id" = m."ServerMemberId" AND member."UserId" = @UserId AND member."Deleted" = FALSE
                 INNER JOIN "HootOut"."ServerRole" role
-                    ON m."ServerRoleId" = role."Id" AND role."Type" = @AdminType AND role."Deleted" = FALSE
+                    ON m."ServerRoleId" = role."Id" AND role."Type" = @AdminType AND role."Deleted" = FALSE;
                 """, new { ChatServerId = serverId, UserId = userId, AdminType = ServerRoleType.Admin }, cancellationToken: ct));
             return rows > 0;
         }
@@ -200,7 +192,7 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
                 $"""
                 SELECT {MemberRoleColumns}
                 FROM "HootOut"."MemberRole" m
-                WHERE m."ServerRoleId" = @RoleId AND m."ServerMemberId" = @MemberId AND m."Deleted" = FALSE
+                WHERE m."ServerRoleId" = @RoleId AND m."ServerMemberId" = @MemberId AND m."Deleted" = FALSE;
                 """,
                 new { RoleId = roleId, MemberId = memberId }, cancellationToken: ct));
         }

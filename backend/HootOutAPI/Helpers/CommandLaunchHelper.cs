@@ -124,11 +124,11 @@ namespace HootOut.HootOutAPI.Helpers
             return badRequest(ex.Message);
         }
 
-        private static ActionResult ForbiddenResponse(ILogger logger, ForbiddenException ex)
+        private static ObjectResult ForbiddenResponse(ILogger logger, ForbiddenException ex)
         {
             if (logger.IsEnabled(LogLevel.Information))
                 logger.LogInformation(ex, "Forbidden Exception");
-            return new ObjectResult(ex)
+            return new ObjectResult(ex.Message)
             {
                 StatusCode = StatusCodes.Status403Forbidden
             };

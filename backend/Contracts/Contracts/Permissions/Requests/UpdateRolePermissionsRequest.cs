@@ -1,5 +1,4 @@
-﻿using HootOut.Contracts.Permissions.Dtos;
-using HootOut.Contracts.Permissions.Enums;
+﻿using HootOut.Contracts.Permissions.Enums;
 
 namespace HootOut.Contracts.Permissions.Requests
 {
