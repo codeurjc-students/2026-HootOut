@@ -8,7 +8,6 @@ using HootOut.Contracts.ChatServers.Services;
 using HootOut.Contracts.Common;
 using HootOut.Contracts.Common.Presence;
 using Microsoft.Extensions.Logging;
-using System.Globalization;
 
 namespace HootOut.ChatServers.Services
 {
@@ -67,7 +66,7 @@ namespace HootOut.ChatServers.Services
                 {
                     member.ProfilePicture.Url = await mediaUrlService.GetViewUrlAsync(member.ProfilePicture.MediaFileId, member.ProfilePicture.ContentType, member.ProfilePicture.FileName) ?? "";
                 }
-            } 
+            }
 
             return new OnlineServerMembersDto { Items = members, Total = onlineIds.Count };
         }
@@ -83,7 +82,7 @@ namespace HootOut.ChatServers.Services
                 ? request with { SortBy = DefaultOfflineSort }
                 : request;
 
-            var members = await memberRepository.GetServerMemberDtosAsync(serverId, sorted, onlineIds, ct); 
+            var members = await memberRepository.GetServerMemberDtosAsync(serverId, sorted, onlineIds, ct);
             foreach (var member in members.Items)
             {
                 if (member.ProfilePicture != null)

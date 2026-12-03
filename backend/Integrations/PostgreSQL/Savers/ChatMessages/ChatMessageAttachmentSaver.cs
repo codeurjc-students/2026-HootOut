@@ -36,8 +36,7 @@ namespace HootOut.PostgreSQL.Savers.ChatMessages
             {
                 var msg = $"Error while trying to save message attachments of message {items.FirstOrDefault()?.MessageId}";
                 throw new Exception(msg, ex);
-            }
-
+            } 
         }
     }
 }

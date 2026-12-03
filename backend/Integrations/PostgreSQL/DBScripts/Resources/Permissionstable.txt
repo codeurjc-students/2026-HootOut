@@ -1,0 +1,95 @@
+﻿DO $$
+BEGIN
+
+if NOT EXISTS  (
+SELECT  schema_name
+FROM	information_schema.schemata
+WHERE	schema_name = 'HootOut' )
+then 
+	CREATE SCHEMA "HootOut";
+end if;
+
+end $$; 
+
+
+-- SERVER ROLE TABLE ---------------------------------------------------------------
+----------------------------------------------------------------------------------
+
+DO $$ 
+BEGIN
+if NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.TABLES
+				WHERE TABLE_SCHEMA = 'HootOut'
+				AND   TABLE_NAME = 'ServerRole')
+then
+	CREATE TABLE "HootOut"."ServerRole"(
+		"Id" UUID NOT NULL PRIMARY KEY ,
+		"Name" TEXT NOT NULL,
+		"ChatServerId" UUID NOT NULL,
+		"Type" smallint NOT NULL DEFAULT 10 CHECK ("Type" IN (10, 20, 30)),
+		"Deleted" boolean NOT NULL DEFAULT false,
+		"CreatedAt" timestamptz  NOT NULL,
+		"ModifiedAt" timestamptz NOT NULL,
+		CONSTRAINT fk_chat_server_id FOREIGN KEY ("ChatServerId") REFERENCES "HootOut"."ChatServer" ("Id")
+	);
+
+end if;  
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_server_role_system_type
+ON "HootOut"."ServerRole" ("ChatServerId", "Type")
+WHERE "Deleted" = false AND "Type" IN (20, 30);
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_server_role_name
+ON "HootOut"."ServerRole" ("ChatServerId", lower("Name"))
+WHERE "Deleted" = false;
+
+-- ROLE PERMISSION TABLE ---------------------------------------------------------------
+----------------------------------------------------------------------------------
+ 
+if NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.TABLES
+				WHERE TABLE_SCHEMA = 'HootOut'
+				AND   TABLE_NAME = 'RolePermission')
+then
+	CREATE TABLE "HootOut"."RolePermission"(
+		"Id" UUID NOT NULL PRIMARY KEY , 
+		"ServerRoleId" UUID NOT NULL,
+		"Permission" smallint NOT NULL CHECK ("Permission" IN (10, 20, 30, 40, 50, 60, 70, 80, 90)), 
+		"CreatedAt" timestamptz  NOT NULL,
+		"ModifiedAt" timestamptz NOT NULL,
+		CONSTRAINT fk_server_role_id FOREIGN KEY ("ServerRoleId") REFERENCES "HootOut"."ServerRole" ("Id")
+	);
+
+end if;  
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_role_permission_active
+ON "HootOut"."RolePermission" ("ServerRoleId", "Permission")
+WHERE "Deleted" = false;
+
+-- MEMBER ROLE TABLE ---------------------------------------------------------------
+----------------------------------------------------------------------------------
+
+if NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.TABLES
+				WHERE TABLE_SCHEMA = 'HootOut'
+				AND   TABLE_NAME = 'MemberRole')
+then
+	CREATE TABLE "HootOut"."MemberRole"(
+		"Id" UUID NOT NULL PRIMARY KEY , 
+		"ServerMemberId" UUID NOT NULL,
+		"ServerRoleId" UUID NOT NULL,
+		"Deleted" boolean NOT NULL DEFAULT false,
+		"CreatedAt" timestamptz  NOT NULL,
+		"ModifiedAt" timestamptz NOT NULL,
+		CONSTRAINT fk_server_role_id FOREIGN KEY ("ServerRoleId") REFERENCES "HootOut"."ServerRole" ("Id"),
+		CONSTRAINT fk_server_member_id FOREIGN KEY ("ServerMemberId") REFERENCES "HootOut"."ServerMember" ("Id")
+	);
+
+end if; 
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_member_role_active
+ON "HootOut"."MemberRole" ("ServerMemberId", "ServerRoleId")
+WHERE "Deleted" = false;
+ 
+CREATE INDEX IF NOT EXISTS ix_member_role_role
+ON "HootOut"."MemberRole" ("ServerRoleId")
+WHERE "Deleted" = false;
+
+end $$; 

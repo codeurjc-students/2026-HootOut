@@ -9,6 +9,7 @@ using HootOut.Contracts.Common.Saver;
 using HootOut.Friends.Repositories;
 using HootOut.Infraestructure.DI;
 using HootOut.MediaFiles.Repositories;
+using HootOut.Permissions.Repositories;
 using HootOut.PostgreSQL.Dapper;
 using HootOut.PostgreSQL.DBScripts;
 using HootOut.PostgreSQL.Repositories.ChatChannels;
@@ -17,6 +18,7 @@ using HootOut.PostgreSQL.Repositories.ChatMessages;
 using HootOut.PostgreSQL.Repositories.ChatServers;
 using HootOut.PostgreSQL.Repositories.Friends;
 using HootOut.PostgreSQL.Repositories.MediaFiles;
+using HootOut.PostgreSQL.Repositories.Permissions;
 using HootOut.PostgreSQL.Repositories.Users;
 using HootOut.PostgreSQL.Services;
 using HootOut.Users.Repositories;
@@ -55,6 +57,7 @@ namespace HootOut.PostgreSQL
             builder.RegisterType<FriendRelationRepository>().As<IFriendRelationRepository>().SingleInstance();
             builder.RegisterType<ChatConversationRepository>().As<IChatConversationsRepository>().SingleInstance();
             builder.RegisterType<DirectConversationsRepository>().As<IDirectConversationsRepository>().SingleInstance();
+            builder.RegisterType<PermissionsRepository>().As<IPermissionsRepository>().SingleInstance();
         }
     }
 }

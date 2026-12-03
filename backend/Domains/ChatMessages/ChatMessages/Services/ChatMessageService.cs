@@ -13,7 +13,6 @@ using HootOut.Contracts.ChatServers.Services;
 using HootOut.Contracts.Common;
 using HootOut.Contracts.Common.Saver;
 using HootOut.Contracts.Friends.Services;
-using HootOut.Contracts.Users.Dtos;
 
 namespace HootOut.ChatMessages.Services
 {
@@ -60,7 +59,7 @@ namespace HootOut.ChatMessages.Services
                 var authorPicture = message?.Author?.ProfilePicture;
                 if (authorPicture != null)
                 {
-                    authorPicture.Url = await mediaUrlService.GetViewUrlAsync(authorPicture.MediaFileId, authorPicture.ContentType, authorPicture.FileName) ?? ""; 
+                    authorPicture.Url = await mediaUrlService.GetViewUrlAsync(authorPicture.MediaFileId, authorPicture.ContentType, authorPicture.FileName) ?? "";
                 }
             }
 

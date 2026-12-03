@@ -22,6 +22,7 @@
     <ProjectReference Include="..\..\Domains\Conversations\Conversations\ChatConversations.csproj" />
     <ProjectReference Include="..\..\Domains\Friends\Friends\Friends.csproj" />
     <ProjectReference Include="..\..\Domains\MediaFile\MediaFile\MediaFiles.csproj" />
+    <ProjectReference Include="..\..\Domains\Permissions\Permissions\Permissions.csproj" />
     <ProjectReference Include="..\..\Domains\Users\Users.csproj" />
     <ProjectReference Include="..\..\Infraestructure\Infraestructure\Infraestructure.csproj" />
   </ItemGroup>

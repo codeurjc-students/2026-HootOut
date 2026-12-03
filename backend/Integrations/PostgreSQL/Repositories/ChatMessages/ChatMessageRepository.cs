@@ -78,7 +78,7 @@ namespace HootOut.PostgreSQL.Repositories.ChatMessages
                         m = message;
                         m.Author = author;
 
-                        if (m.Author != null && profilePicture!= null)
+                        if (m.Author != null && profilePicture != null)
                         {
                             m.Author.ProfilePicture = profilePicture;
                         }

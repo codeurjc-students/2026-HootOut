@@ -99,7 +99,8 @@ namespace HootOut.PostgreSQL.Repositories.ChatServers
                 Take = request.Size + 1,
             }, cancellationToken: ct));
 
-            var members = multi.Read<ServerMemberDto, PictureDto?, ServerMemberDto>((member, picture) => {
+            var members = multi.Read<ServerMemberDto, PictureDto?, ServerMemberDto>((member, picture) =>
+            {
                 if (picture != null) member.ProfilePicture = picture;
                 return member;
             }, splitOn: "MediaFileId").ToList();

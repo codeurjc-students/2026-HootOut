@@ -4,7 +4,6 @@ using HootOut.Contracts.ChatServers.Services;
 using HootOut.Contracts.Common;
 using HootOut.HootOutAPI.Helpers;
 using Microsoft.AspNetCore.Mvc;
-using System.Globalization;
 using System.Security.Claims;
 
 namespace HootOut.HootOutAPI.Controllers
