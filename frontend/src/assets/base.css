@@ -241,3 +241,36 @@
   line-height: 1.4;
   pointer-events: none;
 }
+
+/* Settings responsive menus */
+
+.settings-container {
+  max-height: calc(100vh - var(--navbar-height));
+  height: calc(100vh - var(--navbar-height));
+}
+
+.settings-view {
+  max-height: calc(100vh - var(--navbar-height));
+}
+
+.settings-side-bar {
+  max-height: calc(100vh - var(--navbar-height));
+}
+
+@media (width < 520px) {
+  .settings-container.settings-view {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-container.settings-list {
+    grid-template-columns: 80px 1fr;
+  }
+
+  .settings-side-bar.settings-view {
+    display: none;
+  }
+
+  .settings-view.settings-list {
+    display: none;
+  }
+}

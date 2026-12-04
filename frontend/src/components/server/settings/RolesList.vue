@@ -35,7 +35,7 @@
 
 <template>
   <div class="h-full w-full background-primary p-0 md:border-1 md:background-soft md:p-4">
-    <GoBackLink class="p-2 text-sm font-semibold" :to="{ name: 'serverMembers' }">
+    <GoBackLink class="p-2 text-sm font-semibold" :to="{ name: 'serverSettings' }">
       Roles:
     </GoBackLink>
     <h2 class="px-4 pt-0 pb-2 text-sm font-semibold md:hidden">Roles:</h2>
@@ -59,7 +59,7 @@
         <template v-slot:actions="{ row }">
           <div class="flex justify-center gap-2">
             <RouterLink
-              :to="{ name: 'roleSettings', params: { roleId: row.id } }"
+              :to="{ name: 'roleSettingsSections', params: { roleId: row.id } }"
               class="pointer button-action py-1!"
             >
               Edit

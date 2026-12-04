@@ -10,6 +10,8 @@ const ServerRoleTypeDict: Record<ServerRoleType, string> = {
   30: 'Admin',
 }
 
+export const ServerRoleTypeMapper = (type: ServerRoleType): string => ServerRoleTypeDict[type]
+
 export enum ServerPermissionType {
   Undefined = 0,
   SendMessages = 10,
@@ -39,6 +41,9 @@ const ServerPermissionTypeDict: Record<ServerPermissionType, string> = {
   100: 'AssignRoles',
   110: 'DeleteRoles',
 }
+
+export const ServerPermissionTypeMapper = (type: ServerPermissionType): string =>
+  ServerPermissionTypeDict[type]
 
 export interface ServerRole {
   id: string

@@ -1,37 +1,71 @@
 <script setup lang="ts">
   import GoBackLink from '@/components/shared/GoBackLink.vue'
-  import PaginatedTable from '@/components/shared/table/PaginatedTable.vue'
-  import ChatServerService from '@/services/chatServer/ChatServerService'
-  import { dateTimeMapper } from '@/services/common/utils'
+  import PermissionsService from '@/services/permissions/PermissionsService'
   import { serverInfoStore } from '@/stores/serverInfo'
-  import type { PageResult, ServerMember, PageRequest } from '@/types'
+  import type { ServerRole } from '@/types'
   import { storeToRefs } from 'pinia'
-  import UserTag from '@/components/shared/UserTag.vue'
-  import { onMounted } from 'vue'
-  import wsMessageService from '@/services/common/websocketsMessage/WebSocketsMessageService'
+  import { computed, ref, watch } from 'vue'
+  import { useRoute } from 'vue-router'
 
   const { currentServer } = storeToRefs(serverInfoStore())
+  const role = ref<ServerRole>()
 
-  onMounted(async () => {
-    try {
-      await wsMessageService.tryReconnect()
-    } catch {
-      // The members are shown offline; the automatic reconnection keeps trying
+  const route = useRoute()
+
+  const mobileClass = computed(() =>
+    route.name == 'roleSettingsSections' ? 'settings-side-bar' : 'settings-view'
+  )
+
+  watch(
+    () => route.params.roleId,
+    async (roleId) => {
+      if (roleId && currentServer.value?.id) {
+        role.value = await PermissionsService.getServerRole(
+          currentServer.value.id,
+          roleId as string
+        )
+      } else {
+        role.value = undefined
+      }
+    },
+    {
+      immediate: true,
     }
-  })
-
-  async function getServerMembers(request: PageRequest): Promise<PageResult<ServerMember>> {
-    return await ChatServerService.getServerMembers(currentServer.value!.id, request)
-  }
+  )
 </script>
 
 <template>
-  <div class="h-full w-full background-primary p-0 md:border-1 md:background-soft md:p-4">
-    <GoBackLink class="p-2 text-sm font-semibold" :to="{ name: 'serverMembers' }">
-      Roles:
-    </GoBackLink>
-    <h2 class="px-4 pt-0 pb-2 text-sm font-semibold md:hidden">Roles:</h2>
+  <div class="settings-container grid h-full overflow-hidden border-1 md:grid-cols-[200px_1fr]">
+    <div class="border-left-1 settings-side-bar flex w-full grow flex-col" :class="mobileClass">
+      <GoBackLink class="p-2 text-sm font-semibold" :to="{ name: 'serverSettings' }">
+        Role: {{}}
+      </GoBackLink>
+      <h2 class="px-4 pt-0 pb-2 text-sm font-semibold border-bottom-1 md:hidden">
+        Role: {{ currentServer?.name }}
+      </h2>
 
-    settings sections
+      <h2 class="mt-[1px] hidden p-4 text-xl font-semibold border-bottom-1 md:block">Role:</h2>
+      <RouterLink
+        :to="{ name: 'roleSettings' }"
+        class="pointer px-4 py-2 border-bottom-1 hover:background-light"
+        active-class="background-light"
+        >Role Settings</RouterLink
+      >
+      <RouterLink
+        :to="{ name: 'rolePermissions' }"
+        class="pointer px-4 py-2 border-bottom-1 hover:background-light"
+        active-class="background-light"
+        >Permissions</RouterLink
+      >
+      <RouterLink
+        :to="{ name: 'roleMembers' }"
+        class="pointer px-4 py-2 border-bottom-1 hover:background-light"
+        active-class="background-light"
+        >Role Members</RouterLink
+      >
+    </div>
+    <div class="settings-view h-full w-full background-soft" :class="mobileClass">
+      <router-view v-if="role" :role="role" />
+    </div>
   </div>
 </template>
