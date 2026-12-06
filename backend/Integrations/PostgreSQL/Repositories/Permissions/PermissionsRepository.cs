@@ -190,7 +190,10 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
                 INNER JOIN "HootOut"."ServerMember" member
                     ON member."ChatServerId" = @ChatServerId AND member."Id" = m."ServerMemberId" AND member."UserId" = @UserId AND member."Deleted" = FALSE
                 INNER JOIN "HootOut"."ServerRole" role
-                    ON m."ServerRoleId" = role."Id" AND role."Type" = @AdminType AND role."Deleted" = FALSE;
+                    ON m."ServerRoleId" = role."Id" AND role."Type" = @AdminType AND role."Deleted" = FALSE
+                INNER JOIN "HootOut"."ChatServer" s
+                    ON member."ChatServerId" = s."Id"
+                WHERE m."Deleted" = FALSE OR s."OwnerId" = member."UserId";
                 """, new { ChatServerId = serverId, UserId = userId, AdminType = ServerRoleType.Admin }, cancellationToken: ct));
             return rows > 0;
         }
@@ -276,6 +279,75 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
                 if (picture != null) member.ProfilePicture = picture;
                 return member;
             }, splitOn: "MediaFileId").ToList(); 
+
+            var total = await multi.ReadSingleAsync<int>();
+
+            return PaginatedQueryHelper.ToPage(members, request, x => x.Id, total);
+        }
+
+        public async Task<PageResult<ServerMemberDto>> GetMembersNotInRoleAsync(PageRequest request, Guid serverId, Guid roleId, CancellationToken ct)
+        {
+            await using var conn = await provider.OpenConnectionAsync(ct);
+
+            if (!serverRolesSortColumns.TryGetValue(request.SortBy?.ToLowerInvariant() ?? "", out var sort))
+            {
+                sort = serverRolesSortColumns["createdat"];
+            }
+
+            var memberRolesFrom = """ 
+                 FROM "HootOut"."ServerMember" m
+                 JOIN "HootOut"."UserInfo" u 
+                    ON u."Id" = m."UserId"
+                LEFT JOIN "HootOut"."MediaFile" mf
+                    ON u."ProfilePictureId" = mf."Id"
+                """;
+
+            var search = request.Search != null ? """ AND u."Username" ILIKE @Search || '%' """ : "";
+
+            var memberRolesWhere = $"""
+                WHERE m."ChatServerId" = @ServerId {search} AND m."Deleted" = false
+                AND NOT EXISTS (
+                        SELECT 1
+                        FROM "HootOut"."MemberRole" mr
+                        WHERE mr."ServerMemberId" = m."Id"
+                        AND mr."ServerRoleId"   = @RoleId
+                        AND mr."Deleted" = false
+                ) 
+                """;
+
+            var sql = $"""
+                SELECT 
+                    m."Id",
+                    m."UserId",
+                    u."Username",
+                    mf."Id" as MediaFileId,
+                    mf."FileName",
+                    mf."ContentType"
+                    {memberRolesFrom}
+                    {memberRolesWhere}
+                    {PaginatedQueryHelper.CursorFilter(memberRolesFrom, sort, request)}
+                    {PaginatedQueryHelper.OrderBy(sort, request)}
+                    LIMIT @Take;
+
+                    SELECT COUNT(*)
+                    {memberRolesFrom}
+                    {memberRolesWhere};
+                """;
+
+            using var multi = await conn.QueryMultipleAsync(new CommandDefinition(sql, new
+            {
+                RoleId = roleId,
+                ServerId = serverId,
+                Search = request.Search,
+                request.Next,
+                Take = request.Size + 1,
+            }, cancellationToken: ct));
+
+            var members = multi.Read<ServerMemberDto, PictureDto?, ServerMemberDto>((member, picture) =>
+            {
+                if (picture != null) member.ProfilePicture = picture;
+                return member;
+            }, splitOn: "MediaFileId").ToList();
 
             var total = await multi.ReadSingleAsync<int>();
 

@@ -57,7 +57,7 @@
   --color-warning-soft: var(--c-red-soft);
   --color-warning-light: var(--c-red-light);
 
-  --color-green: var(--c-green)
+  --color-green: var(--c-green);
 }
 
 /* Custom Button */

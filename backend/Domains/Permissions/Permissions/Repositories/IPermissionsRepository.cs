@@ -1,4 +1,5 @@
-﻿using HootOut.Contracts.Common;
+﻿using HootOut.Contracts.ChatServers.Dtos;
+using HootOut.Contracts.Common;
 using HootOut.Contracts.Permissions.Dtos;
 using HootOut.Contracts.Permissions.Enums;
 using HootOut.Permissions.Entities;
@@ -17,5 +18,6 @@ namespace HootOut.Permissions.Repositories
         Task<bool> IsUserAServerAdmin(Guid serverId, Guid userId, CancellationToken ct);
         Task<MemberRole?> GetMemberRoleByMemberId(Guid roleId, Guid serverMemberId, CancellationToken ct);
         Task<PageResult<MemberRoleDto>> GetMembersInRoleAsync(PageRequest request, Guid serverId, Guid roleId, CancellationToken ct);
+        Task<PageResult<ServerMemberDto>> GetMembersNotInRoleAsync(PageRequest request, Guid serverId, Guid roleId, CancellationToken ct);
     }
 }

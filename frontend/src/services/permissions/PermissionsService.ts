@@ -67,6 +67,14 @@ const PermissionsService = {
     return await get(`serverRole/${serverId}/role/${roleId}/members`, request)
   },
 
+  getMembersNotInRole: async function (
+    serverId: string,
+    roleId: string,
+    request: PageRequest
+  ): Promise<PageResult<MemberRole>> {
+    return await get(`serverRole/${serverId}/role/${roleId}/nonMembers`, request)
+  },
+
   getRolePermissions: async function (
     serverId: string,
     roleId: string

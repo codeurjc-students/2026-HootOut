@@ -11,7 +11,9 @@ namespace HootOut.Contracts.Common
         [FromQuery]
         public bool Descending { get; set; } = true;
         [FromQuery]
-        public int PageSize { get; set; } = 10;
+        public int PageSize { get; set; } = 10; 
+        [FromQuery]
+        public string? Search { get; set;  } = null;
         public int Size => Math.Clamp(PageSize, 1, 50);
     }
 }

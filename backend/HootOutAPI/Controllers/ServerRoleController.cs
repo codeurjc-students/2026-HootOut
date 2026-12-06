@@ -1,4 +1,5 @@
-﻿using HootOut.Contracts.Common;
+﻿using HootOut.Contracts.ChatServers.Dtos;
+using HootOut.Contracts.Common;
 using HootOut.Contracts.Permissions.Dtos;
 using HootOut.Contracts.Permissions.Enums;
 using HootOut.Contracts.Permissions.Requests;
@@ -176,6 +177,21 @@ namespace HootOut.HootOutAPI.Controllers
             return await CommandLaunchHelper.LaunchAsync(
                logger,
                async () => await permissionsService.GetMembersInRoleAsync(request, serverId, roleId, Guid.Parse(userId), ct),
+               BadRequest,
+               (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
+           );
+        }
+
+        [HttpGet("{serverId:guid}/role/{roleId:guid}/nonMembers")]
+        public async Task<ActionResult<PageResult<ServerMemberDto>>> GetMembersNotInRoleAsync(PageRequest request, [FromRoute] Guid serverId, [FromRoute] Guid roleId, CancellationToken ct)
+        {
+            var userId = User.FindFirstValue("sub");
+            if (userId is null)
+                return Unauthorized();
+
+            return await CommandLaunchHelper.LaunchAsync(
+               logger,
+               async () => await permissionsService.GetMembersNotInRoleAsync(request, serverId, roleId, Guid.Parse(userId), ct),
                BadRequest,
                (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
            );

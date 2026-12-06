@@ -2,23 +2,30 @@
   import { storeToRefs } from 'pinia'
   import { serverInfoStore } from '@/stores/serverInfo.ts'
   import { onMounted, ref, useTemplateRef } from 'vue'
-  import { useRouter } from 'vue-router'
   import { dateTimeMapper } from '@/services/common/utils.ts'
   import GoBackLink from '@/components/shared/GoBackLink.vue'
-  import CreateRoleForm from './CreateRoleForm.vue'
   import PaginatedTable from '@/components/shared/table/PaginatedTable.vue'
   import PermissionsService from '@/services/permissions/PermissionsService.ts'
   import type { MemberRole, ServerRole } from '@/types/permissions.ts'
   import type { PageRequest, PageResult } from '@/types/index.ts'
   import UserTag from '@/components/shared/UserTag.vue'
   import Modal from '@/components/shared/modal/Modal.vue'
+  import AddMemberToRole from './AddMemberToRole.vue'
+  import wsMessageService from '@/services/common/websocketsMessage/WebSocketsMessageService.ts'
 
   const { currentServer } = storeToRefs(serverInfoStore())
   const role = defineModel<ServerRole>('role')
   const table = ref<InstanceType<typeof PaginatedTable> | null>(null)
 
-  const createRoleModal = useTemplateRef('create-role-form-modal')
-  const router = useRouter()
+  const addMemberToRolModal = useTemplateRef('add-member-role-modal')
+
+  onMounted(async () => {
+    try {
+      await wsMessageService.tryReconnect()
+    } catch {
+      // The members are shown offline; the automatic reconnection keeps trying
+    }
+  })
 
   async function getMembersInRole(request: PageRequest): Promise<PageResult<MemberRole>> {
     return await PermissionsService.getMembersInRole(
@@ -39,12 +46,13 @@
     } catch (err) {}
   }
 
-  async function openCreateRoleModal() {
-    createRoleModal.value?.open()
+  async function openAddMemberToRoleModal() {
+    addMemberToRolModal.value?.open()
   }
 
-  async function onCreateRoleSuccess(role: ServerRole) {
-    router.push({ name: 'roleSettings', params: { roleId: role.id } })
+  async function onAddedMemberSuccess(memberRole: MemberRole) {
+    addMemberToRolModal.value?.close()
+    await table.value?.refresh()
   }
 </script>
 
@@ -83,10 +91,10 @@
         </template>
       </PaginatedTable>
       <div class="m-4 flex justify-end">
-        <button class="button-action" @click="openCreateRoleModal">Add Member</button>
-        <Modal title="Create New Role" ref="create-role-form-modal">
+        <button class="button-action" @click="openAddMemberToRoleModal">Add Member</button>
+        <Modal title="Add Member to Role" ref="add-member-role-modal">
           <template v-slot:body>
-            <CreateRoleForm :server="currentServer" @success="onCreateRoleSuccess" />
+            <AddMemberToRole :server="currentServer" :role="role" @success="onAddedMemberSuccess" />
           </template>
         </Modal>
       </div>

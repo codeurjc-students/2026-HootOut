@@ -1,6 +1,7 @@
 ﻿using FluentValidation;
 using FluentValidation.Results;
 using HootOut.CommonDomain.FileStorage;
+using HootOut.Contracts.ChatServers.Dtos;
 using HootOut.Contracts.Common;
 using HootOut.Contracts.Common.Exceptions;
 using HootOut.Contracts.Common.Saver;
@@ -228,6 +229,29 @@ namespace HootOut.Permissions.Services
             }
 
             var members = await permissionsRepository.GetMembersInRoleAsync(request, serverId, roleId, ct);
+
+            foreach (var member in members.Items)
+            {
+                if (member.ProfilePicture != null)
+                {
+                    member.ProfilePicture.Url = await mediaUrlService.GetViewUrlAsync(member.ProfilePicture.MediaFileId, member.ProfilePicture.ContentType, member.ProfilePicture.FileName) ?? "";
+                }
+            }
+
+            return members;
+        }
+
+        public async Task<PageResult<ServerMemberDto>> GetMembersNotInRoleAsync(PageRequest request, Guid serverId, Guid roleId, Guid userId, CancellationToken ct)
+        {
+            await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.ModifyRoles, ct);
+
+            var role = await permissionsRepository.GetServerRoleByIdAsync(serverId, roleId, ct);
+            if (role == null)
+            {
+                throw new ValidationException(new[] { new ValidationFailure("Role", "The role cannot be found") });
+            }
+
+            var members = await permissionsRepository.GetMembersNotInRoleAsync(request, serverId, roleId, ct);
 
             foreach (var member in members.Items)
             {
