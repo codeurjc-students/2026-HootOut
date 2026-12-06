@@ -28,12 +28,12 @@
     )
   }
 
-  async function removeMemberFromRole(member: MemberRole): Promise<void> {
+  async function removeMemberFromRole(memberRole: MemberRole): Promise<void> {
     try {
       await PermissionsService.removeMemberFromRole(
         currentServer.value!.id,
         role.value!.id,
-        member.id
+        memberRole.serverMemberId
       )
       await table.value?.refresh()
     } catch (err) {}
