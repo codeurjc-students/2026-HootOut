@@ -5,6 +5,7 @@ using HootOut.Contracts.Common;
 using HootOut.Contracts.Common.Saver;
 using HootOut.PostgreSQL.Repositories.ChatServers;
 using Moq;
+using System.Data.Common;
 
 namespace HootOut.PostgreSQL.UnitTests.Repositories.ChatServers
 {
@@ -59,12 +60,21 @@ namespace HootOut.PostgreSQL.UnitTests.Repositories.ChatServers
 
         private static Task Invoke(ServerInvitationRepository repository, string method, CancellationToken ct) => method switch
         {
+            
             nameof(ServerInvitationRepository.GetServerInvitationDtosAsync) => repository.GetServerInvitationDtosAsync(Guid.NewGuid(), new PageRequest(), ct),
             nameof(ServerInvitationRepository.GetUserServerInvitationDtosAsync) => repository.GetUserServerInvitationDtosAsync(Guid.NewGuid(), new PageRequest(), ct),
             nameof(ServerInvitationRepository.GetServerInvitationByIdAsync) => repository.GetServerInvitationByIdAsync(Guid.NewGuid(), ct),
             nameof(ServerInvitationRepository.GetPendingServerInvitationAsync) => repository.GetPendingServerInvitationAsync(Guid.NewGuid(), Guid.NewGuid(), ct),
-            nameof(ServerInvitationRepository.AcceptServerInvitationAsync) => repository.AcceptServerInvitationAsync(Persistable.CreateNew<ServerInvitation>(), ct),
+            nameof(ServerInvitationRepository.AcceptServerInvitationAsync) => AcceptServerInvitationAsync(repository, method, ct),
             _ => throw new ArgumentOutOfRangeException(nameof(method), method, null)
         };
+
+        private static Task AcceptServerInvitationAsync(ServerInvitationRepository repository, string method, CancellationToken ct) {
+            var txMock = new Mock<DbTransaction>();
+            var connectionMock = new Mock<DbConnection>();
+            txMock.SetupGet(p => p.Connection).Returns(connectionMock.Object); 
+
+            return repository.AcceptServerInvitationAsync(Persistable.CreateNew<ServerInvitation>(),txMock.Object , ct);
+        }
     }
 }

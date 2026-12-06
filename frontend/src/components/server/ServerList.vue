@@ -36,6 +36,7 @@
         <RouterLink
           :to="{ name: 'server', params: { serverId: (item as any).id } }"
           class="round-btn pointer mb-2 flex h-full justify-center self-center relative"
+          :class="(currentServer?.id == (item as any).id) ? 'background-light active-server' : ''"
           active-class="background-light active-server"
           :key="(item as any).id"
           v-tooltip:right="(item as any).name"

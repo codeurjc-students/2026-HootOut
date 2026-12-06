@@ -1,12 +1,15 @@
 ﻿using Dapper;
 using HootOut.CommonDomain.Persistence;
+using HootOut.Contracts.ChatServers.Dtos;
 using HootOut.Contracts.Common;
+using HootOut.Contracts.Common.Dto;
 using HootOut.Contracts.Common.Saver;
 using HootOut.Contracts.Permissions.Dtos;
 using HootOut.Contracts.Permissions.Enums;
 using HootOut.Permissions.Entities;
 using HootOut.Permissions.Repositories;
 using HootOut.PostgreSQL.Helpers;
+using StackExchange.Redis;
 
 namespace HootOut.PostgreSQL.Repositories.Permissions
 {
@@ -19,12 +22,12 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
             this.provider = provider ?? throw new ArgumentNullException(nameof(provider));
         }
 
-        private const string ServerRoleColumns =
+        private const string serverRoleColumns =
         """ m."Id", m."Name", m."Type", m."CreatedAt", m."ModifiedAt" """;
 
-        private const string RolePermissionColumns =
+        private const string rolePermissionColumns =
         """ m."Id", m."ServerRoleId", m."Permission", m."CreatedAt", m."ModifiedAt" """;
-        private const string MemberRoleColumns =
+        private const string memberRoleColumns =
         """ m."Id", m."ServerRoleId", m."ServerMemberId" , m."CreatedAt", m."ModifiedAt" """;
 
         private Dictionary<string, string> serverRolesSortColumns = new()
@@ -34,13 +37,19 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
             { "name", """ lower(m."Name") COLLATE "es-x-icu" """ },
         };
 
+        private Dictionary<string, string> memberRoleSortColumns = new()
+        {
+            { "createdat", """ m."CreatedAt" """ },
+            { "username", """ lower(u."Username") COLLATE "es-x-icu" """ }
+        };
+
         public async Task<ServerRoleDto?> GetServerRoleByServerIdAndName(Guid serverId, string name, CancellationToken ct)
         {
             await using var conn = await provider.OpenConnectionAsync(ct);
 
             return await conn.QuerySingleOrDefaultAsync<ServerRoleDto?>(new CommandDefinition(
                 $"""
-                SELECT {ServerRoleColumns} 
+                SELECT {serverRoleColumns} 
                 FROM "HootOut"."ServerRole" m
                 WHERE lower(m."Name") = lower(@Name) AND m."ChatServerId" = @ChatServerId AND m."Deleted" = FALSE;
                 """,
@@ -53,7 +62,7 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
 
             return await conn.QuerySingleOrDefaultAsync<ServerRole?>(new CommandDefinition(
                $"""
-                SELECT {ServerRoleColumns}
+                SELECT {serverRoleColumns}
                 FROM "HootOut"."ServerRole" m 
                 WHERE m."Id" = @RoleId AND m."ChatServerId" = @ChatServerId AND m."Deleted" = FALSE;
                 """,
@@ -75,7 +84,7 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
 
             var sql = $"""
                 SELECT 
-                    {ServerRoleColumns}
+                    {serverRoleColumns}
                     {serverRolesFrom}
                     {serverRolesWhere}
                     {PaginatedQueryHelper.CursorFilter(serverRolesFrom, sort, request)}
@@ -94,10 +103,10 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
                 Take = request.Size + 1,
             }, cancellationToken: ct));
 
-            var invitations = (await multi.ReadAsync<ServerRoleDto>()).ToList();
+            var roles = (await multi.ReadAsync<ServerRoleDto>()).ToList();
             var total = await multi.ReadSingleAsync<int>();
 
-            return PaginatedQueryHelper.ToPage(invitations, request, x => x.Id, total);
+            return PaginatedQueryHelper.ToPage(roles, request, x => x.Id, total);
         }
 
         public async Task<IEnumerable<ServerPermissionType>> GetUserPermissionsInServerAsync(Guid serverId, Guid userId, CancellationToken ct)
@@ -124,7 +133,7 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
 
             return await conn.QueryAsync<RolePermissionDto>(new CommandDefinition(
                 $"""
-                SELECT {RolePermissionColumns}
+                SELECT {rolePermissionColumns}
                 FROM "HootOut"."RolePermission" m
                 INNER JOIN "HootOut"."ServerRole" role
                     ON m."ServerRoleId" = role."Id" AND role."Id" = @RoleId AND role."Deleted" = FALSE;
@@ -149,19 +158,21 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
 
             await conn.ExecuteAsync(new CommandDefinition(
                """
-                INSERT INTO "HootOut"."RolePermission" ("Id", "Permission", "RolePermissionId", "CreatedAt", "ModifiedAt")
-                VALUES (@Id, @Permission, @RolePermissionId, @CreatedAt, @ModifiedAt);
+                INSERT INTO "HootOut"."RolePermission" ("Id", "Permission", "ServerRoleId", "CreatedAt", "ModifiedAt")
+                VALUES (@Id, @Permission, @ServerRoleId, @CreatedAt, @ModifiedAt);
                 """,
                addPermissionsEntities, tx, cancellationToken: ct));
 
             // Remove permissions
 
+            var numericPermissions = removePermissions.Select(x => (short)x).ToArray();
+
             await conn.ExecuteAsync(new CommandDefinition(
                """
                 DELETE FROM "HootOut"."RolePermission" m
-                WHERE m."RoleId" = @RoleId AND m."Permission" IN @RemovePermissions;
+                WHERE m."ServerRoleId" = @RoleId AND m."Permission" = ANY(@RemovePermissions);
                 """,
-               new { RoleId = roleId }, tx, cancellationToken: ct));
+               new { RoleId = roleId, RemovePermissions = numericPermissions }, tx, cancellationToken: ct));
 
             // Commit transactions
 
@@ -190,11 +201,85 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
 
             return await conn.QueryFirstOrDefaultAsync<MemberRole?>(new CommandDefinition(
                 $"""
-                SELECT {MemberRoleColumns}
+                SELECT {memberRoleColumns}
                 FROM "HootOut"."MemberRole" m
                 WHERE m."ServerRoleId" = @RoleId AND m."ServerMemberId" = @MemberId AND m."Deleted" = FALSE;
                 """,
                 new { RoleId = roleId, MemberId = memberId }, cancellationToken: ct));
+        }
+
+        public async Task<ServerRole?> GetServerDefaultRoleAsync(Guid serverId, CancellationToken ct)
+        {
+            await using var conn = await provider.OpenConnectionAsync(ct);
+
+            return await conn.QueryFirstOrDefaultAsync<ServerRole?>(new CommandDefinition(
+                $"""
+                SELECT {serverRoleColumns}
+                FROM "HootOut"."ServerRole" m
+                WHERE m."ChatServerId" = @ServerId AND m."Type" = @DefaultType AND m."Deleted" = FALSE;
+                """,
+                new { ServerId = serverId, DefaultType = ServerRoleType.Default }, cancellationToken: ct));
+        }
+
+        public async Task<PageResult<MemberRoleDto>> GetMembersInRoleAsync(PageRequest request, Guid serverId, Guid roleId, CancellationToken ct)
+        {
+            await using var conn = await provider.OpenConnectionAsync(ct);
+
+            if (!serverRolesSortColumns.TryGetValue(request.SortBy?.ToLowerInvariant() ?? "", out var sort))
+            {
+                sort = serverRolesSortColumns["createdat"];
+            }
+
+            var memberRolesFrom = """
+                 FROM "HootOut"."MemberRole" m
+                 INNER JOIN "HootOut"."ServerRole" r
+                    ON m."ServerRoleId" = r."Id" AND r."ChatServerId" = @ServerId AND r."Deleted" = FALSE
+                 INNER JOIN "HootOut"."ServerMember" member 
+                    ON m."ServerMemberId" = member."Id" AND member."ChatServerId" = r."ChatServerId" AND member."Deleted" = FALSE
+                 INNER JOIN "HootOut"."UserInfo" u 
+                    ON member."UserId" = u."Id"
+                 LEFT JOIN "HootOut"."MediaFile" mf
+                    ON u."ProfilePictureId" = mf."Id"
+                """;
+
+            var memberRolesWhere = """ WHERE m."ServerRoleId" = @RoleId AND m."Deleted" = FALSE """;
+
+            var sql = $"""
+                SELECT 
+                    {memberRoleColumns},
+                    u."Id" as UserId,
+                    u."Username",
+                    mf."Id" as MediaFileId,
+                    mf."FileName",
+                    mf."ContentType"
+                    {memberRolesFrom}
+                    {memberRolesWhere}
+                    {PaginatedQueryHelper.CursorFilter(memberRolesFrom, sort, request)}
+                    {PaginatedQueryHelper.OrderBy(sort, request)}
+                    LIMIT @Take;
+
+                    SELECT COUNT(*)
+                    {memberRolesFrom}
+                    {memberRolesWhere};
+                """;
+
+            using var multi = await conn.QueryMultipleAsync(new CommandDefinition(sql, new
+            {
+                RoleId = roleId,
+                ServerId = serverId,
+                request.Next,
+                Take = request.Size + 1,
+            }, cancellationToken: ct));
+
+            var members = multi.Read<MemberRoleDto, PictureDto?, MemberRoleDto>((member, picture) =>
+            {
+                if (picture != null) member.ProfilePicture = picture;
+                return member;
+            }, splitOn: "MediaFileId").ToList(); 
+
+            var total = await multi.ReadSingleAsync<int>();
+
+            return PaginatedQueryHelper.ToPage(members, request, x => x.Id, total);
         }
     }
 }

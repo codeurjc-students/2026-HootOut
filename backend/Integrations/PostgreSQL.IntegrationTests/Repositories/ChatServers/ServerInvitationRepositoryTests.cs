@@ -13,6 +13,8 @@ using HootOut.Contracts.Common.Enums;
 using HootOut.Contracts.Common.Saver;
 using HootOut.Infraestructure.DI;
 using HootOut.Users.Entities;
+using Moq;
+using System.Data.Common;
 
 namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
 {
@@ -544,7 +546,13 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
             var (server, invitation) = await CreatePendingInvitationAsync(ct);
 
             var before = DateTime.UtcNow;
-            var memberId = await repository.AcceptServerInvitationAsync(invitation, ct);
+
+            await using var conn = await provider.OpenConnectionAsync(ct); 
+            await using var tx = await conn.BeginTransactionAsync(ct);
+
+            var memberId = await repository.AcceptServerInvitationAsync(invitation, tx, ct);
+
+            await tx.CommitAsync(ct);
 
             memberId.Should().NotBeNull();
             var members = await GetMembersAsync(server.Id, invitation.UserId, ct);
@@ -566,7 +574,12 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
             var ct = TestContext.Current.CancellationToken;
             var (_, invitation) = await CreatePendingInvitationAsync(ct);
 
-            await repository.AcceptServerInvitationAsync(invitation, ct);
+            await using var conn = await provider.OpenConnectionAsync(ct);
+            await using var tx = await conn.BeginTransactionAsync(ct);
+
+            await repository.AcceptServerInvitationAsync(invitation, tx, ct);
+
+            await tx.CommitAsync(ct);
 
             var result = await repository.GetUserServerInvitationDtosAsync(invitation.UserId, new PageRequest(), ct);
             result.Items.Should().BeEmpty();
@@ -584,7 +597,10 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
             var server = await CreateServerAsync("server", inviter.Id, ct);
             var invitation = await CreateInvitationAsync(server.Id, inviter.Id, user.Id, status, BaseDate, ct);
 
-            var memberId = await repository.AcceptServerInvitationAsync(invitation, ct);
+            await using var conn = await provider.OpenConnectionAsync(ct);
+            await using var tx = await conn.BeginTransactionAsync(ct);
+            var memberId = await repository.AcceptServerInvitationAsync(invitation,tx, ct);
+            await tx.CommitAsync(ct);
 
             memberId.Should().BeNull();
             (await GetMembersAsync(server.Id, user.Id, ct)).Should().BeEmpty();
@@ -607,8 +623,12 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
                 UserId = intruder.Id,
                 Status = invitation.Status
             };
+            await using var conn = await provider.OpenConnectionAsync(ct);
+            await using var tx = await conn.BeginTransactionAsync(ct);
 
-            var memberId = await repository.AcceptServerInvitationAsync(forged, ct);
+            var memberId = await repository.AcceptServerInvitationAsync(forged, tx, ct);
+
+            await tx.CommitAsync(ct);
 
             memberId.Should().BeNull();
             (await GetMembersAsync(server.Id, intruder.Id, ct)).Should().BeEmpty();
@@ -628,8 +648,10 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
                 InvitedBy = invitation.InvitedBy,
                 UserId = invitation.UserId
             };
-
-            var memberId = await repository.AcceptServerInvitationAsync(missing, ct);
+            await using var conn = await provider.OpenConnectionAsync(ct);
+            await using var tx = await conn.BeginTransactionAsync(ct);
+            var memberId = await repository.AcceptServerInvitationAsync(missing, tx, ct);
+            await tx.CommitAsync(ct);
 
             memberId.Should().BeNull();
             (await GetMembersAsync(server.Id, invitation.UserId, ct)).Should().BeEmpty();
@@ -641,8 +663,12 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
             var ct = TestContext.Current.CancellationToken;
             var (server, invitation) = await CreatePendingInvitationAsync(ct);
 
-            var first = await repository.AcceptServerInvitationAsync(invitation, ct);
-            var second = await repository.AcceptServerInvitationAsync(invitation, ct);
+            await using var conn = await provider.OpenConnectionAsync(ct);
+            await using var tx = await conn.BeginTransactionAsync(ct);
+            var first = await repository.AcceptServerInvitationAsync(invitation, tx, ct);
+            var second = await repository.AcceptServerInvitationAsync(invitation, tx,ct);
+
+            await tx.CommitAsync(ct);
 
             first.Should().NotBeNull();
             second.Should().BeNull();
@@ -656,8 +682,13 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
             var ct = TestContext.Current.CancellationToken;
             var (server, invitation) = await CreatePendingInvitationAsync(ct);
 
+            await using var conn = await provider.OpenConnectionAsync(ct);
+            await using var tx = await conn.BeginTransactionAsync(ct);
+
             var results = await Task.WhenAll(Enumerable.Range(0, 5)
-                .Select(_ => repository.AcceptServerInvitationAsync(invitation, ct)));
+                .Select(_ => repository.AcceptServerInvitationAsync(invitation, tx, ct)));
+
+            await tx.CommitAsync(ct);
 
             results.Count(r => r is not null).Should().Be(1);
             (await GetMembersAsync(server.Id, invitation.UserId, ct)).Should().ContainSingle();
@@ -670,7 +701,12 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
             var (server, invitation) = await CreatePendingInvitationAsync(ct);
             var existing = await AddMemberAsync(server.Id, invitation.UserId, ct);
 
-            var memberId = await repository.AcceptServerInvitationAsync(invitation, ct);
+            await using var conn = await provider.OpenConnectionAsync(ct);
+            await using var tx = await conn.BeginTransactionAsync(ct);
+
+            var memberId = await repository.AcceptServerInvitationAsync(invitation,tx, ct);
+
+            await tx.CommitAsync(ct);
 
             memberId.Should().BeNull();
             (await GetMembersAsync(server.Id, invitation.UserId, ct)).Select(m => m.Id).Should().Equal(existing.Id);
@@ -685,7 +721,10 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
             var previous = await AddMemberAsync(server.Id, invitation.UserId, ct);
             await MarkMemberAsDeletedAsync(previous.Id, ct);
 
-            var memberId = await repository.AcceptServerInvitationAsync(invitation, ct);
+            await using var conn = await provider.OpenConnectionAsync(ct);
+            await using var tx = await conn.BeginTransactionAsync(ct);
+            var memberId = await repository.AcceptServerInvitationAsync(invitation,tx, ct);
+            await tx.CommitAsync(ct);
 
             memberId.Should().NotBeNull();
             var members = await GetMembersAsync(server.Id, invitation.UserId, ct);
@@ -718,7 +757,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
                 nameof(IServerInvitationRepository.GetUserServerInvitationDtosAsync) => () => repository.GetUserServerInvitationDtosAsync(invitation.UserId, new PageRequest(), cts.Token),
                 nameof(IServerInvitationRepository.GetServerInvitationByIdAsync) => () => repository.GetServerInvitationByIdAsync(invitation.Id, cts.Token),
                 nameof(IServerInvitationRepository.GetPendingServerInvitationAsync) => () => repository.GetPendingServerInvitationAsync(server.Id, invitation.UserId, cts.Token),
-                nameof(IServerInvitationRepository.AcceptServerInvitationAsync) => () => repository.AcceptServerInvitationAsync(invitation, cts.Token),
+                nameof(IServerInvitationRepository.AcceptServerInvitationAsync) => () => repository.AcceptServerInvitationAsync(invitation, new Mock<DbTransaction>().Object, cts.Token),
                 _ => throw new ArgumentOutOfRangeException(nameof(method), method, null)
             };
 

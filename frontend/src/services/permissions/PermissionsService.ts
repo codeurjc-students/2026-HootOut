@@ -52,11 +52,26 @@ const PermissionsService = {
   },
 
   removeMemberFromRole: async function (
-    memberId: string,
+    serverId: string,
+    roleId: string,
+    memberId: string
+  ): Promise<void> {
+    return await deleteHTTP(`serverRole/${serverId}/role/${roleId}/member/${memberId}`)
+  },
+
+  getMembersInRole: async function (
+    serverId: string,
+    roleId: string,
+    request: PageRequest
+  ): Promise<PageResult<MemberRole>> {
+    return await get(`serverRole/${serverId}/role/${roleId}/members`, request)
+  },
+
+  getRolePermissions: async function (
     serverId: string,
     roleId: string
-  ): Promise<void> {
-    return await post(`serverRole/${serverId}/role/${roleId}/member/${memberId}`)
+  ): Promise<ServerPermissionType[]> {
+    return await get(`serverRole/${serverId}/role/${roleId}/permissions`)
   },
 
   updateRolePermissions: async function (
@@ -68,7 +83,7 @@ const PermissionsService = {
   },
 
   getUserPermissions: async function (serverId: string): Promise<ServerPermissionType[]> {
-    return await get(`serverRoles/${serverId}/permissions`)
+    return await get(`serverRole/${serverId}/permissions`)
   },
 }
 

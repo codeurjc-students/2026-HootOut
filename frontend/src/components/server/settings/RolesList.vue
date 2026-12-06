@@ -6,12 +6,17 @@
   import type { PageResult, PageRequest, ServerRole } from '@/types'
   import { storeToRefs } from 'pinia'
   import UserTag from '@/components/shared/UserTag.vue'
-  import { onMounted, ref } from 'vue'
+  import { onMounted, ref, useTemplateRef } from 'vue'
   import wsMessageService from '@/services/common/websocketsMessage/WebSocketsMessageService'
   import PermissionsService from '@/services/permissions/PermissionsService'
+  import { useRouter } from 'vue-router'
+  import Modal from '@/components/shared/modal/Modal.vue'
+  import CreateRoleForm from './roles/CreateRoleForm.vue'
 
   const { currentServer } = storeToRefs(serverInfoStore())
   const table = ref<InstanceType<typeof PaginatedTable> | null>(null)
+  const createRoleModal = useTemplateRef('create-role-form-modal')
+  const router = useRouter()
 
   onMounted(async () => {
     try {
@@ -30,6 +35,14 @@
       await PermissionsService.deleteServerRole(currentServer.value!.id, role.id)
       await table.value?.refresh()
     } catch (err) {}
+  }
+
+  async function openCreateRoleModal() {
+    createRoleModal.value?.open()
+  }
+
+  async function onCreateRoleSuccess(role: ServerRole) {
+    router.push({ name: 'roleSettings', params: { roleId: role.id } })
   }
 </script>
 
@@ -60,16 +73,24 @@
           <div class="flex justify-center gap-2">
             <RouterLink
               :to="{ name: 'roleSettingsSections', params: { roleId: row.id } }"
-              class="pointer button-action py-1!"
+              class="button-action py-1!"
             >
               Edit
             </RouterLink>
-            <button class="pointer button-action py-1!" @click="async () => await deleteRole(row)">
+            <button class="button-action py-1!" @click="async () => await deleteRole(row)">
               Delete
             </button>
           </div>
         </template>
       </PaginatedTable>
+      <div class="m-4 flex justify-end">
+        <button class="button-action" @click="openCreateRoleModal">Create Role</button>
+        <Modal title="Create New Role" ref="create-role-form-modal">
+          <template v-slot:body>
+            <CreateRoleForm :server="currentServer" @success="onCreateRoleSuccess" />
+          </template>
+        </Modal>
+      </div>
     </div>
   </div>
 </template>

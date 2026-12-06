@@ -1,5 +1,6 @@
 ﻿using FluentValidation;
 using FluentValidation.Results;
+using HootOut.CommonDomain.FileStorage;
 using HootOut.Contracts.Common;
 using HootOut.Contracts.Common.Exceptions;
 using HootOut.Contracts.Common.Saver;
@@ -21,17 +22,20 @@ namespace HootOut.Permissions.Services
         private readonly ISaver<MemberRole> memberRoleSaver;
         private readonly ISaver<RolePermission> permissionsSaver;
         private readonly IPermissionsRepository permissionsRepository;
+        private readonly IMediaUrlService mediaUrlService;
 
         public PermissionsService(
             ISaver<ServerRole> serverRoleSaver,
             ISaver<MemberRole> memberRoleSaver,
             ISaver<RolePermission> permissionsSaver,
-            IPermissionsRepository permissionsRepository)
+            IPermissionsRepository permissionsRepository,
+            IMediaUrlService mediaUrlService)
         {
             this.serverRoleSaver = serverRoleSaver ?? throw new ArgumentNullException(nameof(serverRoleSaver));
             this.memberRoleSaver = memberRoleSaver ?? throw new ArgumentNullException(nameof(memberRoleSaver));
             this.permissionsSaver = permissionsSaver ?? throw new ArgumentNullException(nameof(permissionsSaver));
             this.permissionsRepository = permissionsRepository ?? throw new ArgumentNullException(nameof(permissionsRepository));
+            this.mediaUrlService = mediaUrlService ?? throw new ArgumentNullException(nameof(mediaUrlService));
         }
 
         public async Task<IEnumerable<ServerPermissionType>> GetUserPermissionsInServerByIdAsync(Guid serverId, Guid userId, CancellationToken ct)
@@ -60,7 +64,7 @@ namespace HootOut.Permissions.Services
         {
             await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.AddRoles, ct);
 
-            var existingRole = permissionsRepository.GetServerRoleByServerIdAndName(serverId, request.Name, ct);
+            var existingRole = await permissionsRepository.GetServerRoleByServerIdAndName(serverId, request.Name, ct);
 
             if (existingRole != null)
             {
@@ -117,6 +121,24 @@ namespace HootOut.Permissions.Services
             await serverRoleSaver.DeleteAsync(role, ct);
         }
 
+        public async Task<IEnumerable<ServerPermissionType>> GetRolePermissionsAsync(Guid serverId, Guid roleId, Guid userId, CancellationToken ct)
+        {
+            ServerRole? role = await permissionsRepository.GetServerRoleByIdAsync(serverId, roleId, ct);
+            if (role == null)
+            {
+                throw new ValidationException(new[] { new ValidationFailure("Role", "The role cannot be found") });
+            }
+
+            await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.ModifyRoles, ct);
+
+            if (role.Type == ServerRoleType.Admin)
+            {
+                return Enum.GetValues<ServerPermissionType>();
+            }
+
+            return (await permissionsRepository.GetRolePermissionsByIdAsync(roleId, ct))?.Select(x => x.Permission).ToList() ?? [];
+        }
+
         public async Task<IEnumerable<RolePermissionDto>> UpdateRolePermissionsAsync(UpdateRolePermissionsRequest request, Guid serverId, Guid roleId, Guid userId, CancellationToken ct)
         {
             ServerRole? role = await permissionsRepository.GetServerRoleByIdAsync(serverId, roleId, ct);
@@ -135,25 +157,20 @@ namespace HootOut.Permissions.Services
             var rolePermissions = (await permissionsRepository.GetRolePermissionsByIdAsync(roleId, ct))
                 .Select(x => x.Permission)
                 .ToList();
-            var userPermissions = await permissionsRepository.GetUserPermissionsInServerAsync(serverId, userId, ct);
+            var userPermissions = await GetUserPermissionsInServerByIdAsync(serverId, userId, ct);
 
             // Filter existing permissions
-            var toAddPermissions = request.AddPermissions.Except(rolePermissions);
+            var toAddPermissions = request.AddPermissions.Except(rolePermissions).ToList();
+            var toRemovePermissions = request.RemovePermissions.Intersect(rolePermissions).ToList(); 
 
             // Filter only user permissions
             toAddPermissions = FilterUserPermissions(userPermissions, toAddPermissions);
-            var toRemovePermissions = FilterUserPermissions(userPermissions, request.RemovePermissions);
+            toRemovePermissions = FilterUserPermissions(userPermissions, toRemovePermissions);
 
             await permissionsRepository.UpdateRolePermissionsAsync(roleId, toAddPermissions, toRemovePermissions, ct);
 
             return await permissionsRepository.GetRolePermissionsByIdAsync(roleId, ct);
-        }
-        //public async Task<IEnumerable<ServerRoleDto>> GetMemberRolesAsync(Guid serverId, Guid serverMemberId, Guid userId, CancellationToken ct)
-        //{
-        //    await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.ModifyRoles, ct);
-
-
-        //}
+        } 
 
         public async Task<MemberRoleDto> AddMemberToRoleAsync(AddMemberToRoleRequest request, Guid serverId, Guid roleId, Guid userId, CancellationToken ct)
         {
@@ -182,8 +199,7 @@ namespace HootOut.Permissions.Services
         {
             await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.ModifyRoles, ct);
 
-            // Get Role
-
+            // Get Role 
             var role = await permissionsRepository.GetServerRoleByIdAsync(serverId, roleId, ct);
             if (role == null)
             {
@@ -199,6 +215,29 @@ namespace HootOut.Permissions.Services
             }
 
             await memberRoleSaver.DeleteAsync(memberRole, ct);
+        }
+
+        public async Task<PageResult<MemberRoleDto>> GetMembersInRoleAsync(PageRequest request, Guid serverId, Guid roleId, Guid userId, CancellationToken ct)
+        {
+            await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.ModifyRoles, ct);
+
+            var role = await permissionsRepository.GetServerRoleByIdAsync(serverId, roleId, ct);
+            if (role == null)
+            {
+                throw new ValidationException(new[] { new ValidationFailure("Role", "The role cannot be found") });
+            }
+
+            var members = await permissionsRepository.GetMembersInRoleAsync(request, serverId, roleId, ct);
+
+            foreach (var member in members.Items)
+            {
+                if (member.ProfilePicture != null)
+                {
+                    member.ProfilePicture.Url = await mediaUrlService.GetViewUrlAsync(member.ProfilePicture.MediaFileId, member.ProfilePicture.ContentType, member.ProfilePicture.FileName) ?? "";
+                }
+            }
+
+            return members;
         }
 
         /// <summary>
@@ -234,7 +273,7 @@ namespace HootOut.Permissions.Services
 
         private static List<ServerPermissionType> FilterUserPermissions(IEnumerable<ServerPermissionType> userPermissions, IEnumerable<ServerPermissionType> permissions)
         {
-            return userPermissions.Intersect(userPermissions.Except(permissions)).ToList();
+            return userPermissions.Intersect(permissions).ToList();
         }
 
         private async Task ValidateUserCanModifyRole(Guid serverId, Guid userId, ServerRole role, CancellationToken ct)
@@ -294,8 +333,18 @@ namespace HootOut.Permissions.Services
             var defaultMember = Persistable.CreateNew<MemberRole>();
             defaultMember.ServerMemberId = memberId;
             defaultMember.ServerRoleId = defaultRole.Id;
-            await memberRoleSaver.SaveAsync(defaultMember, tx, ct);
+            await memberRoleSaver.SaveAsync(defaultMember, tx, ct); 
+        }
 
+        public async Task AddMemberToDefaultRole(Guid serverId, Guid memberId, DbTransaction tx, CancellationToken ct)
+        {
+           var defaultRole = await permissionsRepository.GetServerDefaultRoleAsync(serverId, ct);
+           if (defaultRole == null) return;
+
+            var defaultMember = Persistable.CreateNew<MemberRole>();
+            defaultMember.ServerMemberId = memberId;
+            defaultMember.ServerRoleId = defaultRole.Id;
+            await memberRoleSaver.SaveAsync(defaultMember, tx, ct);
         }
     }
 }

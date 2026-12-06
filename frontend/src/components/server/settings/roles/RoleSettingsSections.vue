@@ -38,13 +38,12 @@
   <div class="settings-container grid h-full overflow-hidden border-1 md:grid-cols-[200px_1fr]">
     <div class="border-left-1 settings-side-bar flex w-full grow flex-col" :class="mobileClass">
       <GoBackLink class="p-2 text-sm font-semibold" :to="{ name: 'serverSettings' }">
-        Role: {{}}
+        Role: {{ role?.name }}
       </GoBackLink>
-      <h2 class="px-4 pt-0 pb-2 text-sm font-semibold border-bottom-1 md:hidden">
-        Role: {{ currentServer?.name }}
-      </h2>
 
-      <h2 class="mt-[1px] hidden p-4 text-xl font-semibold border-bottom-1 md:block">Role:</h2>
+      <h2 class="mt-[1px] hidden p-4 text-xl font-semibold border-bottom-1 md:block">
+        Role: {{ role?.name }}
+      </h2>
       <RouterLink
         :to="{ name: 'roleSettings' }"
         class="pointer px-4 py-2 border-bottom-1 hover:background-light"
@@ -65,7 +64,7 @@
       >
     </div>
     <div class="settings-view h-full w-full background-soft" :class="mobileClass">
-      <router-view v-if="role" :role="role" />
+      <router-view v-if="role" v-model:role="role" />
     </div>
   </div>
 </template>

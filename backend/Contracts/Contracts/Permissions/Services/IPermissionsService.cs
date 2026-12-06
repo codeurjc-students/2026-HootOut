@@ -12,10 +12,12 @@ namespace HootOut.Contracts.Permissions.Services
         Task<ServerRoleDto> UpdateServerRoleAsync(UpdateRoleRequest request, Guid serverId, Guid roleId, Guid userId, CancellationToken ct);
         Task DeleteServerRoleAsync(Guid serverId, Guid roleId, Guid userId, CancellationToken ct);
         Task<ServerRoleDto?> GetServerRoleAsync(Guid serverId, Guid roleId, Guid userId, CancellationToken ct);
-        Task<PageResult<ServerRoleDto>> GetServerRolesAsync(PageRequest request, Guid serverId, Guid userId, CancellationToken ct);
-
+        Task AddMemberToDefaultRole(Guid serverId, Guid memberId, DbTransaction tx, CancellationToken ct);
+        Task<PageResult<ServerRoleDto>> GetServerRolesAsync(PageRequest request, Guid serverId, Guid userId, CancellationToken ct); 
         Task<MemberRoleDto> AddMemberToRoleAsync(AddMemberToRoleRequest request, Guid serverId, Guid roleId, Guid userId, CancellationToken ct);
         Task RemoveMemberFromRoleAsync(Guid serverId, Guid roleId, Guid memberId, Guid userId, CancellationToken ct);
+        Task<PageResult<MemberRoleDto>> GetMembersInRoleAsync(PageRequest request, Guid serverId, Guid roleId, Guid userId, CancellationToken ct);
+        Task<IEnumerable<ServerPermissionType>> GetRolePermissionsAsync(Guid serverId, Guid roleId, Guid userId, CancellationToken ct);
         Task<IEnumerable<RolePermissionDto>> UpdateRolePermissionsAsync(UpdateRolePermissionsRequest request, Guid serverId, Guid roleId, Guid userId, CancellationToken ct);
         Task<IEnumerable<ServerPermissionType>> GetUserPermissionsInServerByIdAsync(Guid serverId, Guid userId, CancellationToken ct);
 

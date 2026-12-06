@@ -26,7 +26,7 @@
   }
 
   .presence-online {
-    background-color: #22c55e;
+    background-color: rgb(var(--color-green));
   }
 
   .presence-offline {

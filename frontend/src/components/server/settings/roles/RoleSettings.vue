@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import GoBackLink from '@/components/shared/GoBackLink.vue'
   import { dateTimeMapper, getValidationErrors } from '@/services/common/utils'
   import PermissionsService from '@/services/permissions/PermissionsService'
   import { serverInfoStore } from '@/stores/serverInfo'
@@ -65,14 +66,6 @@
     }
   }
 
-  // Restores the name of the channel and removes the errors
-  function cleanForm() {
-    error.value = ''
-    formErrors.value = new Map()
-    form.name = role.value?.name ?? ''
-    submitting.value = false
-  }
-
   async function deleteRole() {
     if (!canDelete.value || !currentServer.value || !role.value) return
 
@@ -93,9 +86,11 @@
 
 <template>
   <div class="p-4">
-    <GoBackLink :to="{ name: 'roleSettings' }"> Role Settings: </GoBackLink>
+    <GoBackLink class="text-sm font-semibold" :to="{ name: 'roleSettingsSections' }">
+      Role Settings:
+    </GoBackLink>
     <h1 class="mt-2 ml-2 hidden text-2xl font-semibold md:block">Role Settings:</h1>
-    <div class="flex flex-col p-2 text-lg md:p-4" v-if="role">
+    <div class="flex flex-col px-2 text-lg md:p-4" v-if="role">
       <form class="custom-form" id="update-role-form" novalidate @submit.prevent="onSubmit">
         <div class="custom-form-row">
           <div class="custom-form-label-wrapper">

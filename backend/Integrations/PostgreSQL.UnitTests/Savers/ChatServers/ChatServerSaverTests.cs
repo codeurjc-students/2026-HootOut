@@ -2,6 +2,7 @@ using FluentAssertions;
 using HootOut.ChatServers.Entities;
 using HootOut.CommonDomain.Persistence;
 using HootOut.Contracts.Common.Saver;
+using HootOut.Permissions.Entities;
 using HootOut.PostgreSQL.Savers.ChatServers;
 using Moq;
 
@@ -12,7 +13,7 @@ namespace HootOut.PostgreSQL.UnitTests.Savers.ChatServers
         [Fact]
         public void Constructor_NullProvider_ThrowsArgumentNullException()
         {
-            var act = () => new ChatServerSaver(null!);
+            var act = () => new ChatServerSaver(null!, null!, null!, null!);
 
             act.Should().Throw<ArgumentNullException>()
                 .WithParameterName("provider");
@@ -22,8 +23,11 @@ namespace HootOut.PostgreSQL.UnitTests.Savers.ChatServers
         public void Constructor_ValidProvider_DoesNotThrow()
         {
             var provider = new Mock<IPersistenceProvider>();
+            var roleSaver = new Mock<ISaver<ServerRole>>();
+            var memberRoleSaver = new Mock<ISaver<MemberRole>>();
+            var permissionSaver = new Mock<ISaver<RolePermission>>();
 
-            var act = () => new ChatServerSaver(provider.Object);
+            var act = () => new ChatServerSaver(provider.Object, roleSaver.Object, memberRoleSaver.Object, permissionSaver.Object);
 
             act.Should().NotThrow();
         }
@@ -37,7 +41,11 @@ namespace HootOut.PostgreSQL.UnitTests.Savers.ChatServers
                 .Setup(p => p.OpenConnectionAsync(cts.Token))
                 .ThrowsAsync(new InvalidOperationException("connection failed"));
 
-            var saver = new ChatServerSaver(provider.Object);
+            var roleSaver = new Mock<ISaver<ServerRole>>();
+            var memberRoleSaver = new Mock<ISaver<MemberRole>>();
+            var permissionSaver = new Mock<ISaver<RolePermission>>();
+
+            var saver = new ChatServerSaver(provider.Object, roleSaver.Object, memberRoleSaver.Object, permissionSaver.Object);
 
             var act = () => saver.SaveAsync(Persistable.CreateNew<ChatServer>(), cts.Token);
 

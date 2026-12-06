@@ -1,3 +1,5 @@
+import type { Picture } from './chatServer'
+
 export enum ServerRoleType {
   Custom = 10,
   Default = 20,
@@ -29,17 +31,17 @@ export enum ServerPermissionType {
 
 const ServerPermissionTypeDict: Record<ServerPermissionType, string> = {
   0: 'Undefined',
-  10: 'SendMessages',
-  20: 'DeleteMessages',
-  30: 'AddMembers',
-  40: 'KickMembers',
-  50: 'CreateChannels',
-  60: 'UpdateChannels',
-  70: 'DeleteChannels',
-  80: 'AddRoles',
-  90: 'ModifyRoles',
-  100: 'AssignRoles',
-  110: 'DeleteRoles',
+  10: 'Send Messages',
+  20: 'Delete Messages',
+  30: 'Add Members',
+  40: 'Kick Members',
+  50: 'Create Channels',
+  60: 'Update Channels',
+  70: 'Delete Channels',
+  80: 'Add Roles',
+  90: 'Modify Roles',
+  100: 'Assign Roles',
+  110: 'Delete Roles',
 }
 
 export const ServerPermissionTypeMapper = (type: ServerPermissionType): string =>
@@ -58,6 +60,8 @@ export interface MemberRole {
   id: string
   serverRoleId: string
   serverMemberId: string
+  username?: string | undefined
+  profilePicture?: Picture | undefined
   createdAt?: string | undefined
   modifiedAt?: string | undefined
 }

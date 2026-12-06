@@ -159,6 +159,29 @@ namespace HootOut.HootOutAPI.Controllers
         }
 
         /// <summary>
+        /// Get members in role
+        /// </summary>
+        /// <param name="request"></param>
+        /// <param name="serverId"></param>
+        /// <param name="roleId"></param>
+        /// <param name="ct"></param>
+        /// <returns></returns>
+        [HttpGet("{serverId:guid}/role/{roleId:guid}/members")]
+        public async Task<ActionResult<PageResult<MemberRoleDto>>> GetMembersInRoleAsync(PageRequest request, [FromRoute] Guid serverId, [FromRoute] Guid roleId, CancellationToken ct)
+        {
+            var userId = User.FindFirstValue("sub");
+            if (userId is null)
+                return Unauthorized();
+
+            return await CommandLaunchHelper.LaunchAsync(
+               logger,
+               async () => await permissionsService.GetMembersInRoleAsync(request, serverId, roleId, Guid.Parse(userId), ct),
+               BadRequest,
+               (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
+           );
+        }
+
+        /// <summary>
         /// Remove Member From Role 
         /// </summary>
         /// <param name="request"></param>
@@ -176,6 +199,21 @@ namespace HootOut.HootOutAPI.Controllers
             return await CommandLaunchHelper.LaunchAsync(
                logger,
                async () => await permissionsService.RemoveMemberFromRoleAsync(serverId, roleId, memberId, Guid.Parse(userId), ct),
+               BadRequest,
+               (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
+           );
+        }
+
+        [HttpGet("{serverId:guid}/role/{roleId:guid}/permissions")]
+        public async Task<ActionResult<IEnumerable<RolePermissionDto>>> GetRolePermissionsAsync([FromRoute] Guid serverId, [FromRoute] Guid roleId, CancellationToken ct)
+        {
+            var userId = User.FindFirstValue("sub");
+            if (userId is null)
+                return Unauthorized();
+
+            return await CommandLaunchHelper.LaunchAsync(
+               logger,
+               async () => await permissionsService.GetRolePermissionsAsync(serverId, roleId, Guid.Parse(userId), ct),
                BadRequest,
                (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
            );

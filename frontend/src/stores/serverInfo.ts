@@ -59,7 +59,7 @@ export const serverInfoStore = defineStore('serverInfo', () => {
     if (currentServer?.value) await fetchServerChannels(currentServer.value)
   }
 
-  async function setCurrentServerSettings(server: ChatServer) {
+  async function setCurrentServerSettings(server: ChatServer | undefined) {
     currentServer.value = server
   }
 

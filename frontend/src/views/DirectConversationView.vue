@@ -6,6 +6,7 @@
   import wsMessageService from '@/services/common/websocketsMessage/WebSocketsMessageService'
   import { conversationStore } from '@/stores/conversation'
   import { directConversationStore } from '@/stores/directConversation'
+  import { serverInfoStore } from '@/stores/serverInfo'
   import { userInfoStore } from '@/stores/userInfo'
   import { storeToRefs } from 'pinia'
   import { computed, onMounted, watch } from 'vue'
@@ -17,9 +18,11 @@
   const directConversation = directConversationStore()
   const { currentConversation } = storeToRefs(directConversation)
   const { user } = storeToRefs(userInfoStore())
+  const serverInfo = serverInfoStore()
 
   onMounted(async () => {
     await wsMessageService.tryReconnect()
+    serverInfo.setCurrentServerSettings(undefined)
   })
 
   // On mobile only one side is shown: the friends list, or the chat when a conversation is open

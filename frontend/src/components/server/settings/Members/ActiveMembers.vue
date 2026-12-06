@@ -38,7 +38,7 @@
     <div class="h-[80%] max-h-[80%]">
       <PaginatedTable
         :headers="[
-          { key: 'username', name: 'Username', canSort: true, default: true },
+          { key: 'username', name: 'User', canSort: true, default: true },
           { key: 'createdAt', name: 'Joined At', canSort: true, mapper: dateTimeMapper },
         ]"
         :query-function="getServerMembers"

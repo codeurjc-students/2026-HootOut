@@ -224,7 +224,21 @@ namespace HootOut.ChatServers.Services
         {
             var invitation = await ValidateServerInvitation(request.Id, userId, ct);
 
-            return await invitationRepository.AcceptServerInvitationAsync(invitation, ct);
+            await using var conn = await provider.OpenConnectionAsync(ct);
+            await using var tx = await conn.BeginTransactionAsync(ct);
+
+            var memberId = await invitationRepository.AcceptServerInvitationAsync(invitation, tx, ct);
+            // Assign default role 
+
+            if (memberId.HasValue)
+            {
+                await permissionsService.AddMemberToDefaultRole(invitation.ChatServerId, memberId.Value, tx, ct);
+            }
+            
+            await tx.CommitAsync(ct);
+
+
+            return memberId;
         }
 
         private async Task<Guid?> RejectServerInvitation(UpdateServerInvitationRequest request, Guid userId, CancellationToken ct)

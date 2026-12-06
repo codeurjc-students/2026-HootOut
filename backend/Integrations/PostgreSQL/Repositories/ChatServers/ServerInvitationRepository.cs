@@ -6,6 +6,7 @@ using HootOut.Contracts.ChatServers.Dtos;
 using HootOut.Contracts.Common;
 using HootOut.Contracts.Common.Enums;
 using HootOut.PostgreSQL.Helpers;
+using System.Data.Common;
 
 namespace HootOut.PostgreSQL.Repositories.ChatServers
 {
@@ -173,10 +174,8 @@ namespace HootOut.PostgreSQL.Repositories.ChatServers
             cancellationToken: ct));
         }
 
-        public async Task<Guid?> AcceptServerInvitationAsync(ServerInvitation invitation, CancellationToken ct = default)
-        {
-            await using var conn = await provider.OpenConnectionAsync(ct);
-
+        public async Task<Guid?> AcceptServerInvitationAsync(ServerInvitation invitation, DbTransaction tx, CancellationToken ct = default)
+        {  
             // FOR UPDATE locks the invitation so two concurrent accepts cannot both succeed.
             // The invitation is only marked as accepted when the member row is actually inserted.
             const string sql = """
@@ -204,7 +203,7 @@ namespace HootOut.PostgreSQL.Repositories.ChatServers
         SELECT "Id" FROM inserted;
         """;
 
-            return await conn.ExecuteScalarAsync<Guid?>(new CommandDefinition(sql, new
+            return await tx.Connection!.ExecuteScalarAsync<Guid?>(new CommandDefinition(sql, new
             {
                 Accepted = InvitationStatus.Accepted,
                 Pending = InvitationStatus.Pending,
@@ -212,7 +211,7 @@ namespace HootOut.PostgreSQL.Repositories.ChatServers
                 UserId = invitation.UserId,
                 InvitationId = invitation.Id,
                 Now = DateTime.UtcNow
-            }, cancellationToken: ct));
+            }, tx, cancellationToken: ct));
         }
     }
 }

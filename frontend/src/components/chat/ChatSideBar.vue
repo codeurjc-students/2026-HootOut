@@ -30,7 +30,7 @@
 
 <template>
   <aside class="side-bar grid h-full grid-rows-[auto_1fr_auto]">
-    <div class="flex scrollbar-gutter-stable flex-col">
+    <div class="flex w-full scrollbar-gutter-stable flex-col">
       <RouterLink
         id="directConversationLink"
         :to="{ name: 'directConversation' }"
@@ -41,13 +41,10 @@
       >
         <span class="material-symbols-sharp">chat</span>
       </RouterLink>
+      <div class="separator relative my-2 flex items-center pl-2"></div>
     </div>
-    <div class="separator relative my-2 flex items-center pl-2"></div>
 
-    <div
-      id="server-list"
-      class="flex w-full grow scrollbar-gutter-stable flex-col overflow-x-hidden overflow-y-auto"
-    >
+    <div id="server-list" class="flex w-full grow flex-col overflow-x-hidden overflow-y-auto">
       <ServerList />
     </div>
 
