@@ -4,6 +4,8 @@
   import Modal from '../shared/modal/Modal.vue'
   import { useTemplateRef } from 'vue'
   import InviteMemberForm from './InviteMemberForm.vue'
+  import AuthSection from '../shared/AuthSection.vue'
+  import { ServerPermissionType } from '@/types/permissions.ts'
 
   const serverInfo = serverInfoStore()
   const { currentServer } = storeToRefs(serverInfo)
@@ -25,14 +27,16 @@
     <!-- Both actions need a server: they are not shown until there is one -->
     <template v-if="currentServer">
       <div class="flex items-center gap-2">
-        <button
-          @click="openInviteToServerModal"
-          type="button"
-          class="inline-btn pointer inviteMemberBtn"
-          aria-label="Invite member"
-        >
-          <span class="material-symbols-sharp text-xl!"> group_add </span>
-        </button>
+        <AuthSection :permissions="[ServerPermissionType.AddMembers]">
+          <button
+            @click="openInviteToServerModal"
+            type="button"
+            class="inline-btn pointer inviteMemberBtn"
+            aria-label="Invite member"
+          >
+            <span class="material-symbols-sharp text-xl!"> group_add </span>
+          </button>
+        </AuthSection>
         <RouterLink
           :to="{ name: 'serverProfile', params: { serverId: currentServer.id } }"
           class="inline-btn pointer"

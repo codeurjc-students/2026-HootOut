@@ -17,9 +17,9 @@ export const ServerRoleTypeMapper = (type: ServerRoleType): string => ServerRole
 export enum ServerPermissionType {
   Undefined = 0,
   SendMessages = 10,
-  DeleteMessages = 20,
+  // DeleteMessages = 20,
   AddMembers = 30,
-  KickMembers = 40,
+  // KickMembers = 40,
   CreateChannels = 50,
   UpdateChannels = 60,
   DeleteChannels = 70,
@@ -32,9 +32,9 @@ export enum ServerPermissionType {
 const ServerPermissionTypeDict: Record<ServerPermissionType, string> = {
   0: 'Undefined',
   10: 'Send Messages',
-  20: 'Delete Messages',
+  // 20: 'Delete Messages',
   30: 'Add Members',
-  40: 'Kick Members',
+  // 40: 'Kick Members',
   50: 'Create Channels',
   60: 'Update Channels',
   70: 'Delete Channels',
