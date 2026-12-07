@@ -176,3 +176,21 @@ We want to display the connection status of users on the application. This will 
 ##### Usage:
 
 Chat with Claude to plan the architecture. After debating some alternatives (using only postgres to log when a user connects and disconnect, having rabbit queues to sync between servers the connected users, adding redis to record user connections with ttl entries). After landing on a solution, adding adding redis to record user connections with ttl entries, and use rabbitmq to notify of connection updates, code with claude to write some code following the existing coding practices and write tests for it.
+
+#### Objective: Server roles and permissions testing
+
+##### Date:
+
+07/12/2026
+
+##### Tool:
+
+Claude Chat, Opus 5.5 Medium
+
+##### Problems to solve:
+
+After completing the feature of adding roles and permissions to chat servers, we need to update the existing frontend and backend tests to work with them. We also want to add new tests to cover this functionallity
+
+##### Usage:
+
+Chat with Claude explaining how the feature was planned, the objectives and what we wanted to test. Work with Claude to update and create new tests and also make some changes to the roles and permissions implementation.

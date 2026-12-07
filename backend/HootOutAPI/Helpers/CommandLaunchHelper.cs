@@ -121,7 +121,7 @@ namespace HootOut.HootOutAPI.Helpers
         {
             if (logger.IsEnabled(LogLevel.Information))
                 logger.LogInformation("Validation Exception: {Message}", ex.Message);
-            return badRequest(ex.Message);
+            return badRequest(ex.Errors);
         }
 
         private static ObjectResult ForbiddenResponse(ILogger logger, ForbiddenException ex)

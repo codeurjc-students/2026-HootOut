@@ -97,6 +97,24 @@ export async function openRolePermissions(page: Page, server: Server, roleId: st
 export const permissionSwitch = (page: Page, permission: PermissionName) =>
   page.locator(`#permission-${Permission[permission]}`)
 
+/**
+ * Turns a permission switch on or off. The checkbox has width and height 0 (the slider is
+ * drawn instead), so Playwright cannot click it, not even with force: the label is clicked.
+ * Disabled switches (permissions the user does not have) are left as they are
+ */
+export async function setPermissionSwitch(
+  page: Page,
+  permission: PermissionName,
+  checked: boolean
+): Promise<void> {
+  const toggle = permissionSwitch(page, permission)
+  if (!(await toggle.isEnabled())) return
+  if ((await toggle.isChecked()) != checked) {
+    await page.locator(`label[for="permission-${Permission[permission]}"]`).click()
+  }
+  await expect(toggle).toBeChecked({ checked })
+}
+
 /** Leaves the role with exactly these permissions (needs ModifyRoles and the permissions) */
 export async function setRolePermissions(
   page: Page,
@@ -107,10 +125,7 @@ export async function setRolePermissions(
   await openRolePermissions(page, server, roleId)
 
   for (const permission of ALL_PERMISSIONS) {
-    const toggle = permissionSwitch(page, permission)
-    // The checkbox is hidden behind the slider of the switch
-    if (await toggle.isEnabled())
-      await toggle.setChecked(permissions.includes(permission), { force: true })
+    await setPermissionSwitch(page, permission, permissions.includes(permission))
   }
 
   const saved = page.waitForResponse(
