@@ -1,13 +1,15 @@
 <script setup lang="ts">
   import GoBackLink from '@/components/shared/GoBackLink.vue'
+  import { usePermissions } from '@/composables/usePermissions'
   import PermissionsService from '@/services/permissions/PermissionsService'
   import { serverInfoStore } from '@/stores/serverInfo'
-  import type { ServerRole } from '@/types'
+  import { ServerPermissionType, type ServerRole } from '@/types'
   import { storeToRefs } from 'pinia'
   import { computed, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
 
   const { currentServer } = storeToRefs(serverInfoStore())
+  const { hasPermissions } = usePermissions()
   const role = ref<ServerRole>()
 
   const route = useRoute()
@@ -45,18 +47,21 @@
         Role: {{ role?.name }}
       </h2>
       <RouterLink
+        v-if="hasPermissions(ServerPermissionType.ModifyRoles)"
         :to="{ name: 'roleSettings' }"
         class="pointer px-4 py-2 border-bottom-1 hover:background-light"
         active-class="background-light"
         >Role Settings</RouterLink
       >
       <RouterLink
+        v-if="hasPermissions(ServerPermissionType.ModifyRoles)"
         :to="{ name: 'rolePermissions' }"
         class="pointer px-4 py-2 border-bottom-1 hover:background-light"
         active-class="background-light"
         >Permissions</RouterLink
       >
       <RouterLink
+        v-if="hasPermissions(ServerPermissionType.ModifyRoles)"
         :to="{ name: 'roleMembers' }"
         class="pointer px-4 py-2 border-bottom-1 hover:background-light"
         active-class="background-light"

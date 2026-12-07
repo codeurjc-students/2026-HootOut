@@ -3,7 +3,7 @@
   import PaginatedTable from '@/components/shared/table/PaginatedTable.vue'
   import { dateTimeMapper } from '@/services/common/utils'
   import { serverInfoStore } from '@/stores/serverInfo'
-  import type { PageResult, PageRequest, ServerRole } from '@/types'
+  import { type PageResult, type PageRequest, type ServerRole, ServerPermissionType } from '@/types'
   import { storeToRefs } from 'pinia'
   import UserTag from '@/components/shared/UserTag.vue'
   import { onMounted, ref, useTemplateRef } from 'vue'
@@ -12,8 +12,10 @@
   import { useRouter } from 'vue-router'
   import Modal from '@/components/shared/modal/Modal.vue'
   import CreateRoleForm from './roles/CreateRoleForm.vue'
+  import { usePermissions } from '@/composables/usePermissions.ts'
 
   const { currentServer } = storeToRefs(serverInfoStore())
+  const { hasPermissions } = usePermissions()
   const table = ref<InstanceType<typeof PaginatedTable> | null>(null)
   const createRoleModal = useTemplateRef('create-role-form-modal')
   const router = useRouter()
@@ -83,7 +85,7 @@
           </div>
         </template>
       </PaginatedTable>
-      <div class="m-4 flex justify-end">
+      <div class="m-4 flex justify-end" v-if="hasPermissions(ServerPermissionType.CreateRoles)">
         <button class="button-action" @click="openCreateRoleModal">Create Role</button>
         <Modal title="Create New Role" ref="create-role-form-modal">
           <template v-slot:body>

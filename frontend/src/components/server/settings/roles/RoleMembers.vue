@@ -6,14 +6,16 @@
   import GoBackLink from '@/components/shared/GoBackLink.vue'
   import PaginatedTable from '@/components/shared/table/PaginatedTable.vue'
   import PermissionsService from '@/services/permissions/PermissionsService.ts'
-  import type { MemberRole, ServerRole } from '@/types/permissions.ts'
+  import { ServerPermissionType, type MemberRole, type ServerRole } from '@/types/permissions.ts'
   import type { PageRequest, PageResult } from '@/types/index.ts'
   import UserTag from '@/components/shared/UserTag.vue'
   import Modal from '@/components/shared/modal/Modal.vue'
   import AddMemberToRole from './AddMemberToRole.vue'
   import wsMessageService from '@/services/common/websocketsMessage/WebSocketsMessageService.ts'
+  import { usePermissions } from '@/composables/usePermissions.ts'
 
   const { currentServer } = storeToRefs(serverInfoStore())
+  const { hasPermissions } = usePermissions()
   const role = defineModel<ServerRole>('role')
   const table = ref<InstanceType<typeof PaginatedTable> | null>(null)
 
@@ -80,7 +82,10 @@
           </span>
         </template>
         <template v-slot:actions="{ row }">
-          <div class="flex justify-center gap-2">
+          <div
+            class="flex justify-center gap-2"
+            v-if="hasPermissions(ServerPermissionType.AssignRoles)"
+          >
             <button
               class="button-action py-1!"
               @click="async () => await removeMemberFromRole(row.data)"
@@ -90,7 +95,7 @@
           </div>
         </template>
       </PaginatedTable>
-      <div class="m-4 flex justify-end">
+      <div class="m-4 flex justify-end" v-if="hasPermissions(ServerPermissionType.AssignRoles)">
         <button class="button-action" @click="openAddMemberToRoleModal">Add Member</button>
         <Modal title="Add Member to Role" ref="add-member-role-modal">
           <template v-slot:body>

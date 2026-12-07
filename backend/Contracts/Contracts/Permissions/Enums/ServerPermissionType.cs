@@ -10,7 +10,7 @@
         CreateChannels = 50,
         UpdateChannels = 60,
         DeleteChannels = 70,
-        AddRoles = 80,
+        CreateRoles = 80,
         ModifyRoles = 90,
         AssignRoles = 100,
         DeleteRoles = 110

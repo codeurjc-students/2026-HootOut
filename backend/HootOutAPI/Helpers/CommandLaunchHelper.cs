@@ -128,9 +128,9 @@ namespace HootOut.HootOutAPI.Helpers
         {
             if (logger.IsEnabled(LogLevel.Information))
                 logger.LogInformation(ex, "Forbidden Exception");
-            return new ObjectResult(ex.Message)
+            return new ObjectResult(new { Message = ex.Message })
             {
-                StatusCode = StatusCodes.Status403Forbidden
+                StatusCode = StatusCodes.Status403Forbidden,
             };
         }
     }

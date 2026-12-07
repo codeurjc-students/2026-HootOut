@@ -1,10 +1,12 @@
 <script setup lang="ts">
   import GoBackLink from '@/components/shared/GoBackLink.vue'
+  import { usePermissions } from '@/composables/usePermissions'
   import { dateTimeMapper, getValidationErrors } from '@/services/common/utils'
   import PermissionsService from '@/services/permissions/PermissionsService'
   import { serverInfoStore } from '@/stores/serverInfo'
   import {
     ApiError,
+    ServerPermissionType,
     ServerRoleType,
     ServerRoleTypeMapper,
     ValidationError,
@@ -14,6 +16,7 @@
   import { computed, reactive, ref } from 'vue'
   import { useRouter } from 'vue-router'
 
+  const { hasPermissions } = usePermissions()
   const { currentServer } = storeToRefs(serverInfoStore())
 
   const role = defineModel<ServerRole>('role')
@@ -91,12 +94,16 @@
     </GoBackLink>
     <h1 class="mt-2 ml-2 hidden text-2xl font-semibold md:block">Role Settings:</h1>
     <div class="flex flex-col px-2 text-lg md:p-4" v-if="role">
+      <p v-if="error" class="auth-error" role="alert">{{ error }}</p>
       <form class="custom-form" id="update-role-form" novalidate @submit.prevent="onSubmit">
         <div class="custom-form-row">
           <div class="custom-form-label-wrapper">
             <label for="update-role-name">Role Name *</label>
           </div>
-          <div class="custom-form-input-wrapper" v-if="canEditRole">
+          <div
+            class="custom-form-input-wrapper"
+            v-if="canEditRole && hasPermissions(ServerPermissionType.ModifyRoles)"
+          >
             <input
               id="update-role-name"
               class="custom-form-text-input"
@@ -109,7 +116,9 @@
               autocomplete="off"
             />
           </div>
-          <div class="font-semibold" v-if="!canEditRole">{{ role.name }}</div>
+          <div class="font-semibold" v-else>
+            {{ role.name }}
+          </div>
 
           <p
             v-for="err in formErrors.get('Name')?.values()"
@@ -134,12 +143,17 @@
           <div>{{ dateTimeMapper(role.modifiedAt) }}</div>
         </div>
 
-        <button v-if="canEditRole" class="button-action" type="submit" :disabled="!canSubmit">
+        <button
+          v-if="canEditRole && hasPermissions(ServerPermissionType.ModifyRoles)"
+          class="button-action"
+          type="submit"
+          :disabled="!canSubmit"
+        >
           Update Role
         </button>
 
         <button
-          v-if="canEditRole"
+          v-if="canEditRole && hasPermissions(ServerPermissionType.DeleteRoles)"
           class="button-action button-action-danger"
           type="button"
           :disabled="!canDelete"

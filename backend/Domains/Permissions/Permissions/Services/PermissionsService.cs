@@ -63,7 +63,7 @@ namespace HootOut.Permissions.Services
         }
         public async Task<ServerRoleDto> CreateServerRoleAsync(CreateRoleRequest request, Guid serverId, Guid userId, CancellationToken ct)
         {
-            await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.AddRoles, ct);
+            await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.CreateRoles, ct);
 
             var existingRole = await permissionsRepository.GetServerRoleByServerIdAndName(serverId, request.Name, ct);
 
@@ -175,7 +175,7 @@ namespace HootOut.Permissions.Services
 
         public async Task<MemberRoleDto> AddMemberToRoleAsync(AddMemberToRoleRequest request, Guid serverId, Guid roleId, Guid userId, CancellationToken ct)
         {
-            await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.ModifyRoles, ct);
+            await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.AssignRoles, ct);
 
             // Get Role
 
@@ -198,7 +198,7 @@ namespace HootOut.Permissions.Services
 
         public async Task RemoveMemberFromRoleAsync(Guid serverId, Guid roleId, Guid memberId, Guid userId, CancellationToken ct)
         {
-            await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.ModifyRoles, ct);
+            await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.AssignRoles, ct);
 
             // Get Role 
             var role = await permissionsRepository.GetServerRoleByIdAsync(serverId, roleId, ct);

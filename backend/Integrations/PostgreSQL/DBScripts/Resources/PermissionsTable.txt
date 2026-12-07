@@ -52,7 +52,7 @@ then
 	CREATE TABLE "HootOut"."RolePermission"(
 		"Id" UUID NOT NULL PRIMARY KEY , 
 		"ServerRoleId" UUID NOT NULL,
-		"Permission" smallint NOT NULL CHECK ("Permission" IN (10, 20, 30, 40, 50, 60, 70, 80, 90)), 
+		"Permission" smallint NOT NULL CHECK ("Permission" IN (10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110)), 
 		"CreatedAt" timestamptz  NOT NULL,
 		"ModifiedAt" timestamptz NOT NULL,
 		CONSTRAINT fk_server_role_id FOREIGN KEY ("ServerRoleId") REFERENCES "HootOut"."ServerRole" ("Id")
