@@ -96,7 +96,10 @@
         </label>
       </div>
     </div>
-    <div class="m-4 flex justify-end" v-if="canEditRole">
+    <div
+      class="m-4 flex justify-end"
+      v-if="canEditRole && hasPermissions(ServerPermissionType.ModifyRoles)"
+    >
       <button class="button-action w-full md:w-auto" @click="updatePermissions">
         Save Changes
       </button>

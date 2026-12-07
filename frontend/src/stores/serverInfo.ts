@@ -57,6 +57,8 @@ export const serverInfoStore = defineStore('serverInfo', () => {
   }
 
   async function setCurrentServer(id: string): Promise<void> {
+    // The permissions of the previous server are not valid in this one
+    if (currentServer.value?.id !== id) serverPermissions.value = []
     currentServer.value = await ChatServerService.getServerById(id)
     if (currentServer?.value) {
       await getCurrentServerPermissions()
@@ -65,6 +67,8 @@ export const serverInfoStore = defineStore('serverInfo', () => {
   }
 
   async function setCurrentServerSettings(server: ChatServer | undefined) {
+    // The permissions of the previous server are not valid in this one
+    if (currentServer.value?.id !== server?.id) serverPermissions.value = []
     currentServer.value = server
   }
 
@@ -89,11 +93,14 @@ export const serverInfoStore = defineStore('serverInfo', () => {
   }
 
   async function getCurrentServerPermissions(): Promise<ServerPermissionType[]> {
-    if (currentServer.value) {
-      serverPermissions.value = await PermissionsService.getUserPermissions(currentServer.value?.id)
-      return serverPermissions.value
-    }
-    return []
+    const serverId = currentServer.value?.id
+    if (!serverId) return []
+
+    const permissions = await PermissionsService.getUserPermissions(serverId)
+    // The user may have opened another server while waiting: they are not its permissions
+    if (currentServer.value?.id !== serverId) return []
+    serverPermissions.value = permissions
+    return serverPermissions.value
   }
 
   return {

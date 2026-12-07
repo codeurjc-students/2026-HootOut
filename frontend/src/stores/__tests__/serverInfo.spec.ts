@@ -2,12 +2,20 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { serverInfoStore } from '@/stores/serverInfo'
 import { conversationStore } from '@/stores/conversation'
-import type { ChatChannel, ChatMessage, ChatServer, PageResult } from '@/types'
+import {
+  ApiError,
+  ServerPermissionType,
+  type ChatChannel,
+  type ChatMessage,
+  type ChatServer,
+  type PageResult,
+} from '@/types'
 
 // ---------- mocks ----------
 
 const mocks = vi.hoisted(() => ({
   serverService: { getServers: vi.fn(), getServerById: vi.fn() },
+  permissionsService: { getUserPermissions: vi.fn() },
   channelService: { getChannelsByServerId: vi.fn() },
   messageService: { getMessagesByConversationId: vi.fn() },
   ws: { subscribe: vi.fn(), unsubscribe: vi.fn(), addPendingSubscription: vi.fn() },
@@ -15,12 +23,15 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/services/chatServer/ChatServerService', () => ({ default: mocks.serverService }))
 vi.mock('@/services/chatChannel/ChatChannelService', () => ({ default: mocks.channelService }))
+vi.mock('@/services/permissions/PermissionsService', () => ({
+  default: mocks.permissionsService,
+}))
 vi.mock('@/services/chatMessage/ChatMessageService', () => ({ default: mocks.messageService }))
 vi.mock('@/services/common/websocketsMessage/WebSocketsMessageService', () => ({
   default: mocks.ws,
 }))
 
-const { serverService, channelService, messageService, ws } = mocks
+const { serverService, permissionsService, channelService, messageService, ws } = mocks
 
 // ---------- helpers ----------
 
@@ -83,6 +94,7 @@ describe('serverInfoStore', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.resetAllMocks()
+    permissionsService.getUserPermissions.mockResolvedValue([ServerPermissionType.SendMessages])
   })
 
   describe('initial state', () => {
@@ -93,6 +105,7 @@ describe('serverInfoStore', () => {
       expect(store.currentServer).toBeUndefined()
       expect(store.channels).toEqual([])
       expect(store.servers).toEqual([])
+      expect(store.serverPermissions).toEqual([])
     })
   })
 
@@ -379,6 +392,177 @@ describe('serverInfoStore', () => {
 
       channels.resolve([general])
       await fetching
+    })
+  })
+
+  describe('server permissions', () => {
+    const A = { id: 'A', name: 'A', channels: [] } as unknown as ChatServer
+    const B = { id: 'B', name: 'B', channels: [] } as unknown as ChatServer
+    const ADMIN = [
+      ServerPermissionType.SendMessages,
+      ServerPermissionType.AddMembers,
+      ServerPermissionType.CreateChannels,
+    ]
+
+    it('setCurrentServer loads the permissions of the user in that server', async () => {
+      serverService.getServerById.mockResolvedValueOnce(A)
+      permissionsService.getUserPermissions.mockResolvedValueOnce(ADMIN)
+      const store = serverInfoStore()
+
+      await store.setCurrentServer('A')
+
+      expect(permissionsService.getUserPermissions).toHaveBeenCalledExactlyOnceWith('A')
+      expect(store.serverPermissions).toEqual(ADMIN)
+    })
+
+    it('keeps an empty list for a member without permissions', async () => {
+      serverService.getServerById.mockResolvedValueOnce(A)
+      permissionsService.getUserPermissions.mockResolvedValueOnce([])
+      const store = serverInfoStore()
+
+      await store.setCurrentServer('A')
+
+      expect(store.serverPermissions).toEqual([])
+    })
+
+    it('does not request permissions when the server is not found', async () => {
+      serverService.getServerById.mockResolvedValueOnce(undefined)
+      const store = serverInfoStore()
+
+      await store.setCurrentServer('missing')
+
+      expect(permissionsService.getUserPermissions).not.toHaveBeenCalled()
+      expect(store.serverPermissions).toEqual([])
+    })
+
+    it('replaces the permissions of the previous server (admin in A, nothing in B)', async () => {
+      serverService.getServerById.mockImplementation(async (id: string) => (id == 'A' ? A : B))
+      permissionsService.getUserPermissions.mockImplementation(async (id: string) =>
+        id == 'A' ? ADMIN : []
+      )
+      const store = serverInfoStore()
+
+      await store.setCurrentServer('A')
+      expect(store.serverPermissions).toEqual(ADMIN)
+
+      await store.setCurrentServer('B')
+      expect(store.serverPermissions).toEqual([])
+
+      await store.setCurrentServer('A')
+      expect(store.serverPermissions).toEqual(ADMIN)
+    })
+
+    it('drops the permissions of the previous server while the new server is loading', async () => {
+      const store = serverInfoStore()
+      await store.setCurrentServerSettings(A)
+      store.serverPermissions = ADMIN
+      const server = deferred<ChatServer>()
+      serverService.getServerById.mockReturnValueOnce(server.promise)
+
+      const loading = store.setCurrentServer('B')
+
+      // B is not loaded yet, but the user is no longer in A
+      expect(store.serverPermissions).toEqual([])
+      server.resolve(B)
+      await loading
+    })
+
+    it('keeps the permissions when the same server is loaded again', async () => {
+      const store = serverInfoStore()
+      await store.setCurrentServerSettings(A)
+      store.serverPermissions = ADMIN
+      const server = deferred<ChatServer>()
+      serverService.getServerById.mockReturnValueOnce(server.promise)
+      permissionsService.getUserPermissions.mockResolvedValueOnce(ADMIN)
+
+      const loading = store.setCurrentServer('A')
+
+      expect(store.serverPermissions).toEqual(ADMIN)
+      server.resolve(A)
+      await loading
+      expect(store.serverPermissions).toEqual(ADMIN)
+    })
+
+    it('does not keep the permissions of the previous server when the new ones fail', async () => {
+      const store = serverInfoStore()
+      await store.setCurrentServerSettings(A)
+      store.serverPermissions = ADMIN
+      serverService.getServerById.mockResolvedValueOnce(B)
+      permissionsService.getUserPermissions.mockRejectedValueOnce(new ApiError(400, 'No access'))
+
+      await expect(store.setCurrentServer('B')).rejects.toThrow('No access')
+
+      expect(store.serverPermissions).toEqual([])
+    })
+
+    it('ignores the permissions of a server the user already left', async () => {
+      const store = serverInfoStore()
+      await store.setCurrentServerSettings(A)
+      const permissionsOfA = deferred<ServerPermissionType[]>()
+      permissionsService.getUserPermissions.mockReturnValueOnce(permissionsOfA.promise)
+
+      const loadingA = store.getCurrentServerPermissions()
+      // The user opens B before the permissions of A arrive
+      await store.setCurrentServerSettings(B)
+      permissionsService.getUserPermissions.mockResolvedValueOnce([])
+      await store.getCurrentServerPermissions()
+      permissionsOfA.resolve(ADMIN)
+      await loadingA
+
+      expect(store.currentServer?.id).toBe('B')
+      expect(store.serverPermissions).toEqual([])
+    })
+
+    it('setCurrentServerSettings drops the permissions when the server changes', async () => {
+      const store = serverInfoStore()
+      await store.setCurrentServerSettings(A)
+      store.serverPermissions = ADMIN
+
+      await store.setCurrentServerSettings(B)
+
+      expect(store.serverPermissions).toEqual([])
+      expect(permissionsService.getUserPermissions).not.toHaveBeenCalled()
+    })
+
+    it('setCurrentServerSettings keeps the permissions for the same server', async () => {
+      const store = serverInfoStore()
+      await store.setCurrentServerSettings(A)
+      store.serverPermissions = ADMIN
+
+      await store.setCurrentServerSettings({ ...A, name: 'Renamed' })
+
+      expect(store.serverPermissions).toEqual(ADMIN)
+    })
+
+    it('setCurrentServerSettings(undefined) (direct conversations) drops the permissions', async () => {
+      const store = serverInfoStore()
+      await store.setCurrentServerSettings(A)
+      store.serverPermissions = ADMIN
+
+      await store.setCurrentServerSettings(undefined)
+
+      expect(store.serverPermissions).toEqual([])
+    })
+
+    it('getCurrentServerPermissions returns nothing without a current server', async () => {
+      const store = serverInfoStore()
+
+      expect(await store.getCurrentServerPermissions()).toEqual([])
+      expect(permissionsService.getUserPermissions).not.toHaveBeenCalled()
+    })
+
+    it('getCurrentServerPermissions loads and returns the permissions of the current server', async () => {
+      const store = serverInfoStore()
+      await store.setCurrentServerSettings(B)
+      permissionsService.getUserPermissions.mockResolvedValueOnce([
+        ServerPermissionType.ModifyRoles,
+      ])
+
+      const result = await store.getCurrentServerPermissions()
+
+      expect(permissionsService.getUserPermissions).toHaveBeenCalledWith('B')
+      expect(result).toEqual([ServerPermissionType.ModifyRoles])
+      expect(store.serverPermissions).toEqual([ServerPermissionType.ModifyRoles])
     })
   })
 })

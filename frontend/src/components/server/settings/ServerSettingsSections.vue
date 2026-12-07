@@ -18,14 +18,7 @@
       >
       <RouterLink
         :to="{ name: 'serverRoles' }"
-        v-if="
-          hasPermissions(
-            ServerPermissionType.CreateRoles,
-            ServerPermissionType.ModifyRoles,
-            ServerPermissionType.AssignRoles,
-            ServerPermissionType.DeleteRoles
-          )
-        "
+        v-if="hasPermissions(ServerPermissionType.ModifyRoles)"
         class="pointer px-4 py-2 border-bottom-1 hover:background-light"
         active-class="background-light"
         >Roles</RouterLink

@@ -3,7 +3,13 @@
   import PaginatedTable from '@/components/shared/table/PaginatedTable.vue'
   import { dateTimeMapper } from '@/services/common/utils'
   import { serverInfoStore } from '@/stores/serverInfo'
-  import { type PageResult, type PageRequest, type ServerRole, ServerPermissionType } from '@/types'
+  import {
+    type PageResult,
+    type PageRequest,
+    type ServerRole,
+    ServerPermissionType,
+    ServerRoleType,
+  } from '@/types'
   import { storeToRefs } from 'pinia'
   import UserTag from '@/components/shared/UserTag.vue'
   import { onMounted, ref, useTemplateRef } from 'vue'
@@ -79,7 +85,14 @@
             >
               Edit
             </RouterLink>
-            <button class="button-action py-1!" @click="async () => await deleteRole(row)">
+            <button
+              v-if="
+                row.data.type == ServerRoleType.Custom &&
+                hasPermissions(ServerPermissionType.DeleteRoles)
+              "
+              class="button-action py-1!"
+              @click="async () => await deleteRole(row.data)"
+            >
               Delete
             </button>
           </div>

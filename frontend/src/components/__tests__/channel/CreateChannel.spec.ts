@@ -5,7 +5,8 @@ import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import CreateChannel from '@/components/channel/CreateChannel.vue'
 import { serverInfoStore } from '@/stores/serverInfo'
-import type { ChatChannel, ChatServer } from '@/types'
+import { ServerPermissionType, type ChatChannel, type ChatServer } from '@/types'
+import { ALL_PERMISSIONS, permissionName, setPermissions } from '@/test-utils/permissions'
 
 // ---------- mocks ----------
 
@@ -84,11 +85,17 @@ function createTestRouter() {
   })
 }
 
-// Store with the current server and its channels (no server when null)
-function setUpStore(server: ChatServer | null, channels: ChatChannel[] = []) {
+// Store with the current server and its channels (no server when null).
+// By default the user can create channels
+function setUpStore(
+  server: ChatServer | null,
+  channels: ChatChannel[] = [],
+  permissions: ServerPermissionType[] = [ServerPermissionType.CreateChannels]
+) {
   const store = serverInfoStore()
   if (server) store.setCurrentServerSettings({ ...server, channels })
   store.setServerChannels(channels)
+  setPermissions(...permissions)
   return store
 }
 
@@ -147,6 +154,7 @@ describe('CreateChannel.vue', () => {
       const wrapper = await mountCreateChannel()
 
       store.setCurrentServerSettings(makeServer())
+      setPermissions(ServerPermissionType.CreateChannels)
       await flushPromises()
 
       expect(addButton(wrapper).exists()).toBe(true)
@@ -232,6 +240,70 @@ describe('CreateChannel.vue', () => {
       expect(store.channels).toHaveLength(1)
       expect(modal.close).toHaveBeenCalledTimes(1)
       expect(router.currentRoute.value.params).toEqual({ serverId: 's1', channelId: 'c2' })
+    })
+  })
+
+  describe('permissions', () => {
+    it('hides the button and the modal without permissions', async () => {
+      setUpStore(makeServer(), [], [])
+
+      const wrapper = await mountCreateChannel()
+
+      expect(wrapper.find('.add-channel').text()).toContain('Channels')
+      expect(addButton(wrapper).exists()).toBe(false)
+      expect(wrapper.findComponent(ModalStub).exists()).toBe(false)
+    })
+
+    it.each(
+      ALL_PERMISSIONS.filter((p) => p != ServerPermissionType.CreateChannels).map((p) => [
+        permissionName(p),
+        p,
+      ])
+    )('hides the button with only %s', async (_, permission) => {
+      setUpStore(makeServer(), [], [permission as ServerPermissionType])
+
+      const wrapper = await mountCreateChannel()
+
+      expect(addButton(wrapper).exists()).toBe(false)
+      expect(wrapper.findComponent(ModalStub).exists()).toBe(false)
+    })
+
+    it('shows the button to an admin (all the permissions)', async () => {
+      setUpStore(makeServer(), [], ALL_PERMISSIONS)
+
+      const wrapper = await mountCreateChannel()
+
+      expect(addButton(wrapper).exists()).toBe(true)
+    })
+
+    it('hides the button when the permission is lost', async () => {
+      setUpStore(makeServer())
+      const wrapper = await mountCreateChannel()
+
+      setPermissions(ServerPermissionType.SendMessages)
+      await flushPromises()
+
+      expect(addButton(wrapper).exists()).toBe(false)
+    })
+
+    it('shows the button when the permission is granted', async () => {
+      setUpStore(makeServer(), [], [])
+      const wrapper = await mountCreateChannel()
+
+      setPermissions(ServerPermissionType.CreateChannels)
+      await flushPromises()
+
+      expect(addButton(wrapper).exists()).toBe(true)
+    })
+
+    it('does not keep the permission of the previous server', async () => {
+      const store = setUpStore(makeServer())
+      const wrapper = await mountCreateChannel()
+
+      store.setCurrentServerSettings(makeServer({ id: 's2', name: 'Other' }))
+      await flushPromises()
+
+      expect(addButton(wrapper).exists()).toBe(false)
     })
   })
 })

@@ -7,6 +7,7 @@ import ChatLayout from '@/components/chat/ChatLayout.vue'
 import { serverInfoStore } from '@/stores/serverInfo'
 import {
   ApiError,
+  ServerPermissionType,
   type ChatChannel,
   type ChatMessage,
   type ChatServer,
@@ -17,6 +18,7 @@ import {
 
 const mocks = vi.hoisted(() => ({
   serverService: { getServerById: vi.fn() },
+  permissionsService: { getUserPermissions: vi.fn() },
   messageService: { getMessagesByConversationId: vi.fn() },
   ws: {
     tryReconnect: vi.fn(),
@@ -27,12 +29,15 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('@/services/chatServer/ChatServerService', () => ({ default: mocks.serverService }))
 vi.mock('@/services/chatChannel/ChatChannelService', () => ({ default: {} }))
+vi.mock('@/services/permissions/PermissionsService', () => ({
+  default: mocks.permissionsService,
+}))
 vi.mock('@/services/chatMessage/ChatMessageService', () => ({ default: mocks.messageService }))
 vi.mock('@/services/common/websocketsMessage/WebSocketsMessageService', () => ({
   default: mocks.ws,
 }))
 
-const { serverService, messageService, ws } = mocks
+const { serverService, permissionsService, messageService, ws } = mocks
 
 // ---------- stubs ----------
 
@@ -141,6 +146,7 @@ describe('ChatLayout.vue', () => {
     vi.resetAllMocks()
     ws.tryReconnect.mockResolvedValue(undefined)
     serverService.getServerById.mockImplementation(async (id: string) => makeServer(id))
+    permissionsService.getUserPermissions.mockResolvedValue([ServerPermissionType.SendMessages])
     messageService.getMessagesByConversationId.mockResolvedValue(emptyPage())
   })
 
@@ -261,5 +267,64 @@ describe('ChatLayout.vue', () => {
 
     expect(serverService.getServerById).toHaveBeenLastCalledWith('s2')
     expect(serverInfoStore().currentServer?.id).toBe('s2')
+  })
+
+  describe('permissions of the server', () => {
+    it('loads the permissions of the user in the server of the route', async () => {
+      permissionsService.getUserPermissions.mockResolvedValue([
+        ServerPermissionType.SendMessages,
+        ServerPermissionType.CreateChannels,
+      ])
+
+      await mountAt('/chat/server/s1')
+
+      expect(permissionsService.getUserPermissions).toHaveBeenCalledExactlyOnceWith('s1')
+      expect(serverInfoStore().serverPermissions).toEqual([
+        ServerPermissionType.SendMessages,
+        ServerPermissionType.CreateChannels,
+      ])
+    })
+
+    it('does not load permissions without a server', async () => {
+      await mountAt('/chat')
+
+      expect(permissionsService.getUserPermissions).not.toHaveBeenCalled()
+      expect(serverInfoStore().serverPermissions).toEqual([])
+    })
+
+    it('opens the channel of a user without permissions (they can read it)', async () => {
+      permissionsService.getUserPermissions.mockResolvedValue([])
+
+      const wrapper = await mountAt('/chat/server/s1/channel/c2')
+
+      expect(serverInfoStore().serverPermissions).toEqual([])
+      expect(messageService.getMessagesByConversationId).toHaveBeenCalledWith('conversation-c2')
+      expect(ws.subscribe).toHaveBeenCalledWith('conversation-c2', expect.any(Function))
+      expect(conversationView(wrapper).props('chatName')).toBe('random')
+    })
+
+    it('loads the permissions of the new server and drops the previous ones', async () => {
+      permissionsService.getUserPermissions.mockImplementation(async (id: string) =>
+        // Admin in s1, nothing in s2
+        id == 's1' ? [ServerPermissionType.CreateChannels, ServerPermissionType.AddMembers] : []
+      )
+      await mountAt('/chat/server/s1')
+      expect(serverInfoStore().serverPermissions).toHaveLength(2)
+
+      await router.push('/chat/server/s2')
+      await flushPromises()
+
+      expect(permissionsService.getUserPermissions).toHaveBeenLastCalledWith('s2')
+      expect(serverInfoStore().serverPermissions).toEqual([])
+    })
+
+    it('goes back to the chat page when the permissions cannot be loaded', async () => {
+      permissionsService.getUserPermissions.mockRejectedValue(new ApiError(400, 'Not a member'))
+
+      await mountAt('/chat/server/s1/channel/c2')
+
+      expect(router.currentRoute.value.name).toBe('chat')
+      expect(messageService.getMessagesByConversationId).not.toHaveBeenCalled()
+    })
   })
 })

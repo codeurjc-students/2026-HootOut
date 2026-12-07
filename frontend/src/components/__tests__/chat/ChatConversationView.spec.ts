@@ -1,8 +1,11 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { mount, RouterLinkStub, type VueWrapper } from '@vue/test-utils'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, nextTick } from 'vue'
+import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import ChatConversationView from '@/components/chat/ChatConversationView.vue'
 import ChatInfo from '@/components/chat/chatConversation/ChatInfo.vue'
+import { ServerPermissionType } from '@/types'
+import { ALL_PERMISSIONS, permissionName, setPermissions } from '@/test-utils/permissions'
 
 // ---------- stubs ----------
 
@@ -21,10 +24,15 @@ const ChatMessageBarStub = defineComponent({
 
 const backLink = { name: 'server', params: { serverId: 's1' } }
 
-function mountView(chatName?: string) {
+let pinia: Pinia
+
+// A channel of a server by default. The permissions are the ones of beforeEach (SendMessages)
+// unless the test sets others
+function mountView(chatName?: string, isDirectConversation = false) {
   return mount(ChatConversationView, {
-    props: { chatName, backLink },
+    props: { chatName, backLink, isDirectConversation },
     global: {
+      plugins: [pinia],
       stubs: {
         RouterLink: RouterLinkStub,
         ChatMessages: ChatMessagesStub,
@@ -39,6 +47,12 @@ const chat = (wrapper: VueWrapper) => wrapper.find('#chat')
 // ---------- tests ----------
 
 describe('ChatConversationView.vue', () => {
+  beforeEach(() => {
+    pinia = createPinia()
+    setActivePinia(pinia)
+    setPermissions(ServerPermissionType.SendMessages)
+  })
+
   describe('without a chat', () => {
     it.each([
       ['no chat name', undefined],
@@ -87,9 +101,10 @@ describe('ChatConversationView.vue', () => {
 
   it('keeps the classes given by the parent in both cases', async () => {
     const wrapper = mount(ChatConversationView, {
-      props: { backLink, chatName: 'test' },
+      props: { backLink, chatName: 'test', isDirectConversation: false },
       attrs: { class: 'view-chat' },
       global: {
+        plugins: [pinia],
         stubs: {
           RouterLink: RouterLinkStub,
           ChatMessages: ChatMessagesStub,
@@ -101,5 +116,74 @@ describe('ChatConversationView.vue', () => {
 
     await wrapper.setProps({ chatName: 'general' })
     expect(chat(wrapper).classes()).toContain('view-chat')
+  })
+
+  describe('permissions', () => {
+    const messageBar = (wrapper: VueWrapper) => wrapper.findComponent(ChatMessageBarStub)
+
+    it('a user without permissions sees the messages of a channel, but not the message bar', () => {
+      setPermissions()
+
+      const wrapper = mountView('general')
+
+      expect(wrapper.findComponent(ChatInfo).exists()).toBe(true)
+      expect(wrapper.findComponent(ChatMessagesStub).exists()).toBe(true)
+      expect(messageBar(wrapper).exists()).toBe(false)
+    })
+
+    it('a user with SendMessages sees the message bar', () => {
+      setPermissions(ServerPermissionType.SendMessages)
+
+      const wrapper = mountView('general')
+
+      expect(messageBar(wrapper).exists()).toBe(true)
+    })
+
+    it.each(
+      ALL_PERMISSIONS.filter((p) => p != ServerPermissionType.SendMessages).map((p) => [
+        permissionName(p),
+        p,
+      ])
+    )('a user with only %s does not see the message bar', (_, permission) => {
+      setPermissions(permission as ServerPermissionType)
+
+      const wrapper = mountView('general')
+
+      expect(messageBar(wrapper).exists()).toBe(false)
+    })
+
+    it('an admin (all the permissions) sees the message bar', () => {
+      setPermissions(...ALL_PERMISSIONS)
+
+      expect(messageBar(mountView('general')).exists()).toBe(true)
+    })
+
+    it('a direct conversation always has the message bar: server permissions do not apply', () => {
+      setPermissions()
+
+      const wrapper = mountView('friend', true)
+
+      expect(messageBar(wrapper).exists()).toBe(true)
+    })
+
+    it('hides the message bar when SendMessages is lost with the channel open', async () => {
+      const wrapper = mountView('general')
+
+      setPermissions(ServerPermissionType.CreateChannels)
+      await nextTick()
+
+      expect(messageBar(wrapper).exists()).toBe(false)
+      expect(wrapper.findComponent(ChatMessagesStub).exists()).toBe(true)
+    })
+
+    it('shows the message bar when SendMessages is granted with the channel open', async () => {
+      setPermissions()
+      const wrapper = mountView('general')
+
+      setPermissions(ServerPermissionType.SendMessages)
+      await nextTick()
+
+      expect(messageBar(wrapper).exists()).toBe(true)
+    })
   })
 })

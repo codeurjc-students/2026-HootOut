@@ -1,7 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import UpdateChannelForm from '@/components/channel/UpdateChannelForm.vue'
-import { ApiError, ValidationError, type ChatChannel, type ChatServer } from '@/types'
+import {
+  ApiError,
+  ServerPermissionType,
+  ValidationError,
+  type ChatChannel,
+  type ChatServer,
+} from '@/types'
+import { ALL_PERMISSIONS, permissionName, setPermissions } from '@/test-utils/permissions'
 
 // ---------- mocks ----------
 
@@ -53,9 +61,12 @@ interface Props {
   server?: ChatServer | null
 }
 
-// Without arguments the form gets a channel and its server
+let pinia: Pinia
+
+// Without arguments the form gets a channel and its server.
+// The permissions are the ones of beforeEach (update and delete) unless the test sets others
 function mountForm(props: Props = { channel: makeChannel(), server: makeServer() }) {
-  return mount(UpdateChannelForm, { props })
+  return mount(UpdateChannelForm, { props, global: { plugins: [pinia] } })
 }
 
 const input = (wrapper: VueWrapper) => wrapper.find<HTMLInputElement>('input#update-channel-name')
@@ -90,6 +101,9 @@ function nameValidationError(status = 400) {
 describe('UpdateChannelForm.vue', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    pinia = createPinia()
+    setActivePinia(pinia)
+    setPermissions(ServerPermissionType.UpdateChannels, ServerPermissionType.DeleteChannels)
   })
 
   describe('rendering', () => {
@@ -392,6 +406,87 @@ describe('UpdateChannelForm.vue', () => {
       expect(input(wrapper).element.value).toBe('general')
       expect(alert(wrapper).exists()).toBe(false)
       expect(fieldErrors(wrapper)).toEqual([])
+    })
+  })
+
+  describe('permissions', () => {
+    it('with only UpdateChannels: can rename, but there is no delete button', async () => {
+      setPermissions(ServerPermissionType.UpdateChannels)
+      channelService.updateChatChannel.mockResolvedValue(makeChannel({ name: 'news' }))
+      const wrapper = mountForm()
+
+      expect(deleteButton(wrapper).exists()).toBe(false)
+      expect(input(wrapper).element.disabled).toBe(false)
+
+      await submit(wrapper, 'news')
+
+      expect(channelService.updateChatChannel).toHaveBeenCalledWith({ id: 'c1', name: 'news' })
+      expect(wrapper.emitted('success')).toHaveLength(1)
+    })
+
+    it('with only DeleteChannels: can delete, but cannot rename', async () => {
+      setPermissions(ServerPermissionType.DeleteChannels)
+      channelService.deleteChatChannel.mockResolvedValue('c1')
+      const wrapper = mountForm()
+
+      expect(updateButton(wrapper).exists()).toBe(false)
+      expect(input(wrapper).element.disabled).toBe(true)
+
+      // Submitting the form (e.g. with Enter) does not update the channel
+      await submit(wrapper)
+      expect(channelService.updateChatChannel).not.toHaveBeenCalled()
+
+      await clickDelete(wrapper)
+
+      expect(channelService.deleteChatChannel).toHaveBeenCalledTimes(1)
+      expect(wrapper.emitted('deleted')).toEqual([['c1']])
+    })
+
+    it('without permissions: shows the name, disabled, and no buttons', async () => {
+      setPermissions()
+      const wrapper = mountForm()
+
+      expect(input(wrapper).element.value).toBe('general')
+      expect(input(wrapper).element.disabled).toBe(true)
+      expect(updateButton(wrapper).exists()).toBe(false)
+      expect(deleteButton(wrapper).exists()).toBe(false)
+
+      await submit(wrapper)
+      expect(channelService.updateChatChannel).not.toHaveBeenCalled()
+      expect(channelService.deleteChatChannel).not.toHaveBeenCalled()
+    })
+
+    it.each(
+      ALL_PERMISSIONS.filter(
+        (p) => p != ServerPermissionType.UpdateChannels && p != ServerPermissionType.DeleteChannels
+      ).map((p) => [permissionName(p), p])
+    )('with only %s: cannot update or delete', async (_, permission) => {
+      setPermissions(permission as ServerPermissionType)
+      const wrapper = mountForm()
+
+      expect(input(wrapper).element.disabled).toBe(true)
+      expect(updateButton(wrapper).exists()).toBe(false)
+      expect(deleteButton(wrapper).exists()).toBe(false)
+    })
+
+    it('an admin (all the permissions) can update and delete', () => {
+      setPermissions(...ALL_PERMISSIONS)
+      const wrapper = mountForm()
+
+      expect(input(wrapper).element.disabled).toBe(false)
+      expect(updateButton(wrapper).exists()).toBe(true)
+      expect(deleteButton(wrapper).exists()).toBe(true)
+    })
+
+    it('hides the buttons when the permissions are lost with the form open', async () => {
+      const wrapper = mountForm()
+
+      setPermissions(ServerPermissionType.SendMessages)
+      await flushPromises()
+
+      expect(input(wrapper).element.disabled).toBe(true)
+      expect(updateButton(wrapper).exists()).toBe(false)
+      expect(deleteButton(wrapper).exists()).toBe(false)
     })
   })
 })

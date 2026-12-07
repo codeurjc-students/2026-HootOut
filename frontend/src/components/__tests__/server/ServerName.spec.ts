@@ -4,7 +4,8 @@ import { defineComponent, h, nextTick } from 'vue'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import ServerName from '@/components/server/ServerName.vue'
 import { serverInfoStore } from '@/stores/serverInfo'
-import type { ChatServer } from '@/types'
+import { ServerPermissionType, type ChatServer } from '@/types'
+import { ALL_PERMISSIONS, permissionName, setPermissions } from '@/test-utils/permissions'
 
 // ---------- stubs ----------
 
@@ -35,9 +36,13 @@ const server = { id: 's1', name: 'My Server' } as ChatServer
 
 let pinia: Pinia
 
-// Pass null to mount it without a current server
-function mountServerName(currentServer: ChatServer | null = server) {
+// Pass null to mount it without a current server. By default the user can invite members
+function mountServerName(
+  currentServer: ChatServer | null = server,
+  permissions: ServerPermissionType[] = [ServerPermissionType.AddMembers]
+) {
   if (currentServer) serverInfoStore().setCurrentServerSettings(currentServer)
+  setPermissions(...permissions)
   return mount(ServerName, {
     global: {
       plugins: [pinia],
@@ -163,6 +168,7 @@ describe('ServerName.vue', () => {
       const wrapper = mountServerName(null)
 
       serverInfoStore().setCurrentServerSettings(server)
+      setPermissions(ServerPermissionType.AddMembers)
       await nextTick()
 
       expect(inviteButton(wrapper).exists()).toBe(true)
@@ -170,6 +176,56 @@ describe('ServerName.vue', () => {
         name: 'serverProfile',
         params: { serverId: 's1' },
       })
+    })
+  })
+
+  describe('permissions', () => {
+    it('does not show the invite button without permissions', () => {
+      const wrapper = mountServerName(server, [])
+
+      expect(inviteButton(wrapper).exists()).toBe(false)
+    })
+
+    it('shows the settings link without permissions', () => {
+      const wrapper = mountServerName(server, [])
+
+      expect(settingsLink(wrapper).exists()).toBe(true)
+    })
+
+    it.each(
+      ALL_PERMISSIONS.filter((p) => p != ServerPermissionType.AddMembers).map((p) => [
+        permissionName(p),
+        p,
+      ])
+    )('does not show the invite button with only %s', (_, permission) => {
+      const wrapper = mountServerName(server, [permission as ServerPermissionType])
+
+      expect(inviteButton(wrapper).exists()).toBe(false)
+    })
+
+    it('shows the invite button to an admin (all the permissions)', () => {
+      const wrapper = mountServerName(server, ALL_PERMISSIONS)
+
+      expect(inviteButton(wrapper).exists()).toBe(true)
+    })
+
+    it('hides the invite button when the permission is lost', async () => {
+      const wrapper = mountServerName()
+
+      setPermissions(ServerPermissionType.SendMessages)
+      await nextTick()
+
+      expect(inviteButton(wrapper).exists()).toBe(false)
+    })
+
+    it('hides the invite button when opening a server where the user cannot invite', async () => {
+      const wrapper = mountServerName()
+
+      // The permissions of the previous server are dropped with the server
+      serverInfoStore().setCurrentServerSettings({ id: 's2', name: 'Other' } as ChatServer)
+      await nextTick()
+
+      expect(inviteButton(wrapper).exists()).toBe(false)
     })
   })
 })

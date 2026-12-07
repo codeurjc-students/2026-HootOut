@@ -6,7 +6,14 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import ChannelsLists from '@/components/channel/ChannelsList.vue'
 import { serverInfoStore } from '@/stores/serverInfo'
 import { conversationStore } from '@/stores/conversation'
-import type { ChatChannel, ChatMessage, ChatServer, PageResult } from '@/types'
+import {
+  ServerPermissionType,
+  type ChatChannel,
+  type ChatMessage,
+  type ChatServer,
+  type PageResult,
+} from '@/types'
+import { ALL_PERMISSIONS, permissionName, setPermissions } from '@/test-utils/permissions'
 
 // ---------- mocks ----------
 
@@ -90,11 +97,20 @@ function createTestRouter() {
   })
 }
 
-// Store with the current server, its channels and, optionally, one of them open
-async function setUpStore(channels: ChatChannel[], openChannelId?: string) {
+// Store with the current server, its channels and, optionally, one of them open.
+// By default the user can update and delete channels
+async function setUpStore(
+  channels: ChatChannel[],
+  openChannelId?: string,
+  permissions: ServerPermissionType[] = [
+    ServerPermissionType.UpdateChannels,
+    ServerPermissionType.DeleteChannels,
+  ]
+) {
   const store = serverInfoStore()
   store.setCurrentServerSettings({ ...server, channels })
   store.setServerChannels(channels)
+  setPermissions(...permissions)
   if (openChannelId) {
     messageService.getMessagesByConversationId.mockResolvedValueOnce(
       messagesPage([{ id: 'old-message' } as ChatMessage])
@@ -314,6 +330,85 @@ describe('ChannelLists.vue', () => {
       await emitFromForm(wrapper, 'deleted', 'c2')
 
       expect(rows(wrapper)).toHaveLength(1)
+    })
+  })
+
+  describe('permissions', () => {
+    const channels = () => [channel('c1', 'general'), channel('c2', 'random')]
+
+    it('shows the channels, without edit buttons or modal, without permissions', async () => {
+      await setUpStore(channels(), undefined, [])
+
+      const wrapper = await mountChannelLists()
+
+      expect(rows(wrapper)).toHaveLength(2)
+      expect(editButton(wrapper, 'general').exists()).toBe(false)
+      expect(editButton(wrapper, 'random').exists()).toBe(false)
+      expect(wrapper.findComponent(ModalStub).exists()).toBe(false)
+    })
+
+    it('lets a user without permissions open a channel', async () => {
+      await setUpStore(channels(), undefined, [])
+      const wrapper = await mountChannelLists()
+
+      await channelLink(wrapper, 'random').trigger('click')
+      await flushPromises()
+
+      expect(router.currentRoute.value.params).toEqual({ serverId: 's1', channelId: 'c2' })
+    })
+
+    it.each([
+      ['UpdateChannels', ServerPermissionType.UpdateChannels],
+      ['DeleteChannels', ServerPermissionType.DeleteChannels],
+    ])('shows the edit buttons and the modal with only %s', async (_, permission) => {
+      await setUpStore(channels(), undefined, [permission])
+
+      const wrapper = await mountChannelLists()
+
+      expect(editButton(wrapper, 'general').exists()).toBe(true)
+      expect(editButton(wrapper, 'random').exists()).toBe(true)
+      expect(wrapper.findComponent(ModalStub).exists()).toBe(true)
+    })
+
+    it.each(
+      ALL_PERMISSIONS.filter(
+        (p) => p != ServerPermissionType.UpdateChannels && p != ServerPermissionType.DeleteChannels
+      ).map((p) => [permissionName(p), p])
+    )('hides the edit buttons with only %s', async (_, permission) => {
+      await setUpStore(channels(), undefined, [permission as ServerPermissionType])
+
+      const wrapper = await mountChannelLists()
+
+      expect(editButton(wrapper, 'general').exists()).toBe(false)
+      expect(wrapper.findComponent(ModalStub).exists()).toBe(false)
+    })
+
+    it('shows the edit buttons to an admin (all the permissions)', async () => {
+      await setUpStore(channels(), undefined, ALL_PERMISSIONS)
+
+      const wrapper = await mountChannelLists()
+
+      expect(editButton(wrapper, 'general').exists()).toBe(true)
+    })
+
+    it('hides the edit buttons when the permissions are lost', async () => {
+      await setUpStore(channels())
+      const wrapper = await mountChannelLists()
+
+      setPermissions(ServerPermissionType.SendMessages)
+      await flushPromises()
+
+      expect(editButton(wrapper, 'general').exists()).toBe(false)
+    })
+
+    it('does not keep the permissions of the previous server', async () => {
+      const store = await setUpStore(channels())
+      const wrapper = await mountChannelLists()
+
+      store.setCurrentServerSettings({ ...server, id: 's2', channels: channels() })
+      await flushPromises()
+
+      expect(editButton(wrapper, 'general').exists()).toBe(false)
     })
   })
 })

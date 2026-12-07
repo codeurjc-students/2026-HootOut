@@ -127,11 +127,11 @@ describe('ActiveMembers.vue', () => {
       })
     })
 
-    it('shows the Username and Joined At columns, without actions', async () => {
+    it('shows the User and Joined At columns, without actions', async () => {
       const wrapper = await mountActiveMembers()
 
       expect(wrapper.findAll('th').map((th) => th.text())).toEqual([
-        expect.stringContaining('Username'),
+        expect.stringContaining('User'),
         'Joined At',
       ])
     })
