@@ -1,3 +1,4 @@
+using HootOut.ChatMessages.Repositories;
 using Autofac;
 using Dapper;
 using FluentAssertions;
@@ -296,9 +297,15 @@ namespace HootOut.HootOutWebsockets.IntegrationTests.Common
             return chatMessage;
         }
 
-        protected async Task<List<ChatMessageDto>> GetMessagesOldestFirstAsync(Guid conversationId, CancellationToken ct)
+        /// <summary>
+        /// Saved messages of the conversation, oldest first. With <paramref name="reader"/> they are read through the service
+        /// as that user (with access checks and attachment urls); without it, directly from the database.
+        /// </summary>
+        protected async Task<List<ChatMessageDto>> GetMessagesOldestFirstAsync(Guid conversationId, CancellationToken ct, TestUser? reader = null)
         {
-            var page = await chatMessageService.GetMessagesByConversationIdAsync(conversationId, next: null, pageSize: 100, ct: ct);
+            var page = reader != null
+                ? await chatMessageService.GetMessagesByConversationIdAsync(conversationId, reader.Id, next: null, pageSize: 100, ct: ct)
+                : await container.Resolve<IChatMessageRepository>().SearchMessagesByConversationIdAsync(conversationId, next: null, pageSize: 100, ct: ct);
             return Enumerable.Reverse(page.Items).ToList(); // The repository returns the newest first
         }
 
@@ -399,17 +406,17 @@ namespace HootOut.HootOutWebsockets.IntegrationTests.Common
         protected async Task<(Guid ServerId, Guid ConversationId)> CreateServerWithChannelAsync(TestUser owner, CancellationToken ct, string name = "test server")
         {
             var server = await serverService.CreateChatServerAsync(new CreateChatServerRequest { Name = name }, owner.Id, ct);
-            var conversationId = await CreateChannelAsync(server.Id, ct);
+            var conversationId = await CreateChannelAsync(server.Id, owner.Id, ct);
             return (server.Id, conversationId);
         }
 
-        protected async Task<Guid> CreateChannelAsync(Guid serverId, CancellationToken ct, string name = "general")
+        protected async Task<Guid> CreateChannelAsync(Guid serverId, Guid userId, CancellationToken ct, string name = "general")
         {
             var channel = await channelService.CreateChatChannelAsync(new CreateChatChannelRequest
             {
                 ChatServerId = serverId,
                 Name = name
-            }, ct);
+            }, userId, ct);
             return channel.ChatConversationId;
         }
 

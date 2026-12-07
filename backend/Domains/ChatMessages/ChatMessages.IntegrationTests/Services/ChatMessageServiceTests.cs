@@ -4,15 +4,24 @@ using HootOut.ChatChannels.Entities;
 using HootOut.CommonDomain.DefaultValues;
 using HootOut.CommonDomain.FileStorage;
 using HootOut.CommonDomain.Persistence;
+using FluentValidation;
+using HootOut.CommonIntegrationTests.Permissions;
 using HootOut.CommonIntegrationTests.PostgreSQL;
 using HootOut.CommonIntegrationTests.S3;
 using HootOut.Contracts.ChatMessage.Dtos;
 using HootOut.Contracts.ChatMessage.Requests;
 using HootOut.Contracts.ChatMessage.Services;
+using HootOut.Contracts.ChatChannels.Requests;
+using HootOut.Contracts.ChatChannels.Services;
+using HootOut.Contracts.ChatServers.Dtos;
 using HootOut.Contracts.ChatServers.Requests;
 using HootOut.Contracts.ChatServers.Services;
 using HootOut.Contracts.Common;
+using HootOut.Contracts.Common.Exceptions;
 using HootOut.Contracts.Common.Saver;
+using HootOut.Contracts.Permissions.Enums;
+using HootOut.Contracts.Permissions.Requests;
+using HootOut.Contracts.Users.Dtos;
 using HootOut.Users.Entities;
 using Moq;
 
@@ -27,6 +36,8 @@ namespace HootOut.ChatMessages.IntegrationTests.Services
         private IChatServerService chatServerService;
         private ISaver<ChatChannel> channelSaver;
         private ISaver<UserInfo> userSaver;
+        private IChatChannelsService chatChannelsService;
+        private ServerPermissionsTestHelper permissions;
 
         public ChatMessageServiceTests(PostgresTestContainer postgressContainer)
         {
@@ -58,6 +69,8 @@ namespace HootOut.ChatMessages.IntegrationTests.Services
             chatServerService = container.Resolve<IChatServerService>();
             channelSaver = container.Resolve<ISaver<ChatChannel>>();
             userSaver = container.Resolve<ISaver<UserInfo>>();
+            chatChannelsService = container.Resolve<IChatChannelsService>();
+            permissions = new ServerPermissionsTestHelper(container);
         }
         public async ValueTask InitializeAsync()
         {
@@ -74,7 +87,51 @@ namespace HootOut.ChatMessages.IntegrationTests.Services
         public async Task GetChatMessages_Empty()
         {
             var ct = TestContext.Current.CancellationToken;
-            (await chatMessageService.GetMessagesByConversationIdAsync(Guid.NewGuid(), ct: ct)).Items.Should().BeEmpty();
+            var (_, conversationId, owner, _) = await CreateServerWithChannelAndMemberAsync(ct);
+
+            (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items.Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task GetChatMessages_NotExistingConversation_ThrowsValidation()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var user = await permissions.CreateUserAsync(ct: ct);
+
+            await FluentActions.Awaiting(() => chatMessageService.GetMessagesByConversationIdAsync(Guid.NewGuid(), user.Id, ct: ct))
+                .Should().ThrowAsync<ValidationException>();
+            await FluentActions.Awaiting(() => chatMessageService.GetMessagesByConversationIdAsync(Guid.Empty, user.Id, ct: ct))
+                .Should().ThrowAsync<ValidationException>();
+        }
+
+        [Fact]
+        public async Task GetChatMessages_NotAMemberOfTheServer_ThrowsValidation()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (_, conversationId, owner, _) = await CreateServerWithChannelAndMemberAsync(ct);
+            var outsider = await permissions.CreateUserAsync(ct: ct);
+            await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Content = "private" }, ct);
+
+            await FluentActions.Awaiting(() => chatMessageService.GetMessagesByConversationIdAsync(conversationId, outsider.Id, ct: ct))
+                .Should().ThrowAsync<ValidationException>();
+        }
+
+        [Fact]
+        public async Task GetChatMessages_MemberThatLeftTheServer_ThrowsValidation()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, conversationId, owner, member) = await CreateServerWithChannelAndMemberAsync(ct);
+            (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, member.Id, ct: ct)).Items.Should().BeEmpty();
+
+            await using (var conn = await container.Resolve<IPersistenceProvider>().OpenConnectionAsync(ct))
+            {
+                await Dapper.SqlMapper.ExecuteAsync(conn, new Dapper.CommandDefinition(
+                    """UPDATE "HootOut"."ServerMember" SET "Deleted" = TRUE WHERE "ChatServerId" = @ServerId AND "UserId" = @UserId""",
+                    new { ServerId = server.Id, UserId = member.Id }, cancellationToken: ct));
+            }
+
+            await FluentActions.Awaiting(() => chatMessageService.GetMessagesByConversationIdAsync(conversationId, member.Id, ct: ct))
+                .Should().ThrowAsync<ValidationException>();
         }
 
         [Fact]
@@ -115,7 +172,7 @@ namespace HootOut.ChatMessages.IntegrationTests.Services
                 Content = content
             }, ct);
 
-            PageResult<ChatMessageDto> result = await chatMessageService.GetMessagesByConversationIdAsync(channel.ChatConversationId, ct: ct);
+            PageResult<ChatMessageDto> result = await chatMessageService.GetMessagesByConversationIdAsync(channel.ChatConversationId, userId, ct: ct);
             result.Items.Should().HaveCount(1);
             ChatMessageDto chatMessage = result.Items.Single();
 
@@ -126,8 +183,8 @@ namespace HootOut.ChatMessages.IntegrationTests.Services
             chatMessage.Content.Should().Be(content);
             chatMessage.CreatedAt.Should().NotBe(default);
 
-            result = await chatMessageService.GetMessagesByConversationIdAsync(Guid.NewGuid(), ct: ct);
-            result.Items.Should().BeEmpty();
+            await FluentActions.Awaiting(() => chatMessageService.GetMessagesByConversationIdAsync(Guid.NewGuid(), userId, ct: ct))
+                .Should().ThrowAsync<ValidationException>();
         }
 
         [Fact]
@@ -205,7 +262,146 @@ namespace HootOut.ChatMessages.IntegrationTests.Services
             await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = channel2.ChatConversationId, AuthorId = userId2, Content = "test" }, ct);
             await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = channel2.ChatConversationId, AuthorId = userId2, Content = "test" }, ct);
 
-            (await chatMessageService.GetMessagesByConversationIdAsync(channel1.ChatConversationId, ct: ct)).Items.Should().HaveCount(4);
+            (await chatMessageService.GetMessagesByConversationIdAsync(channel1.ChatConversationId, userId, ct: ct)).Items.Should().HaveCount(4);
+            (await chatMessageService.GetMessagesByConversationIdAsync(channel1.ChatConversationId, userId2, ct: ct)).Items.Should().HaveCount(4);
+            (await chatMessageService.GetMessagesByConversationIdAsync(channel2.ChatConversationId, userId2, ct: ct)).Items.Should().HaveCount(3);
+
+            // userId is not a member of server2
+            await FluentActions.Awaiting(() => chatMessageService.GetMessagesByConversationIdAsync(channel2.ChatConversationId, userId, ct: ct))
+                .Should().ThrowAsync<ValidationException>();
         }
+        #region Permissions
+
+        [Fact]
+        public async Task CreateMessage_NewMemberWithDefaultRole_CanSendMessages()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, conversationId, owner, member) = await CreateServerWithChannelAndMemberAsync(ct);
+
+            var message = await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = member.Id, Content = "hello" }, ct);
+
+            message.ChatConversationId.Should().Be(conversationId);
+            (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items.Select(x => x.Id).Should().Equal(message.Id);
+        }
+
+        [Fact]
+        public async Task CreateMessage_MemberWithoutPermissions_ThrowsForbidden_AndNothingIsSaved()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, conversationId, owner, member) = await CreateServerWithChannelAndMemberAsync(ct);
+            await permissions.RemoveAllPermissionsAsync(server.Id, owner.Id, member.Id, ct);
+            (await permissions.GetUserPermissionsAsync(server.Id, member.Id, ct)).Should().BeEmpty();
+
+            var act = () => chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = member.Id, Content = "hello" }, ct);
+
+            (await act.Should().ThrowAsync<ForbiddenException>()).Which.RequiredPermission.Should().Be(ServerPermissionType.SendMessages);
+            (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items.Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task ValidateReceive_MemberWithoutPermissions_CanStillReceiveMessages()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, conversationId, owner, member) = await CreateServerWithChannelAndMemberAsync(ct);
+            await permissions.RemoveAllPermissionsAsync(server.Id, owner.Id, member.Id, ct);
+
+            await FluentActions.Awaiting(() => chatMessageService.ValidateUserCanReceiveMessagesInConversationAsync(conversationId, member.Id, ct))
+                .Should().NotThrowAsync();
+            await FluentActions.Awaiting(() => chatMessageService.ValidateUserCanSendMessagesInConversationAsync(conversationId, member.Id, ct))
+                .Should().ThrowAsync<ForbiddenException>();
+
+            // The messages of other members are still readable
+            var message = await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Content = "for everyone" }, ct);
+            (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items.Select(x => x.Id).Should().Contain(message.Id);
+        }
+
+        [Fact]
+        public async Task CreateMessage_MemberWithoutDefaultRoleButWithCustomSendMessagesRole_CanSendMessages()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, conversationId, owner, member) = await CreateServerWithChannelAndMemberAsync(ct);
+            await permissions.RemoveAllPermissionsAsync(server.Id, owner.Id, member.Id, ct);
+            await permissions.GrantPermissionsAsync(server.Id, owner.Id, member.Id, ct, ServerPermissionType.SendMessages);
+
+            await FluentActions.Awaiting(() => chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = member.Id, Content = "hello" }, ct))
+                .Should().NotThrowAsync();
+        }
+
+        [Fact]
+        public async Task CreateMessage_SendMessagesRemovedFromDefaultRole_DefaultMembersCannotSend_AdminCan()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, conversationId, owner, member) = await CreateServerWithChannelAndMemberAsync(ct);
+            var defaultRole = await permissions.GetRoleByTypeAsync(server.Id, owner.Id, ServerRoleType.Default, ct);
+
+            await permissions.PermissionsService.UpdateRolePermissionsAsync(
+                new UpdateRolePermissionsRequest { RemovePermissions = [ServerPermissionType.SendMessages] }, server.Id, defaultRole.Id, owner.Id, ct);
+
+            await FluentActions.Awaiting(() => chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = member.Id, Content = "member" }, ct))
+                .Should().ThrowAsync<ForbiddenException>();
+            await FluentActions.Awaiting(() => chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Content = "admin" }, ct))
+                .Should().NotThrowAsync();
+        }
+
+        [Fact]
+        public async Task CreateMessage_AdminRemovedFromDefaultRole_CanStillSend()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, conversationId, owner, _) = await CreateServerWithChannelAndMemberAsync(ct);
+            await permissions.RemoveAllPermissionsAsync(server.Id, owner.Id, owner.Id, ct);
+
+            await FluentActions.Awaiting(() => chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Content = "admin" }, ct))
+                .Should().NotThrowAsync();
+        }
+
+        /// <summary>
+        /// The member can send messages in server A, but it was removed from the Member role of server B:
+        /// sending in A does not allow sending in B, although it can still receive the messages of B.
+        /// </summary>
+        [Fact]
+        public async Task CreateMessage_SendMessagesInOtherServer_DoesNotApply()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (serverA, conversationA, ownerA, member) = await CreateServerWithChannelAndMemberAsync(ct);
+            var ownerB = await permissions.CreateUserAsync(ct: ct);
+            var serverB = await permissions.CreateServerAsync(ownerB.Id, "server B", ct);
+            var channelB = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "b", ChatServerId = serverB.Id }, ownerB.Id, ct);
+            await permissions.JoinServerAsync(serverB.Id, ownerB.Id, member, ct);
+            await permissions.RemoveAllPermissionsAsync(serverB.Id, ownerB.Id, member.Id, ct);
+
+            await FluentActions.Awaiting(() => chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationA, AuthorId = member.Id, Content = "A" }, ct))
+                .Should().NotThrowAsync();
+            await FluentActions.Awaiting(() => chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = channelB.ChatConversationId, AuthorId = member.Id, Content = "B" }, ct))
+                .Should().ThrowAsync<ForbiddenException>();
+            await FluentActions.Awaiting(() => chatMessageService.ValidateUserCanReceiveMessagesInConversationAsync(channelB.ChatConversationId, member.Id, ct))
+                .Should().NotThrowAsync();
+        }
+
+        [Fact]
+        public async Task CreateMessage_NotAMemberOfTheServer_ThrowsValidation_EvenIfAdminInOtherServer()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, conversationId, owner, _) = await CreateServerWithChannelAndMemberAsync(ct);
+            var outsider = await permissions.CreateUserAsync(ct: ct);
+            await permissions.CreateServerAsync(outsider.Id, "own server", ct);
+
+            await FluentActions.Awaiting(() => chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = outsider.Id, Content = "intruder" }, ct))
+                .Should().ThrowAsync<ValidationException>();
+            await FluentActions.Awaiting(() => chatMessageService.ValidateUserCanReceiveMessagesInConversationAsync(conversationId, outsider.Id, ct))
+                .Should().ThrowAsync<ValidationException>();
+            (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items.Should().BeEmpty();
+        }
+
+        private async Task<(ChatServerDto server, Guid conversationId, UserDto owner, UserDto member)> CreateServerWithChannelAndMemberAsync(CancellationToken ct)
+        {
+            var owner = await permissions.CreateUserAsync(ct: ct);
+            var member = await permissions.CreateUserAsync(ct: ct);
+            var server = await permissions.CreateServerAsync(owner.Id, ct: ct);
+            var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "general", ChatServerId = server.Id }, owner.Id, ct);
+            await permissions.JoinServerAsync(server.Id, owner.Id, member, ct);
+            return (server, channel.ChatConversationId, owner, member);
+        }
+
+        #endregion
     }
 }

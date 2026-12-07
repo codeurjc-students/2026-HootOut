@@ -1,4 +1,5 @@
 ﻿using FluentValidation;
+using HootOut.Contracts.Common.Exceptions;
 using HootOut.Contracts.WebSockets.Dtos;
 using HootOut.Contracts.WebSockets.Entities;
 using HootOut.Contracts.WebSockets.Handlers;
@@ -88,6 +89,12 @@ namespace HootOut.WebSockets.Service
                 // Validation messages are meant for the user, so they are sent back
                 logger.LogInformation("Rejected {Type} from connection {ConnectionId} for user {UserId}: {Error}", messageDto.Type, connectionId, user.UserId, ex.Message);
                 await SendErrorAsync(connectionId, messageDto, ex.Errors.FirstOrDefault()?.ErrorMessage ?? ex.Message);
+            }
+            catch (ForbiddenException ex)
+            {
+                // Missing permissions are meant for the user
+                logger.LogInformation("Forbidden {Type} from connection {ConnectionId} for user {UserId}: {Error}", messageDto.Type, connectionId, user.UserId, ex.Message);
+                await SendErrorAsync(connectionId, messageDto, ex.Message);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

@@ -6,7 +6,10 @@ using HootOut.ChatChannels.Repositories;
 using HootOut.Contracts.ChatChannels.Dtos;
 using HootOut.Contracts.ChatChannels.Requests;
 using HootOut.Contracts.ChatChannels.Services;
+using HootOut.Contracts.ChatServers.Services;
 using HootOut.Contracts.Common.Saver;
+using HootOut.Contracts.Permissions.Enums;
+using HootOut.Contracts.Permissions.Services;
 
 namespace HootOut.ChatChannels.Services
 {
@@ -14,17 +17,25 @@ namespace HootOut.ChatChannels.Services
     {
         private readonly ISaver<ChatChannel> saver;
         private readonly IChatChannelRepository search;
+        private readonly IPermissionsService permissionsService;
+        private readonly IChatServerService chatServerService;
 
         public ChatChannelsService(ISaver<ChatChannel> saver,
-            IChatChannelRepository search)
+            IChatChannelRepository chatChannelRepository,
+            IPermissionsService permissionsService,
+            IChatServerService chatServerService)
         {
+            this.chatServerService = chatServerService ?? throw new ArgumentNullException(nameof(chatServerService));
             this.saver = saver ?? throw new ArgumentNullException(nameof(saver));
-            this.search = search ?? throw new ArgumentNullException(nameof(search));
+            this.search = chatChannelRepository ?? throw new ArgumentNullException(nameof(chatChannelRepository));
+            this.permissionsService = permissionsService ?? throw new ArgumentNullException(nameof(permissionsService));
         }
 
-        public async Task<ChatChannelDto> CreateChatChannelAsync(CreateChatChannelRequest request, CancellationToken ct = default)
+        public async Task<ChatChannelDto> CreateChatChannelAsync(CreateChatChannelRequest request, Guid userId, CancellationToken ct = default)
         {
             request.Validate();
+
+            await permissionsService.ValidateUserHasPermissionAsync(request.ChatServerId, userId, ServerPermissionType.CreateChannels, ct);
 
             ChatChannel newChannel = Persistable.CreateNew<ChatChannel>();
             newChannel.ChatServerId = request.ChatServerId;
@@ -35,17 +46,21 @@ namespace HootOut.ChatChannels.Services
             return newChannel.ToDto();
         }
 
-        public async Task<IEnumerable<ChatChannelDto>> GetChannelsByServerIdAsync(Guid serverId, CancellationToken ct = default)
+        public async Task<IEnumerable<ChatChannelDto>> GetChannelsByServerIdAsync(Guid serverId, Guid userId, CancellationToken ct = default)
         {
+            // Only members of the server can see its channels
+            await chatServerService.ValidateUserIsServerMemberAsync(serverId, userId, ct);
+
             return (await search.GetChannelsByServerId(serverId, ct)).Select(x => x.ToDto());
         }
 
-        public async Task<ChatChannelDto> UpdateChatChannelAsync(UpdateChatChannelRequest request, CancellationToken ct = default)
+        public async Task<ChatChannelDto> UpdateChatChannelAsync(UpdateChatChannelRequest request, Guid userId, CancellationToken ct = default)
         {
             request.Validate();
-
             ChatChannel? channel = await search.GetChannelByIdAsync(request.Id, ct);
-            if (channel == null) throw new FluentValidation.ValidationException("Channel not found"); //TO-DO Check user is on server
+            if (channel == null) throw new FluentValidation.ValidationException("Channel not found");
+
+            await permissionsService.ValidateUserHasPermissionAsync(channel.ChatServerId, userId, ServerPermissionType.UpdateChannels, ct);
 
             channel.Name = request.Name;
             channel.ModifiedAt = DateTime.UtcNow;
@@ -54,13 +69,15 @@ namespace HootOut.ChatChannels.Services
             return channel.ToDto();
         }
 
-        public async Task<Guid> DeleteChatChannelAsync(Guid channelId, CancellationToken ct = default)
+        public async Task<Guid> DeleteChatChannelAsync(Guid channelId, Guid userId, CancellationToken ct = default)
         {
-            ChatChannel? channel = await search.GetChannelByIdAsync(channelId, ct); // TO-DO Check 
+            ChatChannel? channel = await search.GetChannelByIdAsync(channelId, ct);
             if (channel == null)
             {
                 throw new ValidationException(new[] { new ValidationFailure("Channel", "Channel not found") });
             }
+
+            await permissionsService.ValidateUserHasPermissionAsync(channel.ChatServerId, userId, ServerPermissionType.DeleteChannels, ct);
 
             await saver.DeleteAsync(channel, ct);
 

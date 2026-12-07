@@ -4,12 +4,15 @@ using HootOut.ChatServers.Entities;
 using HootOut.ChatServers.Mappers;
 using HootOut.ChatServers.Repositories;
 using HootOut.CommonDomain.FileStorage;
+using HootOut.CommonDomain.Persistence;
 using HootOut.Contracts.ChatServers.Dtos;
 using HootOut.Contracts.ChatServers.Requests;
 using HootOut.Contracts.ChatServers.Services;
 using HootOut.Contracts.Common;
 using HootOut.Contracts.Common.Enums;
 using HootOut.Contracts.Common.Saver;
+using HootOut.Contracts.Permissions.Enums;
+using HootOut.Contracts.Permissions.Services;
 using HootOut.Contracts.Users.Dtos;
 using HootOut.Contracts.Users.Services;
 
@@ -25,6 +28,8 @@ namespace HootOut.ChatServers.Services
         private readonly IServerInvitationRepository invitationRepository;
         private readonly IUserService userService;
         private readonly IMediaUrlService mediaUrlService;
+        private readonly IPersistenceProvider provider;
+        private readonly IPermissionsService permissionsService;
 
         public ChatServerService(
             ISaver<ChatServer> serverSaver,
@@ -34,7 +39,9 @@ namespace HootOut.ChatServers.Services
             IUserService userService,
             IServerInvitationRepository invitationRepository,
             IServerMemberRepository memberRepository,
-            IMediaUrlService mediaUrlService
+            IMediaUrlService mediaUrlService,
+            IPersistenceProvider provider,
+            IPermissionsService permissionsService
             )
         {
             this.serverSaver = serverSaver ?? throw new ArgumentNullException(nameof(serverSaver));
@@ -45,6 +52,8 @@ namespace HootOut.ChatServers.Services
             this.invitationRepository = invitationRepository ?? throw new ArgumentNullException(nameof(invitationRepository));
             this.memberRepository = memberRepository ?? throw new ArgumentNullException(nameof(memberRepository));
             this.mediaUrlService = mediaUrlService ?? throw new ArgumentException(nameof(mediaUrlService));
+            this.provider = provider ?? throw new ArgumentNullException(nameof(provider));
+            this.permissionsService = permissionsService ?? throw new ArgumentNullException(nameof(permissionsService));
         }
 
         public async Task<ChatServerDto> CreateChatServerAsync(CreateChatServerRequest request, Guid ownerId, CancellationToken ct = default)
@@ -53,6 +62,9 @@ namespace HootOut.ChatServers.Services
 
             request.Validate();
 
+            await using var conn = await provider.OpenConnectionAsync(ct);
+            await using var tx = await conn.BeginTransactionAsync(ct);
+
             var newServer = Persistable.CreateNew<ChatServer>();
 
             newServer.Name = request.Name;
@@ -60,13 +72,17 @@ namespace HootOut.ChatServers.Services
             newServer.ProfilePictureId = request.ProfilePictureId;
             newServer.OwnerId = ownerId;
 
-            await serverSaver.SaveAsync(newServer, ct);
+            await serverSaver.SaveAsync(newServer, tx, ct);
 
             var member = Persistable.CreateNew<ServerMember>();
             member.ChatServerId = newServer.Id;
             member.UserId = ownerId;
 
-            await memberSaver.SaveAsync(member, ct);
+            await memberSaver.SaveAsync(member, tx, ct);
+
+            await permissionsService.CreateDefaultServerRoles(newServer.Id, member.Id, tx, ct);
+
+            await tx.CommitAsync(ct);
 
             var server = newServer.ToDto();
 
@@ -132,6 +148,8 @@ namespace HootOut.ChatServers.Services
             request.Validate();
 
             await ValidateUserIsInServer(request.ChatServerId, userId, ct);
+            await permissionsService.ValidateUserHasPermissionAsync(request.ChatServerId, userId, ServerPermissionType.AddMembers, ct);
+
             UserDto? invitedUser = await userService.GetUserDtoByUsernameAsync(request.Username, ct);
 
             if (invitedUser == null)
@@ -196,7 +214,7 @@ namespace HootOut.ChatServers.Services
             return await invitationRepository.GetUserServerInvitationDtosAsync(userId, request, ct);
         }
 
-        public async Task ValidateUserCanSendMessageAsync(Guid conversationId, Guid userId, CancellationToken ct)
+        public async Task ValidateUserCanReceiveMessageAsync(Guid conversationId, Guid userId, CancellationToken ct)
         {
             var serverId = await serverRepository.GetServerIdByConversationAndUserIdAsync(conversationId, userId, ct);
             if (serverId == null)
@@ -205,11 +223,36 @@ namespace HootOut.ChatServers.Services
             }
         }
 
+        public async Task ValidateUserCanSendMessageAsync(Guid conversationId, Guid userId, CancellationToken ct)
+        {
+            var serverId = await serverRepository.GetServerIdByConversationAndUserIdAsync(conversationId, userId, ct);
+            if (serverId == null)
+            {
+                throw new ValidationException(new[] { new ValidationFailure("Message", $"The conversation could not be found {conversationId} {userId}", new { conversationId, userId }) });
+            }
+
+            await permissionsService.ValidateUserHasPermissionAsync(serverId.Value, userId, ServerPermissionType.SendMessages, ct);
+        }
+
         private async Task<Guid?> AcceptInvitationAsync(UpdateServerInvitationRequest request, Guid userId, CancellationToken ct)
         {
             var invitation = await ValidateServerInvitation(request.Id, userId, ct);
 
-            return await invitationRepository.AcceptServerInvitationAsync(invitation, ct);
+            await using var conn = await provider.OpenConnectionAsync(ct);
+            await using var tx = await conn.BeginTransactionAsync(ct);
+
+            var memberId = await invitationRepository.AcceptServerInvitationAsync(invitation, tx, ct);
+            // Assign default role 
+
+            if (memberId.HasValue)
+            {
+                await permissionsService.AddMemberToDefaultRole(invitation.ChatServerId, memberId.Value, tx, ct);
+            }
+
+            await tx.CommitAsync(ct);
+
+
+            return memberId;
         }
 
         private async Task<Guid?> RejectServerInvitation(UpdateServerInvitationRequest request, Guid userId, CancellationToken ct)
@@ -254,6 +297,9 @@ namespace HootOut.ChatServers.Services
 
             return invitation;
         }
+
+        public Task ValidateUserIsServerMemberAsync(Guid serverId, Guid userId, CancellationToken ct = default)
+            => ValidateUserIsInServer(serverId, userId, ct);
 
         private async Task ValidateUserIsInServer(Guid serverId, Guid userId, CancellationToken ct)
         {

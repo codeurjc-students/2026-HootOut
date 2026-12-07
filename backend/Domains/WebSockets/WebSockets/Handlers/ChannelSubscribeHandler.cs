@@ -1,5 +1,6 @@
 ﻿using FluentValidation;
 using HootOut.Contracts.ChatMessage.Services;
+using HootOut.Contracts.Common.Exceptions;
 using HootOut.Contracts.WebSockets.Dtos;
 using HootOut.Contracts.WebSockets.Entities;
 using HootOut.Contracts.WebSockets.Handlers;
@@ -10,7 +11,6 @@ namespace HootOut.WebSockets.Handlers
 {
     public class ChannelSubscribeHandler : IWSMessageHandler
     {
-
         public WSHandlerType Type => WSHandlerType.Subscribe;
 
         private readonly ILogger<ChannelSubscribeHandler> logger;
@@ -45,12 +45,17 @@ namespace HootOut.WebSockets.Handlers
             try
             {
                 // Direct conversations: only the two friends. Channels: only members of the server.
-                await chatMessageService.ValidateUserCanAccessConversationAsync(conversationId, user.UserId, ct);
+                await chatMessageService.ValidateUserCanReceiveMessagesInConversationAsync(conversationId, user.UserId, ct);
             }
-            catch (ValidationException)
+            catch (ValidationException ex)
             {
-                logger.LogWarning("User {UserId} cannot subscribe to {Channel}", user.UserId, message.Channel);
+                logger.LogWarning(ex, "User {UserId} cannot subscribe to {Channel}", user.UserId, message.Channel);
                 throw new ValidationException("Cannot subscribe to this conversation");
+            }
+            catch (ForbiddenException ex)
+            {
+                logger.LogWarning(ex, "User {UserId} cannot subscribe to {Channel}", user.UserId, message.Channel);
+                throw new ForbiddenException("User doesn't have permissions to subscribe to this conversation");
             }
 
             await wsPubSubService.HandleSubscribeAsync(connectionId, nameof(WSHandlerType.ChatMessage), message.Channel, ct); //TO-DO Hardcoded subscribe to ChatMessage

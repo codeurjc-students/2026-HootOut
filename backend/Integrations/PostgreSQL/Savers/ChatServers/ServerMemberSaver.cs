@@ -2,6 +2,7 @@
 using HootOut.ChatServers.Entities;
 using HootOut.CommonDomain.Persistence;
 using HootOut.Contracts.Common.Saver;
+using System.Data.Common;
 
 namespace HootOut.PostgreSQL.Savers.ChatServers
 {
@@ -21,12 +22,7 @@ namespace HootOut.PostgreSQL.Savers.ChatServers
 
             try
             {
-                await conn.ExecuteAsync(
-                   new CommandDefinition("""
-                INSERT INTO "HootOut"."ServerMember" ("Id", "ChatServerId", "UserId", "InvitationId", "CreatedAt", "ModifiedAt") 
-                   VALUES (@Id, @ChatServerId, @UserId, @InvitationId, @CreatedAt, @ModifiedAt) 
-               """, item, tx, cancellationToken: ct));
-
+                await SaveAsync(item, tx, ct);
                 await tx.CommitAsync(ct);
             }
             catch (Exception ex)
@@ -34,6 +30,15 @@ namespace HootOut.PostgreSQL.Savers.ChatServers
                 var msg = $"Error while trying to save server member {item.Id}";
                 throw new Exception(msg, ex);
             }
+        }
+
+        public async Task SaveAsync(ServerMember item, DbTransaction tx, CancellationToken ct = default)
+        {
+            await tx.Connection!.ExecuteAsync(
+                   new CommandDefinition("""
+                INSERT INTO "HootOut"."ServerMember" ("Id", "ChatServerId", "UserId", "InvitationId", "CreatedAt", "ModifiedAt") 
+                   VALUES (@Id, @ChatServerId, @UserId, @InvitationId, @CreatedAt, @ModifiedAt) 
+               """, item, tx, cancellationToken: ct));
         }
     }
 }

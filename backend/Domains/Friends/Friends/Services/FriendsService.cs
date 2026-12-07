@@ -141,14 +141,18 @@ namespace HootOut.Friends.Services
             return friends;
         }
 
-
-        public async Task ValidateUserCanSendMessageAsync(Guid chatConversationId, Guid userId, CancellationToken ct)
+        public async Task ValidateUserCanReceiveMessageAsync(Guid chatConversationId, Guid userId, CancellationToken ct)
         {
             var directConversationId = await friendRelationRepository.GetDirectConverationByConversationAndUserId(chatConversationId, userId, ct);
             if (directConversationId == null)
             {
                 throw new ValidationException(new[] { new ValidationFailure("Message", "The conversation could not be found") });
             }
+        }
+
+        public async Task ValidateUserCanSendMessageAsync(Guid chatConversationId, Guid userId, CancellationToken ct)
+        {
+            await ValidateUserCanReceiveMessageAsync(chatConversationId, userId, ct);
         }
 
         public Task<IEnumerable<Guid>> GetFriendIdsAsync(Guid userId, CancellationToken ct = default)

@@ -1,5 +1,8 @@
 <script setup lang="ts">
+  import { usePermissions } from '@/composables/usePermissions.ts'
   import ServerName from '../ServerName.vue'
+  import { ServerPermissionType } from '@/types/permissions.ts'
+  const { hasPermissions } = usePermissions()
 </script>
 
 <template>
@@ -12,6 +15,13 @@
         class="pointer px-4 py-2 border-bottom-1 hover:background-light"
         active-class="background-light"
         >Server Profile</RouterLink
+      >
+      <RouterLink
+        :to="{ name: 'serverRoles' }"
+        v-if="hasPermissions(ServerPermissionType.ModifyRoles)"
+        class="pointer px-4 py-2 border-bottom-1 hover:background-light"
+        active-class="background-light"
+        >Roles</RouterLink
       >
       <RouterLink
         :to="{ name: 'serverMembers' }"

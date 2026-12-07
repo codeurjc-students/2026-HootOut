@@ -76,14 +76,12 @@ namespace HootOut.PostgreSQL.Properties {
         ///
         ///-- CHAT CHANNEL TABLE ---------------------------------------------------------------
         ///----------------------------------------------------------------------------------
+        ///-- &quot;ChatConversationId&quot; points to the ChatConversation row (Type = 0) that holds its messages.
         ///
         ///DO $$
         ///BEGIN
         ///if NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.TABLES
-        ///				WHERE TABLE_SCHEMA = &apos;HootOut&apos;
-        ///				AND   TABLE_NAME = &apos;ChatChannel&apos;)
-        ///then
-        ///	CREATE TABLE &quot;HootOut&quot;.&quot;ChatCh [rest of string was truncated]&quot;;.
+        ///				WHERE TABL [rest of string was truncated]&quot;;.
         /// </summary>
         internal static string ChatChannelTable {
             get {
@@ -103,9 +101,9 @@ namespace HootOut.PostgreSQL.Properties {
         ///	CREATE SCHEMA &quot;HootOut&quot;;
         ///end if;
         ///
-        ///end $$; 
+        ///end $$;
         ///
-        ///-- CHAT CONVERSATION TABLE ---------------------------------------------------------------
+        ///--CHAT CONVERSATION TABLE ---------------------------------------------------------------
         ///----------------------------------------------------------------------------------
         ///
         ///DO $$
@@ -113,7 +111,8 @@ namespace HootOut.PostgreSQL.Properties {
         ///if NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.TABLES
         ///				WHERE TABLE_SCHEMA = &apos;HootOut&apos;
         ///				AND   TABLE_NAME = &apos;ChatConversation&apos;)
-        ///then        /// [rest of string was truncated]&quot;;.
+        ///then
+        ///	CREATE TABLE &quot;HootOut&quot; [rest of string was truncated]&quot;;.
         /// </summary>
         internal static string ChatConversationTable {
             get {
@@ -230,9 +229,9 @@ namespace HootOut.PostgreSQL.Properties {
         ///
         ///-- DIRECT CONVERSATION TABLE --------------------------------------------------------
         ///----------------------------------------------------------------------------------
-        ///-- &quot;Id&quot; is also the &quot;Id&quot; of its ChatConversation row (Type = 10).
+        ///-- &quot;ChatConversationId&quot; points to the ChatConversation row (Type = 10) that holds its messages.
         ///-- One conversation per pair of users, kept forever: if they unfriend and
-        ///-- become friends ag [rest of string was truncated]&quot;;.
+        ///-- beco [rest of string was truncated]&quot;;.
         /// </summary>
         internal static string DirectConversationTable {
             get {
@@ -252,14 +251,16 @@ namespace HootOut.PostgreSQL.Properties {
         ///	CREATE SCHEMA &quot;HootOut&quot;;
         ///end if;
         ///
-        ///end $$; 
+        ///end $$;
         ///
-        ///-- FRIEND REQUEST TABLE -------------------------------------------------------------
+        ///--FRIEND REQUEST TABLE -------------------------------------------------------------
         ///----------------------------------------------------------------------------------
-        ///-- &quot;InvitedBy&quot; sends the request, &quot;UserId&quot; receives it (same as ServerInvitation).
+        ///--&quot;InvitedBy&quot; sends the request, &quot;UserId&quot; receives it (same as ServerInvitation).
         ///-- &quot;Status&quot;: 0 = Pending, 10 = Accepted, 20 = Rejected, 30 = Cancelled
         ///
-        ///DO $ [rest of string was truncated]&quot;;.
+        ///DO $$
+        ///BEGIN
+        ///if NOT EXISTS [rest of string was truncated]&quot;;.
         /// </summary>
         internal static string FriendTable {
             get {
@@ -295,6 +296,38 @@ namespace HootOut.PostgreSQL.Properties {
         internal static string MediaFileTable {
             get {
                 return ResourceManager.GetString("MediaFileTable", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to DO $$
+        ///BEGIN
+        ///
+        ///if NOT EXISTS  (
+        ///SELECT  schema_name
+        ///FROM	information_schema.schemata
+        ///WHERE	schema_name = &apos;HootOut&apos; )
+        ///then 
+        ///	CREATE SCHEMA &quot;HootOut&quot;;
+        ///end if;
+        ///
+        ///end $$; 
+        ///
+        ///
+        ///-- SERVER ROLE TABLE ---------------------------------------------------------------
+        ///----------------------------------------------------------------------------------
+        ///
+        ///DO $$ 
+        ///BEGIN
+        ///if NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.TABLES
+        ///				WHERE TABLE_SCHEMA = &apos;HootOut&apos;
+        ///				AND   TABLE_NAME = &apos;ServerRole&apos;)
+        ///then
+        ///	CREATE TABLE &quot;HootOut&quot;.&quot;Server [rest of string was truncated]&quot;;.
+        /// </summary>
+        internal static string PermissionsTable {
+            get {
+                return ResourceManager.GetString("PermissionsTable", resourceCulture);
             }
         }
         

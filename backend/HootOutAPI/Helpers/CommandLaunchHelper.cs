@@ -1,4 +1,5 @@
 ﻿using FluentValidation;
+using HootOut.Contracts.Common.Exceptions;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HootOut.HootOutAPI.Helpers
@@ -19,14 +20,15 @@ namespace HootOut.HootOutAPI.Helpers
             }
             catch (ValidationException ex)
             {
-                if (logger.IsEnabled(LogLevel.Information))
-                    logger.LogInformation("Validation Exception: {Message}", ex.Message);
-                return badRequest(ex.Message);
+                return ValidationResponse(logger, badRequest, ex);
+            }
+            catch (ForbiddenException ex)
+            {
+                return ForbiddenResponse(logger, ex);
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Internal Server Error {Message}", ex.Message);
-                return internalError("Internal Server Error");
+                return ExceptionResponse(logger, internalError, ex);
             }
         }
 
@@ -43,14 +45,15 @@ namespace HootOut.HootOutAPI.Helpers
             }
             catch (ValidationException ex)
             {
-                if (logger.IsEnabled(LogLevel.Information))
-                    logger.LogInformation("Validation Exception: {Message}", ex.Message);
-                return badRequest(ex.Message);
+                return ValidationResponse(logger, badRequest, ex);
+            }
+            catch (ForbiddenException ex)
+            {
+                return ForbiddenResponse(logger, ex);
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Internal Server Error {Message}", ex.Message);
-                return internalError("Internal Server Error");
+                return ExceptionResponse(logger, internalError, ex);
             }
 
             return new OkResult();
@@ -70,14 +73,15 @@ namespace HootOut.HootOutAPI.Helpers
             }
             catch (ValidationException ex)
             {
-                if (logger.IsEnabled(LogLevel.Information))
-                    logger.LogInformation("Validation Exception: {Message}", ex.Message);
-                return badRequest(ex.Errors);
+                return ValidationResponse(logger, badRequest, ex);
+            }
+            catch (ForbiddenException ex)
+            {
+                return ForbiddenResponse(logger, ex);
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Internal Server Error {Message}", ex.Message);
-                return internalError("Internal Server Error");
+                return ExceptionResponse(logger, internalError, ex);
             }
         }
 
@@ -94,16 +98,40 @@ namespace HootOut.HootOutAPI.Helpers
             }
             catch (ValidationException ex)
             {
-                if (logger.IsEnabled(LogLevel.Information))
-                    logger.LogInformation("Validation Exception: {Message}", ex.Message);
-                return badRequest(ex.Message);
+                return ValidationResponse(logger, badRequest, ex);
+            }
+            catch (ForbiddenException ex)
+            {
+                return ForbiddenResponse(logger, ex);
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Internal Server Error {Message}", ex.Message);
-                return internalError("Internal Server Error");
+                return ExceptionResponse(logger, internalError, ex);
             }
             return new OkResult();
+        }
+
+        private static ActionResult ExceptionResponse(ILogger logger, Func<object, ActionResult> internalError, Exception ex)
+        {
+            logger.LogError(ex, "Internal Server Error {Message}", ex.Message);
+            return internalError("Internal Server Error");
+        }
+
+        private static ActionResult ValidationResponse(ILogger logger, Func<object, ActionResult> badRequest, ValidationException ex)
+        {
+            if (logger.IsEnabled(LogLevel.Information))
+                logger.LogInformation("Validation Exception: {Message}", ex.Message);
+            return badRequest(ex.Errors);
+        }
+
+        private static ObjectResult ForbiddenResponse(ILogger logger, ForbiddenException ex)
+        {
+            if (logger.IsEnabled(LogLevel.Information))
+                logger.LogInformation(ex, "Forbidden Exception");
+            return new ObjectResult(new { Message = ex.Message })
+            {
+                StatusCode = StatusCodes.Status403Forbidden,
+            };
         }
     }
 }

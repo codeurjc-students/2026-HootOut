@@ -8,10 +8,12 @@ import { dateTimeMapper } from '@/services/common/utils'
 import {
   InvitationStatus,
   InvitationStatusMapper,
+  ServerPermissionType,
   type ChatServer,
   type PageResult,
   type ServerInvitation,
 } from '@/types'
+import { ALL_PERMISSIONS, permissionName, setPermissions } from '@/test-utils/permissions'
 
 // ---------- mocks ----------
 
@@ -55,9 +57,13 @@ function deferred<T>() {
 
 let pinia: Pinia
 
-// Pass null to mount it without a current server
-async function mountServerInvitations(currentServer: ChatServer | null = server) {
+// Pass null to mount it without a current server. By default the user can invite (AddMembers)
+async function mountServerInvitations(
+  currentServer: ChatServer | null = server,
+  permissions: ServerPermissionType[] = [ServerPermissionType.AddMembers]
+) {
   if (currentServer) serverInfoStore().setCurrentServerSettings(currentServer)
+  setPermissions(...permissions)
   const wrapper = mount(ServerInvitations, {
     global: { plugins: [pinia], stubs: { RouterLink: RouterLinkStub } },
   })
@@ -317,6 +323,53 @@ describe('ServerInvitations.vue', () => {
 
       expect(rows(wrapper)).toHaveLength(1)
       expect(revokeButton(wrapper, 0)!.attributes('disabled')).toBeUndefined()
+    })
+  })
+
+  describe('permissions', () => {
+    it('a user without permissions does not see the table nor request the invitations', async () => {
+      const wrapper = await mountServerInvitations(server, [])
+
+      expect(wrapper.find('table').exists()).toBe(false)
+      expect(serverService.getServerInvitations).not.toHaveBeenCalled()
+    })
+
+    it.each(
+      ALL_PERMISSIONS.filter((p) => p != ServerPermissionType.AddMembers).map((p) => [
+        permissionName(p),
+        p,
+      ])
+    )('a user with only %s does not see the invitations', async (_, permission) => {
+      const wrapper = await mountServerInvitations(server, [permission as ServerPermissionType])
+
+      expect(wrapper.find('table').exists()).toBe(false)
+      expect(serverService.getServerInvitations).not.toHaveBeenCalled()
+    })
+
+    it('a user with AddMembers sees the invitations and can revoke them', async () => {
+      const wrapper = await mountServerInvitations(server, [ServerPermissionType.AddMembers])
+
+      expect(rows(wrapper)).toHaveLength(2)
+      await clickRevoke(wrapper, 0)
+      expect(serverService.updateServerInvitation).toHaveBeenCalledWith({
+        id: 'invitation-1',
+        status: InvitationStatus.Revoked,
+      })
+    })
+
+    it('an admin (all the permissions) sees the invitations', async () => {
+      const wrapper = await mountServerInvitations(server, ALL_PERMISSIONS)
+
+      expect(rows(wrapper)).toHaveLength(2)
+    })
+
+    it('hides the table when AddMembers is lost', async () => {
+      const wrapper = await mountServerInvitations()
+
+      setPermissions(ServerPermissionType.SendMessages)
+      await nextTick()
+
+      expect(wrapper.find('table').exists()).toBe(false)
     })
   })
 })

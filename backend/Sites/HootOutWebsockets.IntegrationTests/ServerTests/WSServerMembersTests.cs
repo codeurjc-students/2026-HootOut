@@ -285,7 +285,7 @@ namespace HootOut.HootOutWebsockets.IntegrationTests.ServerTests
             var member1 = await CreateUserAsync("member1");
             var member2 = await CreateUserAsync("member2");
             var (serverId, general) = await CreateServerWithChannelAsync(owner, ct);
-            var random = await CreateChannelAsync(serverId, ct, "random");
+            var random = await CreateChannelAsync(serverId, owner.Id, ct, "random");
             await AddMemberAsync(serverId, owner, member1, ct);
             await AddMemberAsync(serverId, owner, member2, ct);
 

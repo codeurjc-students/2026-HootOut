@@ -4,9 +4,12 @@
   import Modal from '../shared/modal/Modal.vue'
   import { useTemplateRef } from 'vue'
   import InviteMemberForm from './InviteMemberForm.vue'
+  import { ServerPermissionType } from '@/types/permissions.ts'
+  import { usePermissions } from '@/composables/usePermissions.ts'
 
   const serverInfo = serverInfoStore()
   const { currentServer } = storeToRefs(serverInfo)
+  const { hasPermissions } = usePermissions()
 
   const inviteMemberModal = useTemplateRef('invite-member-modal')
 
@@ -26,6 +29,7 @@
     <template v-if="currentServer">
       <div class="flex items-center gap-2">
         <button
+          v-if="hasPermissions(ServerPermissionType.AddMembers)"
           @click="openInviteToServerModal"
           type="button"
           class="inline-btn pointer inviteMemberBtn"

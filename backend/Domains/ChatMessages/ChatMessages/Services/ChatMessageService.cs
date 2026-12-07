@@ -13,7 +13,6 @@ using HootOut.Contracts.ChatServers.Services;
 using HootOut.Contracts.Common;
 using HootOut.Contracts.Common.Saver;
 using HootOut.Contracts.Friends.Services;
-using HootOut.Contracts.Users.Dtos;
 
 namespace HootOut.ChatMessages.Services
 {
@@ -46,12 +45,16 @@ namespace HootOut.ChatMessages.Services
             this.chatConversationsService = chatConversationsService ?? throw new ArgumentNullException(nameof(chatConversationsService));
             this.mediaUrlService = mediaUrlService ?? throw new ArgumentNullException(nameof(mediaUrlService));
         }
-        public async Task<PageResult<ChatMessageDto>> GetMessagesByConversationIdAsync(Guid conversationId, Guid? next, int pageSize = 10, CancellationToken ct = default)
+        public async Task<PageResult<ChatMessageDto>> GetMessagesByConversationIdAsync(Guid conversationId, Guid userId, Guid? next, int pageSize = 10, CancellationToken ct = default)
         {
             if (Guid.Empty == conversationId)
             {
-                throw new ArgumentNullException(nameof(conversationId)); //TO-DO proper parameter validation
+                throw new ValidationException(new[] { new ValidationFailure("Conversation", "The conversation is required") });
             }
+
+            // Same rule as subscribing through WebSockets: only who can receive the messages can read them
+            await ValidateUserCanReceiveMessagesInConversationAsync(conversationId, userId, ct);
+
             var messages = await search.SearchMessagesByConversationIdAsync(conversationId, next, pageSize, ct);
 
             foreach (var message in messages.Items)
@@ -60,7 +63,7 @@ namespace HootOut.ChatMessages.Services
                 var authorPicture = message?.Author?.ProfilePicture;
                 if (authorPicture != null)
                 {
-                    authorPicture.Url = await mediaUrlService.GetViewUrlAsync(authorPicture.MediaFileId, authorPicture.ContentType, authorPicture.FileName) ?? ""; 
+                    authorPicture.Url = await mediaUrlService.GetViewUrlAsync(authorPicture.MediaFileId, authorPicture.ContentType, authorPicture.FileName) ?? "";
                 }
             }
 
@@ -68,12 +71,11 @@ namespace HootOut.ChatMessages.Services
         }
 
         public async Task<ChatMessageDto> CreateChatMessageAsync(CreateChatMessageRequest request, CancellationToken ct = default)
-        {
-            // TO-DO proper parameter validation
+        { 
             ArgumentNullException.ThrowIfNull(request);
             request.Validate();
 
-            await ValidateUserCanAccessConversationAsync(request.ChatConversationId, request.AuthorId, ct);
+            await ValidateUserCanSendMessagesInConversationAsync(request.ChatConversationId, request.AuthorId, ct);
             await attachmentService.ValidateAttachmentsAsync(request.AuthorId, request.Attachments, ct);
 
             ChatMessage chatMessage = Persistable.CreateNew<ChatMessage>();
@@ -98,7 +100,42 @@ namespace HootOut.ChatMessages.Services
         /// friends, or it is a channel and the user is not a member of its server.
         /// Used before saving a message and before subscribing to a conversation through WebSockets.
         /// </summary>
-        public async Task ValidateUserCanAccessConversationAsync(Guid conversationId, Guid userId, CancellationToken ct = default)
+        public async Task ValidateUserCanReceiveMessagesInConversationAsync(Guid conversationId, Guid userId, CancellationToken ct = default)
+        {
+            var conversation = await chatConversationsService.GetChatConversationByIdAsync(conversationId, ct);
+            if (conversation == null)
+            {
+                throw new ValidationException(new[] { new ValidationFailure("Conversation", "Cannot receive a message in this conversation", conversationId) });
+            }
+
+            try
+            {
+                switch (conversation.ConversationType)
+                {
+                    case ChatConversationType.Channel:
+                        await chatServerService.ValidateUserCanReceiveMessageAsync(conversationId, userId, ct);
+                        break;
+                    case ChatConversationType.Direct:
+                        await friendsService.ValidateUserCanReceiveMessageAsync(conversationId, userId, ct);
+                        break;
+                    default:
+                        throw new ValidationException(new[] { new ValidationFailure("Conversation", "Invalid conversation type") });
+                }
+            }
+            catch (ValidationException)
+            {
+                // Same message for every case: it does not reveal if the conversation exists or internal ids
+                throw new ValidationException(new[] { new ValidationFailure("Conversation", "Cannot receive a message in this conversation", conversationId) });
+            }
+        }
+
+        /// <summary>
+        /// Throws a <see cref="ValidationException"/> with <see cref="CannotAccessConversationMessage"/> if the user
+        /// cannot read or write in the conversation: it does not exist, it is a direct conversation and they are not
+        /// friends, or it is a channel and the user is not a member of its server.
+        /// Used before saving a message and before subscribing to a conversation through WebSockets.
+        /// </summary>
+        public async Task ValidateUserCanSendMessagesInConversationAsync(Guid conversationId, Guid userId, CancellationToken ct = default)
         {
             var conversation = await chatConversationsService.GetChatConversationByIdAsync(conversationId, ct);
             if (conversation == null)
@@ -122,6 +159,8 @@ namespace HootOut.ChatMessages.Services
             }
             catch (ValidationException)
             {
+                // Same message for every case: it does not reveal if the conversation exists or internal ids.
+                // A ForbiddenException (member without SendMessages) is not caught: the user is told which permission is missing.
                 throw new ValidationException(new[] { new ValidationFailure("Conversation", "Cannot send a message to this conversation", conversationId) });
             }
         }

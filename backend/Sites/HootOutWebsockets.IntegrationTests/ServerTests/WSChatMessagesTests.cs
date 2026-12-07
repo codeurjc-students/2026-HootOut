@@ -26,6 +26,7 @@ using HootOut.WebSockets.Service;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Newtonsoft.Json;
 using System.Net.WebSockets;
+using static Microsoft.ApplicationInsights.MetricDimensionNames.TelemetryContext;
 
 namespace HootOut.HootOutWebsockets.IntegrationTests.ServerTests
 {
@@ -128,7 +129,7 @@ namespace HootOut.HootOutWebsockets.IntegrationTests.ServerTests
             {
                 ChatServerId = server.Id,
                 Name = "test123"
-            }, ct);
+            }, userId1, ct);
 
             var conversationId = channel.ChatConversationId;
 
@@ -198,7 +199,7 @@ namespace HootOut.HootOutWebsockets.IntegrationTests.ServerTests
             {
                 ChatServerId = server.Id,
                 Name = "test456"
-            }, ct);
+            }, userId1, ct);
             Guid otherChannelId = otherChannel.ChatConversationId;
             await socket2.SendWithAckAsync(new WebSocketMessageDto
             {
@@ -228,7 +229,7 @@ namespace HootOut.HootOutWebsockets.IntegrationTests.ServerTests
 
             IChatMessageService chatMessageService = container.Resolve<IChatMessageService>();
 
-            var messages = await chatMessageService.GetMessagesByConversationIdAsync(conversationId, ct: ct);
+            var messages = await chatMessageService.GetMessagesByConversationIdAsync(conversationId, userId1, ct: ct);
             messages.Items.Should().NotBeNullOrEmpty();
             messages.Items.Should().HaveCount(1);
             var message1 = messages.Items.Single();

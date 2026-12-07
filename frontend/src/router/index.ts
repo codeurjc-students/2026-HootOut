@@ -13,6 +13,11 @@ import UserServerInvitations from '@/components/user/settings/UserServerInvitati
 import SentFriendRequests from '@/components/user/settings/friendRequests/SentFriendRequests.vue'
 import ReceivedFriendRequests from '@/components/user/settings/friendRequests/ReceivedFriendRequests.vue'
 import FriendRequestsSettings from '@/components/user/settings/FriendRequestsSettings.vue'
+import RolesList from '@/components/server/settings/RolesList.vue'
+import RoleSettingsSections from '@/components/server/settings/roles/RoleSettingsSections.vue'
+import RoleSettings from '@/components/server/settings/roles/RoleSettings.vue'
+import RolePermissions from '@/components/server/settings/roles/RolePermissions.vue'
+import RoleMembers from '@/components/server/settings/roles/RoleMembers.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -78,6 +83,7 @@ const router = createRouter({
             return { name: 'chat' }
           }
           await serverInfoStore().setCurrentServerSettings(server)
+          await serverInfoStore().getCurrentServerPermissions()
         } catch (err) {
           return { name: 'chat' }
         }
@@ -102,6 +108,34 @@ const router = createRouter({
               path: 'invitations',
               name: 'serverInvitations',
               component: ServerInvitations,
+            },
+          ],
+        },
+        {
+          path: 'roles',
+          children: [
+            { path: '', name: 'serverRoles', component: RolesList },
+            {
+              path: ':roleId',
+              name: 'roleSettingsSections',
+              component: RoleSettingsSections,
+              children: [
+                {
+                  path: 'settings',
+                  name: 'roleSettings',
+                  component: RoleSettings,
+                },
+                {
+                  path: 'permissions',
+                  name: 'rolePermissions',
+                  component: RolePermissions,
+                },
+                {
+                  path: 'roleMembers',
+                  name: 'roleMembers',
+                  component: RoleMembers,
+                },
+              ],
             },
           ],
         },

@@ -95,7 +95,7 @@ namespace HootOut.Users.Services
                 FileName = mediaFile.FileName
             };
 
-            profilePicture.Url = await mediaUrlService.GetViewUrlAsync(mediaFile.Id, mediaFile.ContentType, mediaFile.FileName) ?? ""; 
+            profilePicture.Url = await mediaUrlService.GetViewUrlAsync(mediaFile.Id, mediaFile.ContentType, mediaFile.FileName) ?? "";
 
             return profilePicture;
         }

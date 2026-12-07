@@ -146,11 +146,14 @@ describe('FriendRequestsSettings.vue', () => {
 
   // On mobile only one side is shown (CSS); these classes decide which one
   describe('mobile classes', () => {
-    it('marks both sides as "settings-list" on the friend requests page itself', async () => {
+    // The side bar always has "settings-side-bar" and the view "settings-view".
+    // The page adds the class of the side to show to both of them
+    it('marks both sides as "settings-side-bar" on the friend requests page itself', async () => {
       const wrapper = await mountAt('/settings/user/friendRequests')
 
-      expect(sideBar(wrapper).classes()).toContain('settings-list')
-      expect(view(wrapper).classes()).toContain('settings-list')
+      expect(sideBar(wrapper).classes()).toContain('settings-side-bar')
+      expect(sideBar(wrapper).classes()).not.toContain('settings-view')
+      expect(view(wrapper).classes()).toContain('settings-side-bar')
     })
 
     it.each(['/settings/user/friendRequests/received', '/settings/user/friendRequests/sent'])(
@@ -160,6 +163,7 @@ describe('FriendRequestsSettings.vue', () => {
 
         expect(sideBar(wrapper).classes()).toContain('settings-view')
         expect(view(wrapper).classes()).toContain('settings-view')
+        expect(view(wrapper).classes()).not.toContain('settings-side-bar')
       }
     )
 
@@ -170,7 +174,7 @@ describe('FriendRequestsSettings.vue', () => {
       await flushPromises()
 
       expect(sideBar(wrapper).classes()).toContain('settings-view')
-      expect(sideBar(wrapper).classes()).not.toContain('settings-list')
+      expect(view(wrapper).classes()).not.toContain('settings-side-bar')
     })
   })
 })

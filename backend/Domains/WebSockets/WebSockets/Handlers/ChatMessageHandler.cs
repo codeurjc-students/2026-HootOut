@@ -17,7 +17,6 @@ namespace HootOut.WebSockets.Actions
         public WSHandlerType Type => WSHandlerType.ChatMessage;
         private IWSPubSubService wsPubSubService;
         private IUserService userService;
-
         private IChatMessageService chatMessageService;
 
         public ChatMessageHandler(

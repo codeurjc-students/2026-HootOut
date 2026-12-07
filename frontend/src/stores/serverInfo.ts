@@ -1,15 +1,17 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
-import { type ChatServer, type ChatChannel, type PageResult } from '@/types'
+import { type ChatServer, type ChatChannel, type PageResult, ServerPermissionType } from '@/types'
 import ChatServerService from '@/services/chatServer/ChatServerService'
 import ChatChannelService from '@/services/chatChannel/ChatChannelService'
 import { conversationStore } from './conversation'
+import PermissionsService from '@/services/permissions/PermissionsService'
 
 export const serverInfoStore = defineStore('serverInfo', () => {
   const currentChatChannel = ref<ChatChannel>()
   const channels = ref<ChatChannel[]>([])
   const servers = ref<ChatServer[]>([])
   const currentServer = ref<ChatServer>()
+  const serverPermissions = ref<ServerPermissionType[]>([])
 
   const conversation = conversationStore()
 
@@ -55,11 +57,18 @@ export const serverInfoStore = defineStore('serverInfo', () => {
   }
 
   async function setCurrentServer(id: string): Promise<void> {
+    // The permissions of the previous server are not valid in this one
+    if (currentServer.value?.id !== id) serverPermissions.value = []
     currentServer.value = await ChatServerService.getServerById(id)
-    if (currentServer?.value) await fetchServerChannels(currentServer.value)
+    if (currentServer?.value) {
+      await getCurrentServerPermissions()
+      await fetchServerChannels(currentServer.value)
+    }
   }
 
-  async function setCurrentServerSettings(server: ChatServer) {
+  async function setCurrentServerSettings(server: ChatServer | undefined) {
+    // The permissions of the previous server are not valid in this one
+    if (currentServer.value?.id !== server?.id) serverPermissions.value = []
     currentServer.value = server
   }
 
@@ -83,11 +92,23 @@ export const serverInfoStore = defineStore('serverInfo', () => {
     if (currentChatChannel.value?.id == updated.id) currentChatChannel.value.name = updated.name
   }
 
+  async function getCurrentServerPermissions(): Promise<ServerPermissionType[]> {
+    const serverId = currentServer.value?.id
+    if (!serverId) return []
+
+    const permissions = await PermissionsService.getUserPermissions(serverId)
+    // The user may have opened another server while waiting: they are not its permissions
+    if (currentServer.value?.id !== serverId) return []
+    serverPermissions.value = permissions
+    return serverPermissions.value
+  }
+
   return {
     currentChatChannel,
     servers,
     channels,
     currentServer,
+    serverPermissions,
     setCurrentChatChannel,
     addNewChannel,
     selectChannel,
@@ -98,5 +119,6 @@ export const serverInfoStore = defineStore('serverInfo', () => {
     fetchServerChannels,
     setCurrentServerSettings,
     updateChannel,
+    getCurrentServerPermissions,
   }
 })

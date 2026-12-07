@@ -5,9 +5,10 @@ namespace HootOut.Contracts.ChatChannels.Services
 {
     public interface IChatChannelsService
     {
-        Task<ChatChannelDto> CreateChatChannelAsync(CreateChatChannelRequest request, CancellationToken ct = default);
-        Task<ChatChannelDto> UpdateChatChannelAsync(UpdateChatChannelRequest request, CancellationToken ct = default);
-        Task<Guid> DeleteChatChannelAsync(Guid channelId, CancellationToken ct = default);
-        Task<IEnumerable<ChatChannelDto>> GetChannelsByServerIdAsync(Guid serverId, CancellationToken ct = default);
+        Task<ChatChannelDto> CreateChatChannelAsync(CreateChatChannelRequest request, Guid userId, CancellationToken ct = default);
+        Task<ChatChannelDto> UpdateChatChannelAsync(UpdateChatChannelRequest request, Guid userId, CancellationToken ct = default);
+        Task<Guid> DeleteChatChannelAsync(Guid channelId, Guid userId, CancellationToken ct = default);
+        /// <summary>Channels of the server. Throws a ValidationException if the user is not a member of the server.</summary>
+        Task<IEnumerable<ChatChannelDto>> GetChannelsByServerIdAsync(Guid serverId, Guid userId, CancellationToken ct = default);
     }
 }

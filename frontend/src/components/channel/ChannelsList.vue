@@ -1,14 +1,15 @@
 <script setup lang="ts">
   import { serverInfoStore } from '@/stores/serverInfo'
-  import type { ChatChannel } from '@/types'
+  import { ServerPermissionType, type ChatChannel } from '@/types'
   import { storeToRefs } from 'pinia'
   import UpdateChannelForm from './UpdateChannelForm.vue'
   import { ref, useTemplateRef } from 'vue'
   import Modal from '../shared/modal/Modal.vue'
   import { useRouter } from 'vue-router'
+  import { usePermissions } from '@/composables/usePermissions.ts'
 
   const router = useRouter()
-
+  const { hasPermissions } = usePermissions()
   const serverInfo = serverInfoStore()
   const { channels, currentChatChannel, currentServer } = storeToRefs(serverInfo)
 
@@ -63,6 +64,9 @@
       </RouterLink>
 
       <button
+        v-if="
+          hasPermissions(ServerPermissionType.UpdateChannels, ServerPermissionType.DeleteChannels)
+        "
         @click="openUpdateChannelModal(channel)"
         type="button"
         class="inline-btn pointer material-symbols-sharp text-xl!"
@@ -72,7 +76,11 @@
       </button>
     </div>
   </div>
-  <Modal title="Update Channel" ref="update-channel-form-modal">
+  <Modal
+    title="Update Channel"
+    ref="update-channel-form-modal"
+    v-if="hasPermissions(ServerPermissionType.UpdateChannels, ServerPermissionType.DeleteChannels)"
+  >
     <template v-slot:body>
       <UpdateChannelForm
         :channel="channelToEdit!"

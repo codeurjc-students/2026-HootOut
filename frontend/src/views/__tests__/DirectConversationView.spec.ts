@@ -33,7 +33,8 @@ vi.mock('@/services/common/websocketsMessage/WebSocketsMessageService', () => ({
 const ChatConversationViewStub = defineComponent({
   name: 'ChatConversationView',
   props: { chatName: String, backLink: Object },
-  setup: (props) => () => h('div', { class: 'chat-conversation' }, props.chatName ?? 'Start a new chat'),
+  setup: (props) => () =>
+    h('div', { class: 'chat-conversation' }, props.chatName ?? 'Start a new chat'),
 })
 const stubs = {
   ChatSideBar: defineComponent({ render: () => h('aside') }),

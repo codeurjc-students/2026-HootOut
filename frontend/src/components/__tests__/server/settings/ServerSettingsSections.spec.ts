@@ -2,7 +2,10 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter, RouterView, type Router } from 'vue-router'
+import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import ServerSettingsSections from '@/components/server/settings/ServerSettingsSections.vue'
+import { ServerPermissionType } from '@/types'
+import { ALL_PERMISSIONS, permissionName, setPermissions } from '@/test-utils/permissions'
 
 // ---------- router ----------
 
@@ -29,6 +32,14 @@ function createTestRouter(): Router {
               { path: 'invitations', name: 'serverInvitations', component: placeholder },
             ],
           },
+          {
+            path: 'roles',
+            component: defineComponent({ render: () => h(RouterView) }),
+            children: [
+              { path: '', name: 'serverRoles', component: placeholder },
+              { path: ':roleId', name: 'roleSettingsSections', component: placeholder },
+            ],
+          },
         ],
       },
     ],
@@ -46,12 +57,13 @@ const ServerNameStub = defineComponent({
 })
 
 let router: Router
+let pinia: Pinia
 
 async function mountAt(path: string) {
   await router.push(path)
   await router.isReady()
   const wrapper = mount(ServerSettingsSections, {
-    global: { plugins: [router], stubs: { ServerName: ServerNameStub } },
+    global: { plugins: [router, pinia], stubs: { ServerName: ServerNameStub } },
   })
   await flushPromises()
   return wrapper
@@ -67,6 +79,10 @@ const isHighlighted = (wrapper: VueWrapper, text: string) =>
 describe('ServerSettingsMenu.vue', () => {
   beforeEach(() => {
     router = createTestRouter()
+    pinia = createPinia()
+    setActivePinia(pinia)
+    // A member without permissions by default
+    setPermissions()
   })
 
   it('shows the server name', async () => {
@@ -124,5 +140,68 @@ describe('ServerSettingsMenu.vue', () => {
 
     expect(router.currentRoute.value.name).toBe('serverMembers')
     expect(router.currentRoute.value.params.serverId).toBe('s1')
+  })
+
+  describe('permissions', () => {
+    const rolesLink = (wrapper: VueWrapper) =>
+      wrapper.findAll('a').find((a) => a.text() === 'Roles')
+
+    it('a user without permissions sees the profile and the members, but not the roles', async () => {
+      const wrapper = await mountAt(SETTINGS)
+
+      expect(link(wrapper, 'Server Profile').exists()).toBe(true)
+      expect(link(wrapper, 'Server Members').exists()).toBe(true)
+      expect(rolesLink(wrapper)).toBeUndefined()
+    })
+
+    it('a user with ModifyRoles sees the roles link', async () => {
+      setPermissions(ServerPermissionType.ModifyRoles)
+
+      const wrapper = await mountAt(SETTINGS)
+
+      expect(rolesLink(wrapper)!.attributes('href')).toBe(`${SETTINGS}/roles`)
+    })
+
+    // Seeing the roles needs ModifyRoles: with the others the page would only get 403
+    it.each(
+      ALL_PERMISSIONS.filter((p) => p != ServerPermissionType.ModifyRoles).map((p) => [
+        permissionName(p),
+        p,
+      ])
+    )('a user with only %s does not see the roles link', async (_, permission) => {
+      setPermissions(permission as ServerPermissionType)
+
+      const wrapper = await mountAt(SETTINGS)
+
+      expect(rolesLink(wrapper)).toBeUndefined()
+    })
+
+    it('an admin (all the permissions) sees the roles link', async () => {
+      setPermissions(...ALL_PERMISSIONS)
+
+      const wrapper = await mountAt(SETTINGS)
+
+      expect(rolesLink(wrapper)).toBeDefined()
+    })
+
+    it('highlights only the roles link on the roles pages', async () => {
+      setPermissions(ServerPermissionType.ModifyRoles)
+
+      const wrapper = await mountAt(`${SETTINGS}/roles/r1`)
+
+      expect(isHighlighted(wrapper, 'Roles')).toBe(true)
+      expect(isHighlighted(wrapper, 'Server Profile')).toBe(false)
+      expect(isHighlighted(wrapper, 'Server Members')).toBe(false)
+    })
+
+    it('hides the roles link when ModifyRoles is lost', async () => {
+      setPermissions(ServerPermissionType.ModifyRoles)
+      const wrapper = await mountAt(SETTINGS)
+
+      setPermissions(ServerPermissionType.CreateRoles)
+      await flushPromises()
+
+      expect(rolesLink(wrapper)).toBeUndefined()
+    })
   })
 })
