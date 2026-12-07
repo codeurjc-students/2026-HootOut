@@ -81,7 +81,7 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
             {
                 Name = name,
                 ChatServerId = serverId
-            }, ct);
+            }, user.Id, ct);
 
             IEnumerable<ChatChannelDto> result = await chatChannelsService.GetChannelsByServerIdAsync(serverId, ct);
             result.Should().HaveCount(1);
@@ -118,10 +118,10 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
                 Name = "other test server",
             }, ct);
 
-            await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "1", ChatServerId = serverId }, ct);
-            await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "2", ChatServerId = serverId }, ct);
-            await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "1", ChatServerId = serverId }, ct);
-            await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "1", ChatServerId = serverId2 }, ct);
+            await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "1", ChatServerId = serverId }, user.Id, ct);
+            await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "2", ChatServerId = serverId },user.Id, ct);
+            await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "1", ChatServerId = serverId },user.Id, ct);
+            await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "1", ChatServerId = serverId2 },user.Id, ct);
 
             (await chatChannelsService.GetChannelsByServerIdAsync(serverId, ct)).Should().HaveCount(3);
         }
@@ -141,7 +141,7 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
                 Name = "test",
             }, ct);
 
-            var newChannel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "test", ChatServerId = serverId }, ct);
+            var newChannel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "test", ChatServerId = serverId }, user.Id, ct);
 
             IChatChannelRepository search = container.Resolve<IChatChannelRepository>();
             var channel = await search.GetChannelByIdAsync(newChannel.Id, ct);
@@ -152,7 +152,7 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
             channel.Name.Should().Be(newChannel.Name);
 
             var newName = "New Name";
-            var updatedChannel = await chatChannelsService.UpdateChatChannelAsync(new UpdateChatChannelRequest { Id = channel.Id, Name = newName }, ct);
+            var updatedChannel = await chatChannelsService.UpdateChatChannelAsync(new UpdateChatChannelRequest { Id = channel.Id, Name = newName }, user.Id, ct);
             updatedChannel.Should().NotBeNull();
             updatedChannel.Name.Should().Be(newName);
 
@@ -175,12 +175,12 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
                 Name = "test",
             }, ct);
 
-            var newChannel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "test", ChatServerId = serverId }, ct);
+            var newChannel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "test", ChatServerId = serverId }, user.Id, ct);
 
             IChatChannelRepository search = container.Resolve<IChatChannelRepository>();
             var channel = await search.GetChannelByIdAsync(newChannel.Id, ct);
 
-            var id = await chatChannelsService.DeleteChatChannelAsync(channel!.Id, ct);
+            var id = await chatChannelsService.DeleteChatChannelAsync(channel!.Id, user.Id, ct);
             id.Should().Be(channel.Id);
 
             var deletedChannel = await search.GetChannelByIdAsync(id, ct);

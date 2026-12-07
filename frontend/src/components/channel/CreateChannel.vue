@@ -5,12 +5,14 @@
   import CreateChannelForm from './CreateChannelForm.vue'
   import Modal from '../shared/modal/Modal.vue'
   import { serverInfoStore } from '@/stores/serverInfo'
-  import type { ChatChannel } from '@/types'
+  import { ServerPermissionType, type ChatChannel } from '@/types'
+  import { usePermissions } from '@/composables/usePermissions.ts'
 
   const createChannelFormModal = useTemplateRef('create-channel-form-modal')
   const serverInfo = serverInfoStore()
   const { currentServer } = storeToRefs(serverInfo)
   const router = useRouter()
+  const { hasPermissions } = usePermissions()
 
   async function onCreateChannelSuccess(newChannel: ChatChannel) {
     // false when the channel is already in the list: it is opened anyway
@@ -33,7 +35,7 @@
   <div class="add-channel flex justify-between p-4 border-bottom-1">
     <span>Channels</span>
     <button
-      v-if="currentServer"
+      v-if="currentServer && hasPermissions(ServerPermissionType.CreateChannels)"
       @click="openCreateChannelModal"
       type="button"
       class="inline-btn pointer material-symbols-sharp"
@@ -42,7 +44,11 @@
       add
     </button>
   </div>
-  <Modal title="Create New Channel" ref="create-channel-form-modal">
+  <Modal
+    title="Create New Channel"
+    ref="create-channel-form-modal"
+    v-if="hasPermissions(ServerPermissionType.CreateChannels)"
+  >
     <template v-slot:body>
       <CreateChannelForm :server="currentServer" @success="onCreateChannelSuccess" />
     </template>

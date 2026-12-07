@@ -99,7 +99,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             {
                 ChatServerId = server.Id,
                 Name = "test123"
-            }, ct);
+            },authorId,  ct);
 
             string content = "test1";
 
@@ -121,7 +121,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             {
                 ChatServerId = server2.Id,
                 Name = "test123"
-            }, ct);
+            }, authorId, ct);
 
             // store another message so there are more messages
             await chatMessageService.CreateChatMessageAsync(
@@ -170,8 +170,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             messages = result.Items;
             messages.Should().NotBeNull();
             messages.Should().BeEmpty();
-        }
-
+        } 
 
         public void Dispose()
         {

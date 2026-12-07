@@ -1,7 +1,14 @@
 <script setup lang="ts">
+  import { usePermissions } from '@/composables/usePermissions'
   import ChatChannelService from '@/services/chatChannel/ChatChannelService'
   import { getValidationErrors } from '@/services/common/utils'
-  import { ApiError, ValidationError, type ChatChannel, type ChatServer } from '@/types'
+  import {
+    ApiError,
+    ServerPermissionType,
+    ValidationError,
+    type ChatChannel,
+    type ChatServer,
+  } from '@/types'
   import { computed, reactive, ref, watch } from 'vue'
 
   defineExpose({
@@ -18,14 +25,25 @@
     (e: 'deleted', id: string): void
   }>()
 
+  const { hasPermissions } = usePermissions()
+
   const form = reactive({ name: '' })
   const submitting = ref(false)
   const error = ref('')
   const formErrors = ref(new Map<string, Map<string, string>>())
 
   const hasChannel = computed(() => !!props.channel?.id?.trim())
-  const canSubmit = computed(() => !submitting.value && form.name.trim() !== '' && hasChannel.value)
-  const canDelete = computed(() => !submitting.value && hasChannel.value)
+  const canSubmit = computed(
+    () =>
+      !submitting.value &&
+      form.name.trim() !== '' &&
+      hasChannel.value &&
+      hasPermissions(ServerPermissionType.UpdateChannels)
+  )
+  const canDelete = computed(
+    () =>
+      !submitting.value && hasChannel.value && hasPermissions(ServerPermissionType.DeleteChannels)
+  )
 
   // The form shows the name of the channel to edit, also when another channel is passed
   watch(
@@ -113,6 +131,7 @@
           minlength="3"
           maxlength="50"
           autocomplete="off"
+          :disabled="!hasPermissions(ServerPermissionType.UpdateChannels)"
         />
       </div>
 
@@ -121,13 +140,21 @@
       </p>
     </div>
 
-    <button class="button-action" type="submit" :disabled="!canSubmit">Update Channel</button>
+    <button
+      class="button-action"
+      type="submit"
+      :disabled="!canSubmit"
+      v-if="hasPermissions(ServerPermissionType.UpdateChannels)"
+    >
+      Update Channel
+    </button>
 
     <button
       class="button-action button-action-danger"
       type="button"
       :disabled="!canDelete"
       @click="deleteChannel"
+      v-if="hasPermissions(ServerPermissionType.DeleteChannels)"
     >
       Delete Channel
     </button>

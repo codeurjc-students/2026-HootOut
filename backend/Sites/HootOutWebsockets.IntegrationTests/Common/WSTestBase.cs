@@ -399,17 +399,17 @@ namespace HootOut.HootOutWebsockets.IntegrationTests.Common
         protected async Task<(Guid ServerId, Guid ConversationId)> CreateServerWithChannelAsync(TestUser owner, CancellationToken ct, string name = "test server")
         {
             var server = await serverService.CreateChatServerAsync(new CreateChatServerRequest { Name = name }, owner.Id, ct);
-            var conversationId = await CreateChannelAsync(server.Id, ct);
+            var conversationId = await CreateChannelAsync(server.Id, owner.Id, ct);
             return (server.Id, conversationId);
         }
 
-        protected async Task<Guid> CreateChannelAsync(Guid serverId, CancellationToken ct, string name = "general")
+        protected async Task<Guid> CreateChannelAsync(Guid serverId, Guid userId, CancellationToken ct, string name = "general")
         {
             var channel = await channelService.CreateChatChannelAsync(new CreateChatChannelRequest
             {
                 ChatServerId = serverId,
                 Name = name
-            }, ct);
+            }, userId, ct);
             return channel.ChatConversationId;
         }
 

@@ -103,7 +103,7 @@ namespace HootOut.HootOutWebsockets.IntegrationTests.Connection
             var ct = TestContext.Current.CancellationToken;
             var owner = await CreateUserAsync("testuser1");
             var (serverId, general) = await CreateServerWithChannelAsync(owner, ct);
-            var random = await CreateChannelAsync(serverId, ct, "random");
+            var random = await CreateChannelAsync(serverId, owner.Id, ct, "random");
 
             var socket = await ConnectAsync(owner, ct);
             var connectionId = GetConnectionId(owner.Id);

@@ -200,8 +200,8 @@ namespace HootOut.HootOutAPI.Init
                     var channel = await channelsService.CreateChatChannelAsync(new CreateChatChannelRequest
                     {
                         ChatServerId = server.Id,
-                        Name = Guid.NewGuid().ToString()
-                    }, ct);
+                        Name = Guid.NewGuid().ToString(),
+                    }, mainUser.Id, ct);
                     server.Channels.Add(channel);
                 }
             }
