@@ -64,7 +64,36 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
         public async Task GetChatChannelsByServerId_Empty()
         {
             var ct = TestContext.Current.CancellationToken;
-            (await chatChannelsService.GetChannelsByServerIdAsync(Guid.NewGuid(), ct)).Should().BeEmpty();
+            var owner = await permissions.CreateUserAsync(ct: ct);
+            var server = await permissions.CreateServerAsync(owner.Id, ct: ct);
+
+            (await chatChannelsService.GetChannelsByServerIdAsync(server.Id, owner.Id, ct)).Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task GetChatChannelsByServerId_NotAMember_ThrowsValidation()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await permissions.CreateUserAsync(ct: ct);
+            var outsider = await permissions.CreateUserAsync(ct: ct);
+            var server = await permissions.CreateServerAsync(owner.Id, ct: ct);
+            await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "secret", ChatServerId = server.Id }, owner.Id, ct);
+
+            await FluentActions.Awaiting(() => chatChannelsService.GetChannelsByServerIdAsync(server.Id, outsider.Id, ct))
+                .Should().ThrowAsync<FluentValidation.ValidationException>();
+            await FluentActions.Awaiting(() => chatChannelsService.GetChannelsByServerIdAsync(Guid.NewGuid(), owner.Id, ct))
+                .Should().ThrowAsync<FluentValidation.ValidationException>();
+        }
+
+        [Fact]
+        public async Task GetChatChannelsByServerId_MemberWithoutPermissions_CanSeeTheChannels()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, owner, member) = await CreateServerWithMemberAsync(ct);
+            var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "general", ChatServerId = server.Id }, owner.Id, ct);
+            await permissions.RemoveAllPermissionsAsync(server.Id, owner.Id, member.Id, ct);
+
+            (await chatChannelsService.GetChannelsByServerIdAsync(server.Id, member.Id, ct)).Select(x => x.Id).Should().Equal(channel.Id);
         }
 
         [Fact]
@@ -82,7 +111,7 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
                 ChatServerId = serverId
             }, user.Id, ct);
 
-            IEnumerable<ChatChannelDto> result = await chatChannelsService.GetChannelsByServerIdAsync(serverId, ct);
+            IEnumerable<ChatChannelDto> result = await chatChannelsService.GetChannelsByServerIdAsync(serverId, user.Id, ct);
             result.Should().HaveCount(1);
             ChatChannelDto chatChannel = result.Single();
 
@@ -108,7 +137,7 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
             await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "1", ChatServerId = serverId }, user.Id, ct);
             await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "1", ChatServerId = serverId2 }, user.Id, ct);
 
-            (await chatChannelsService.GetChannelsByServerIdAsync(serverId, ct)).Should().HaveCount(3);
+            (await chatChannelsService.GetChannelsByServerIdAsync(serverId, user.Id, ct)).Should().HaveCount(3);
         }
 
         [Fact]
@@ -159,7 +188,7 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
             var deletedChannel = await search.GetChannelByIdAsync(id, ct);
             deletedChannel.Should().BeNull();
 
-            var channels = await chatChannelsService.GetChannelsByServerIdAsync(serverId, ct);
+            var channels = await chatChannelsService.GetChannelsByServerIdAsync(serverId, user.Id, ct);
             channels.Should().NotBeNull();
             channels.Should().BeEmpty();
         }
@@ -187,7 +216,7 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
             var act = () => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c", ChatServerId = server.Id }, member.Id, ct);
 
             (await act.Should().ThrowAsync<ForbiddenException>()).Which.RequiredPermission.Should().Be(ServerPermissionType.CreateChannels);
-            (await chatChannelsService.GetChannelsByServerIdAsync(server.Id, ct)).Should().BeEmpty();
+            (await chatChannelsService.GetChannelsByServerIdAsync(server.Id, owner.Id, ct)).Should().BeEmpty();
         }
 
         [Fact]
@@ -200,7 +229,7 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
             var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c", ChatServerId = server.Id }, member.Id, ct);
 
             channel.ChatServerId.Should().Be(server.Id);
-            (await chatChannelsService.GetChannelsByServerIdAsync(server.Id, ct)).Select(x => x.Id).Should().Equal(channel.Id);
+            (await chatChannelsService.GetChannelsByServerIdAsync(server.Id, owner.Id, ct)).Select(x => x.Id).Should().Equal(channel.Id);
         }
 
         [Fact]

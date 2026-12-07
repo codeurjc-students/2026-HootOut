@@ -3,6 +3,7 @@ using HootOut.Contracts.ChatMessage.Services;
 using HootOut.Contracts.Common;
 using HootOut.HootOutAPI.Helpers;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace HootOut.HootOutAPI.Controllers
 {
@@ -25,9 +26,13 @@ namespace HootOut.HootOutAPI.Controllers
         [HttpGet]
         public async Task<ActionResult<PageResult<ChatMessageDto>>> GetMessagesByConverstionIdAsync([FromQuery] Guid chatConversationId, [FromQuery] Guid? next, [FromQuery] int? pageSize, CancellationToken ct)
         {
+            var userId = User.FindFirstValue("sub");
+            if (userId is null)
+                return Unauthorized();
+
             return await CommandLaunchHelper.LaunchAsync(
                 logger,
-                async () => await chatMessageService.GetMessagesByConversationIdAsync(chatConversationId, next, pageSize ?? 10, ct),
+                async () => await chatMessageService.GetMessagesByConversationIdAsync(chatConversationId, Guid.Parse(userId), next, pageSize ?? 10, ct),
                 BadRequest,
                 (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
                 );

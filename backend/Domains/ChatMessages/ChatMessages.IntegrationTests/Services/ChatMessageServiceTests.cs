@@ -1,18 +1,18 @@
 ﻿using Autofac;
 using FluentAssertions;
-using FluentValidation;
 using HootOut.ChatChannels.Entities;
 using HootOut.CommonDomain.DefaultValues;
 using HootOut.CommonDomain.FileStorage;
 using HootOut.CommonDomain.Persistence;
+using FluentValidation;
 using HootOut.CommonIntegrationTests.Permissions;
 using HootOut.CommonIntegrationTests.PostgreSQL;
 using HootOut.CommonIntegrationTests.S3;
-using HootOut.Contracts.ChatChannels.Requests;
-using HootOut.Contracts.ChatChannels.Services;
 using HootOut.Contracts.ChatMessage.Dtos;
 using HootOut.Contracts.ChatMessage.Requests;
 using HootOut.Contracts.ChatMessage.Services;
+using HootOut.Contracts.ChatChannels.Requests;
+using HootOut.Contracts.ChatChannels.Services;
 using HootOut.Contracts.ChatServers.Dtos;
 using HootOut.Contracts.ChatServers.Requests;
 using HootOut.Contracts.ChatServers.Services;
@@ -87,7 +87,51 @@ namespace HootOut.ChatMessages.IntegrationTests.Services
         public async Task GetChatMessages_Empty()
         {
             var ct = TestContext.Current.CancellationToken;
-            (await chatMessageService.GetMessagesByConversationIdAsync(Guid.NewGuid(), ct: ct)).Items.Should().BeEmpty();
+            var (_, conversationId, owner, _) = await CreateServerWithChannelAndMemberAsync(ct);
+
+            (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items.Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task GetChatMessages_NotExistingConversation_ThrowsValidation()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var user = await permissions.CreateUserAsync(ct: ct);
+
+            await FluentActions.Awaiting(() => chatMessageService.GetMessagesByConversationIdAsync(Guid.NewGuid(), user.Id, ct: ct))
+                .Should().ThrowAsync<ValidationException>();
+            await FluentActions.Awaiting(() => chatMessageService.GetMessagesByConversationIdAsync(Guid.Empty, user.Id, ct: ct))
+                .Should().ThrowAsync<ValidationException>();
+        }
+
+        [Fact]
+        public async Task GetChatMessages_NotAMemberOfTheServer_ThrowsValidation()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (_, conversationId, owner, _) = await CreateServerWithChannelAndMemberAsync(ct);
+            var outsider = await permissions.CreateUserAsync(ct: ct);
+            await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Content = "private" }, ct);
+
+            await FluentActions.Awaiting(() => chatMessageService.GetMessagesByConversationIdAsync(conversationId, outsider.Id, ct: ct))
+                .Should().ThrowAsync<ValidationException>();
+        }
+
+        [Fact]
+        public async Task GetChatMessages_MemberThatLeftTheServer_ThrowsValidation()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, conversationId, owner, member) = await CreateServerWithChannelAndMemberAsync(ct);
+            (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, member.Id, ct: ct)).Items.Should().BeEmpty();
+
+            await using (var conn = await container.Resolve<IPersistenceProvider>().OpenConnectionAsync(ct))
+            {
+                await Dapper.SqlMapper.ExecuteAsync(conn, new Dapper.CommandDefinition(
+                    """UPDATE "HootOut"."ServerMember" SET "Deleted" = TRUE WHERE "ChatServerId" = @ServerId AND "UserId" = @UserId""",
+                    new { ServerId = server.Id, UserId = member.Id }, cancellationToken: ct));
+            }
+
+            await FluentActions.Awaiting(() => chatMessageService.GetMessagesByConversationIdAsync(conversationId, member.Id, ct: ct))
+                .Should().ThrowAsync<ValidationException>();
         }
 
         [Fact]
@@ -128,7 +172,7 @@ namespace HootOut.ChatMessages.IntegrationTests.Services
                 Content = content
             }, ct);
 
-            PageResult<ChatMessageDto> result = await chatMessageService.GetMessagesByConversationIdAsync(channel.ChatConversationId, ct: ct);
+            PageResult<ChatMessageDto> result = await chatMessageService.GetMessagesByConversationIdAsync(channel.ChatConversationId, userId, ct: ct);
             result.Items.Should().HaveCount(1);
             ChatMessageDto chatMessage = result.Items.Single();
 
@@ -139,8 +183,8 @@ namespace HootOut.ChatMessages.IntegrationTests.Services
             chatMessage.Content.Should().Be(content);
             chatMessage.CreatedAt.Should().NotBe(default);
 
-            result = await chatMessageService.GetMessagesByConversationIdAsync(Guid.NewGuid(), ct: ct);
-            result.Items.Should().BeEmpty();
+            await FluentActions.Awaiting(() => chatMessageService.GetMessagesByConversationIdAsync(Guid.NewGuid(), userId, ct: ct))
+                .Should().ThrowAsync<ValidationException>();
         }
 
         [Fact]
@@ -218,7 +262,13 @@ namespace HootOut.ChatMessages.IntegrationTests.Services
             await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = channel2.ChatConversationId, AuthorId = userId2, Content = "test" }, ct);
             await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = channel2.ChatConversationId, AuthorId = userId2, Content = "test" }, ct);
 
-            (await chatMessageService.GetMessagesByConversationIdAsync(channel1.ChatConversationId, ct: ct)).Items.Should().HaveCount(4);
+            (await chatMessageService.GetMessagesByConversationIdAsync(channel1.ChatConversationId, userId, ct: ct)).Items.Should().HaveCount(4);
+            (await chatMessageService.GetMessagesByConversationIdAsync(channel1.ChatConversationId, userId2, ct: ct)).Items.Should().HaveCount(4);
+            (await chatMessageService.GetMessagesByConversationIdAsync(channel2.ChatConversationId, userId2, ct: ct)).Items.Should().HaveCount(3);
+
+            // userId is not a member of server2
+            await FluentActions.Awaiting(() => chatMessageService.GetMessagesByConversationIdAsync(channel2.ChatConversationId, userId, ct: ct))
+                .Should().ThrowAsync<ValidationException>();
         }
         #region Permissions
 
@@ -231,7 +281,7 @@ namespace HootOut.ChatMessages.IntegrationTests.Services
             var message = await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = member.Id, Content = "hello" }, ct);
 
             message.ChatConversationId.Should().Be(conversationId);
-            (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, ct: ct)).Items.Select(x => x.Id).Should().Equal(message.Id);
+            (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items.Select(x => x.Id).Should().Equal(message.Id);
         }
 
         [Fact]
@@ -245,7 +295,7 @@ namespace HootOut.ChatMessages.IntegrationTests.Services
             var act = () => chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = member.Id, Content = "hello" }, ct);
 
             (await act.Should().ThrowAsync<ForbiddenException>()).Which.RequiredPermission.Should().Be(ServerPermissionType.SendMessages);
-            (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, ct: ct)).Items.Should().BeEmpty();
+            (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items.Should().BeEmpty();
         }
 
         [Fact]
@@ -262,7 +312,7 @@ namespace HootOut.ChatMessages.IntegrationTests.Services
 
             // The messages of other members are still readable
             var message = await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Content = "for everyone" }, ct);
-            (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, ct: ct)).Items.Select(x => x.Id).Should().Contain(message.Id);
+            (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items.Select(x => x.Id).Should().Contain(message.Id);
         }
 
         [Fact]
@@ -339,7 +389,7 @@ namespace HootOut.ChatMessages.IntegrationTests.Services
                 .Should().ThrowAsync<ValidationException>();
             await FluentActions.Awaiting(() => chatMessageService.ValidateUserCanReceiveMessagesInConversationAsync(conversationId, outsider.Id, ct))
                 .Should().ThrowAsync<ValidationException>();
-            (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, ct: ct)).Items.Should().BeEmpty();
+            (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items.Should().BeEmpty();
         }
 
         private async Task<(ChatServerDto server, Guid conversationId, UserDto owner, UserDto member)> CreateServerWithChannelAndMemberAsync(CancellationToken ct)

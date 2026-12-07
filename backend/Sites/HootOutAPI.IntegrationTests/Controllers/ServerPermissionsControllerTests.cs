@@ -52,7 +52,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
 
         public static TheoryData<ServerPermissionType?> ChannelAndInvitationPermissions =>
         [
-            null,
+            null!,
             ServerPermissionType.CreateChannels,
             ServerPermissionType.UpdateChannels,
             ServerPermissionType.DeleteChannels,

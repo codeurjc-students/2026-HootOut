@@ -45,12 +45,16 @@ namespace HootOut.ChatMessages.Services
             this.chatConversationsService = chatConversationsService ?? throw new ArgumentNullException(nameof(chatConversationsService));
             this.mediaUrlService = mediaUrlService ?? throw new ArgumentNullException(nameof(mediaUrlService));
         }
-        public async Task<PageResult<ChatMessageDto>> GetMessagesByConversationIdAsync(Guid conversationId, Guid? next, int pageSize = 10, CancellationToken ct = default)
+        public async Task<PageResult<ChatMessageDto>> GetMessagesByConversationIdAsync(Guid conversationId, Guid userId, Guid? next, int pageSize = 10, CancellationToken ct = default)
         {
             if (Guid.Empty == conversationId)
             {
-                throw new ArgumentNullException(nameof(conversationId)); //TO-DO proper parameter validation
+                throw new ValidationException(new[] { new ValidationFailure("Conversation", "The conversation is required") });
             }
+
+            // Same rule as subscribing through WebSockets: only who can receive the messages can read them
+            await ValidateUserCanReceiveMessagesInConversationAsync(conversationId, userId, ct);
+
             var messages = await search.SearchMessagesByConversationIdAsync(conversationId, next, pageSize, ct);
 
             foreach (var message in messages.Items)
@@ -67,7 +71,7 @@ namespace HootOut.ChatMessages.Services
         }
 
         public async Task<ChatMessageDto> CreateChatMessageAsync(CreateChatMessageRequest request, CancellationToken ct = default)
-        {
+        { 
             ArgumentNullException.ThrowIfNull(request);
             request.Validate();
 

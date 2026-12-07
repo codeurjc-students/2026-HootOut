@@ -6,6 +6,7 @@ using HootOut.ChatChannels.Repositories;
 using HootOut.Contracts.ChatChannels.Dtos;
 using HootOut.Contracts.ChatChannels.Requests;
 using HootOut.Contracts.ChatChannels.Services;
+using HootOut.Contracts.ChatServers.Services;
 using HootOut.Contracts.Common.Saver;
 using HootOut.Contracts.Permissions.Enums;
 using HootOut.Contracts.Permissions.Services;
@@ -17,11 +18,14 @@ namespace HootOut.ChatChannels.Services
         private readonly ISaver<ChatChannel> saver;
         private readonly IChatChannelRepository search;
         private readonly IPermissionsService permissionsService;
+        private readonly IChatServerService chatServerService;
 
         public ChatChannelsService(ISaver<ChatChannel> saver,
             IChatChannelRepository chatChannelRepository,
-            IPermissionsService permissionsService)
+            IPermissionsService permissionsService,
+            IChatServerService chatServerService)
         {
+            this.chatServerService = chatServerService ?? throw new ArgumentNullException(nameof(chatServerService));
             this.saver = saver ?? throw new ArgumentNullException(nameof(saver));
             this.search = chatChannelRepository ?? throw new ArgumentNullException(nameof(chatChannelRepository));
             this.permissionsService = permissionsService ?? throw new ArgumentNullException(nameof(permissionsService));
@@ -42,8 +46,11 @@ namespace HootOut.ChatChannels.Services
             return newChannel.ToDto();
         }
 
-        public async Task<IEnumerable<ChatChannelDto>> GetChannelsByServerIdAsync(Guid serverId, CancellationToken ct = default)
+        public async Task<IEnumerable<ChatChannelDto>> GetChannelsByServerIdAsync(Guid serverId, Guid userId, CancellationToken ct = default)
         {
+            // Only members of the server can see its channels
+            await chatServerService.ValidateUserIsServerMemberAsync(serverId, userId, ct);
+
             return (await search.GetChannelsByServerId(serverId, ct)).Select(x => x.ToDto());
         }
 

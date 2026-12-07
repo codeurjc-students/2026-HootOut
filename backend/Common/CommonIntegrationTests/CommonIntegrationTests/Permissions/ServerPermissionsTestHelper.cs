@@ -63,7 +63,7 @@ namespace HootOut.CommonIntegrationTests.Permissions
         public async Task<Guid> JoinServerAsync(Guid serverId, Guid inviterId, UserDto user, CancellationToken ct = default)
         {
             var invitation = await ChatServerService.InviteMemberAsync(
-                new InviteServerMemberRequest { ChatServerId = serverId, Username = user.Username }, inviterId, ct);
+                new InviteServerMemberRequest { ChatServerId = serverId, Username = user.Username! }, inviterId, ct);
 
             var memberId = await ChatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest { Id = invitation.Id, Status = InvitationStatus.Accepted }, user.Id, ct);

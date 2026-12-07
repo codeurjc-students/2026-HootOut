@@ -298,6 +298,9 @@ namespace HootOut.ChatServers.Services
             return invitation;
         }
 
+        public Task ValidateUserIsServerMemberAsync(Guid serverId, Guid userId, CancellationToken ct = default)
+            => ValidateUserIsInServer(serverId, userId, ct);
+
         private async Task ValidateUserIsInServer(Guid serverId, Guid userId, CancellationToken ct)
         {
             ServerMember? member = await memberRepository.GetServerMemberAsync(serverId, userId, ct);

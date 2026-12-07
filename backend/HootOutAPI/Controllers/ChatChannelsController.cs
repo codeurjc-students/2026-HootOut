@@ -26,9 +26,13 @@ namespace HootOut.HootOutAPI.Controllers
         [HttpGet("getByServerId")]
         public async Task<ActionResult<IEnumerable<ChatChannelDto>>> GetChannelsById(Guid serverId, CancellationToken ct)
         {
+            var userId = User.FindFirstValue("sub");
+            if (userId is null)
+                return Unauthorized();
+
             return await CommandLaunchHelper.LaunchAsync(
                logger,
-               async () => await chatChannelsService.GetChannelsByServerIdAsync(serverId, ct),
+               async () => await chatChannelsService.GetChannelsByServerIdAsync(serverId, Guid.Parse(userId), ct),
                BadRequest,
                (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
            );

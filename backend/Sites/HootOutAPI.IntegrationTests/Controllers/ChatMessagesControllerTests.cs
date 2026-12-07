@@ -53,7 +53,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
         }
 
         [Fact]
-        public async Task GetMessagesById_ReturnsOk_Empty()
+        public async Task GetMessagesById_UnknownConversation_ReturnsBadRequest()
         {
             var ct = TestContext.Current.CancellationToken;
             await RegisterAsync(ct);
@@ -69,11 +69,8 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
                 ct
             );
 
-            response.StatusCode.Should().Be(HttpStatusCode.OK);
-
-            var messages = await response.Content.ReadFromJsonAsync<PageResult<ChatMessageDto>>(ct);
-            messages.Should().NotBeNull();
-            messages.Items.Should().BeEmpty();
+            // The user cannot read a conversation it has no access to (it does not exist here)
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         }
 
         [Fact]
@@ -162,14 +159,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
                 ct
             );
 
-            response.StatusCode.Should().Be(HttpStatusCode.OK);
-
-            result = await response.Content.ReadFromJsonAsync<PageResult<ChatMessageDto>>(ct);
-            result.Should().NotBeNull();
-
-            messages = result.Items;
-            messages.Should().NotBeNull();
-            messages.Should().BeEmpty();
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         }
 
         public void Dispose()

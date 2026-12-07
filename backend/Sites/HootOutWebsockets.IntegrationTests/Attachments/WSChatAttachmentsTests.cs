@@ -46,7 +46,7 @@ namespace HootOut.HootOutWebsockets.IntegrationTests.Attachments
             received.Id.Should().Be(saved.Id);
             AssertAttachments(received, saved.Id, image, document);
 
-            var messages = await GetMessagesOldestFirstAsync(conversationId, ct);
+            var messages = await GetMessagesOldestFirstAsync(conversationId, ct, userB);
             messages.Should().ContainSingle();
             AssertAttachments(messages[0], saved.Id, image, document);
         }

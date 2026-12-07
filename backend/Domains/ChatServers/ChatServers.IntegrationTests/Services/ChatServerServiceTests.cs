@@ -1306,7 +1306,7 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var invited = await permissions.CreateUserAsync(ct: ct);
             var server = await permissions.CreateServerAsync(owner.Id, ct: ct);
 
-            var invitation = await chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = server.Id, Username = invited.Username }, owner.Id, ct);
+            var invitation = await chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = server.Id, Username = invited.Username! }, owner.Id, ct);
             (await permissions.GetUserPermissionsAsync(server.Id, invited.Id, ct)).Should().BeEmpty();
 
             await chatServerService.UpdateServerInvitationAsync(new UpdateServerInvitationRequest { Id = invitation.Id, Status = InvitationStatus.Rejected }, invited.Id, ct);
@@ -1323,7 +1323,7 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var server = await permissions.CreateServerAsync(owner.Id, ct: ct);
             await permissions.JoinServerAsync(server.Id, owner.Id, member, ct);
 
-            var act = () => chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = server.Id, Username = invited.Username }, member.Id, ct);
+            var act = () => chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = server.Id, Username = invited.Username! }, member.Id, ct);
 
             (await act.Should().ThrowAsync<ForbiddenException>()).Which.RequiredPermission.Should().Be(ServerPermissionType.AddMembers);
             (await invitationRepository.GetPendingServerInvitationAsync(server.Id, invited.Id, ct)).Should().BeNull();
@@ -1340,7 +1340,7 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             await permissions.JoinServerAsync(server.Id, owner.Id, member, ct);
             await permissions.GrantPermissionsAsync(server.Id, owner.Id, member.Id, ct, ServerPermissionType.AddMembers);
 
-            var invitation = await chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = server.Id, Username = invited.Username }, member.Id, ct);
+            var invitation = await chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = server.Id, Username = invited.Username! }, member.Id, ct);
 
             invitation.UserId.Should().Be(invited.Id);
             (await invitationRepository.GetServerInvitationByIdAsync(invitation.Id, ct))!.InvitedBy.Should().Be(member.Id);
@@ -1361,9 +1361,9 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             await permissions.JoinServerAsync(serverB.Id, ownerB.Id, member, ct);
             await permissions.GrantPermissionsAsync(serverA.Id, ownerA.Id, member.Id, ct, ServerPermissionType.AddMembers);
 
-            await FluentActions.Awaiting(() => chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = serverA.Id, Username = invited.Username }, member.Id, ct))
+            await FluentActions.Awaiting(() => chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = serverA.Id, Username = invited.Username! }, member.Id, ct))
                 .Should().NotThrowAsync();
-            await FluentActions.Awaiting(() => chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = serverB.Id, Username = invited.Username }, member.Id, ct))
+            await FluentActions.Awaiting(() => chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = serverB.Id, Username = invited.Username! }, member.Id, ct))
                 .Should().ThrowAsync<ForbiddenException>();
         }
 
@@ -1378,7 +1378,7 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var serverB = await permissions.CreateServerAsync(ownerB.Id, "server B", ct);
             await permissions.JoinServerAsync(serverB.Id, ownerB.Id, ownerA, ct);
 
-            await FluentActions.Awaiting(() => chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = serverB.Id, Username = invited.Username }, ownerA.Id, ct))
+            await FluentActions.Awaiting(() => chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = serverB.Id, Username = invited.Username! }, ownerA.Id, ct))
                 .Should().ThrowAsync<ForbiddenException>();
         }
 
@@ -1391,7 +1391,7 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var invited = await permissions.CreateUserAsync(ct: ct);
             var server = await permissions.CreateServerAsync(owner.Id, ct: ct);
 
-            await FluentActions.Awaiting(() => chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = server.Id, Username = invited.Username }, outsider.Id, ct))
+            await FluentActions.Awaiting(() => chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = server.Id, Username = invited.Username! }, outsider.Id, ct))
                 .Should().ThrowAsync<ValidationException>();
         }
 

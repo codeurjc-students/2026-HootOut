@@ -898,7 +898,7 @@ namespace HootOut.Permissions.IntegrationTests.Services
                 case ServerPermissionType.AddMembers:
                     {
                         var invited = await helper.CreateUserAsync(ct: ct);
-                        return () => helper.ChatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = server.Id, Username = invited.Username }, actor.Id, ct);
+                        return () => helper.ChatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = server.Id, Username = invited.Username! }, actor.Id, ct);
                     }
                 case ServerPermissionType.CreateChannels:
                     return () => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "created", ChatServerId = server.Id }, actor.Id, ct);

@@ -49,7 +49,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
         }
 
         [Fact]
-        public async Task GetServers_ReturnsOk_Empty()
+        public async Task GetChannels_ServerNotJoined_ReturnsBadRequest()
         {
             var ct = TestContext.Current.CancellationToken;
             await RegisterAsync(ct);
@@ -65,11 +65,8 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
                 ct
             );
 
-            response.StatusCode.Should().Be(HttpStatusCode.OK);
-
-            var servers = await response.Content.ReadFromJsonAsync<IEnumerable<ChatChannelDto>>(ct);
-            servers.Should().NotBeNull();
-            servers.Should().BeEmpty();
+            // Only members of the server can list its channels
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         }
 
         [Fact]

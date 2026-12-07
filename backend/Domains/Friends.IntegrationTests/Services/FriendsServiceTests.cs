@@ -855,7 +855,7 @@ namespace HootOut.Friends.IntegrationTests.Services
             message2.Should().NotBeNull();
             message2.ChatConversationId.Should().Be(conversationId);
 
-            var messages = await messageService.GetMessagesByConversationIdAsync(conversationId, ct: ct);
+            var messages = await messageService.GetMessagesByConversationIdAsync(conversationId, userId, ct: ct);
 
             messages.Items.Should().HaveCount(2);
             // Newest first
@@ -886,7 +886,10 @@ namespace HootOut.Friends.IntegrationTests.Services
                 Content = "Intruder"
             }, ct));
 
-            (await messageService.GetMessagesByConversationIdAsync(conversationId, ct: ct)).Items.Should().BeEmpty();
+            (await messageService.GetMessagesByConversationIdAsync(conversationId, userId, ct: ct)).Items.Should().BeEmpty();
+
+            // The user outside the conversation cannot read it either
+            await Assert.ThrowsAsync<ValidationException>(async () => await messageService.GetMessagesByConversationIdAsync(conversationId, userId3, ct: ct));
         }
 
         [Fact]
@@ -942,8 +945,10 @@ namespace HootOut.Friends.IntegrationTests.Services
             await messageService.CreateChatMessageAsync(new CreateChatMessageRequest { AuthorId = userId, ChatConversationId = conversation12, Content = "To 2" }, ct);
             await messageService.CreateChatMessageAsync(new CreateChatMessageRequest { AuthorId = userId3, ChatConversationId = conversation13, Content = "To 1" }, ct);
 
-            (await messageService.GetMessagesByConversationIdAsync(conversation12, ct: ct)).Items.Select(x => x.Content).Should().Equal("To 2");
-            (await messageService.GetMessagesByConversationIdAsync(conversation13, ct: ct)).Items.Select(x => x.Content).Should().Equal("To 1");
+            (await messageService.GetMessagesByConversationIdAsync(conversation12, userId2, ct: ct)).Items.Select(x => x.Content).Should().Equal("To 2");
+            await Assert.ThrowsAsync<ValidationException>(async () => await messageService.GetMessagesByConversationIdAsync(conversation12, userId3, ct: ct));
+            await Assert.ThrowsAsync<ValidationException>(async () => await messageService.GetMessagesByConversationIdAsync(conversation13, userId2, ct: ct));
+            (await messageService.GetMessagesByConversationIdAsync(conversation13, userId3, ct: ct)).Items.Select(x => x.Content).Should().Equal("To 1");
 
             // User 2 cannot write in the conversation between user 1 and user 3
             await Assert.ThrowsAsync<ValidationException>(async () => await messageService.CreateChatMessageAsync(new CreateChatMessageRequest
