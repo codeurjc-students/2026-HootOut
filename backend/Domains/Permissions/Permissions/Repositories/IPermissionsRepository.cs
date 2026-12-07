@@ -16,6 +16,10 @@ namespace HootOut.Permissions.Repositories
         Task<IEnumerable<ServerPermissionType>> GetUserPermissionsInServerAsync(Guid serverId, Guid userId, CancellationToken ct);
         Task UpdateRolePermissionsAsync(Guid roleId, IEnumerable<ServerPermissionType> addPermissions, IEnumerable<ServerPermissionType> removePermissions, CancellationToken ct);
         Task<bool> IsUserAServerAdmin(Guid serverId, Guid userId, CancellationToken ct);
+        /// <summary>True if the server member exists, belongs to the server and has not left it.</summary>
+        Task<bool> IsActiveServerMemberAsync(Guid serverId, Guid serverMemberId, CancellationToken ct);
+        /// <summary>True if the server member is the owner of the server.</summary>
+        Task<bool> IsServerOwnerMemberAsync(Guid serverId, Guid serverMemberId, CancellationToken ct);
         Task<MemberRole?> GetMemberRoleByMemberId(Guid roleId, Guid serverMemberId, CancellationToken ct);
         Task<PageResult<MemberRoleDto>> GetMembersInRoleAsync(PageRequest request, Guid serverId, Guid roleId, CancellationToken ct);
         Task<PageResult<ServerMemberDto>> GetMembersNotInRoleAsync(PageRequest request, Guid serverId, Guid roleId, CancellationToken ct);

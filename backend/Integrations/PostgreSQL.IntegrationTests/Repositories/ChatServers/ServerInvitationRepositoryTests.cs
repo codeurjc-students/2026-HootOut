@@ -13,8 +13,6 @@ using HootOut.Contracts.Common.Enums;
 using HootOut.Contracts.Common.Saver;
 using HootOut.Infraestructure.DI;
 using HootOut.Users.Entities;
-using Moq;
-using System.Data.Common;
 
 namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
 {
@@ -682,13 +680,17 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
             var ct = TestContext.Current.CancellationToken;
             var (server, invitation) = await CreatePendingInvitationAsync(ct);
 
-            await using var conn = await provider.OpenConnectionAsync(ct);
-            await using var tx = await conn.BeginTransactionAsync(ct);
-
+            // Every accept runs in its own connection and transaction, as it happens with concurrent requests.
+            // A single connection cannot run commands in parallel.
             var results = await Task.WhenAll(Enumerable.Range(0, 5)
-                .Select(_ => repository.AcceptServerInvitationAsync(invitation, tx, ct)));
-
-            await tx.CommitAsync(ct);
+                .Select(async _ =>
+                {
+                    await using var conn = await provider.OpenConnectionAsync(ct);
+                    await using var tx = await conn.BeginTransactionAsync(ct);
+                    var memberId = await repository.AcceptServerInvitationAsync(invitation, tx, ct);
+                    await tx.CommitAsync(ct);
+                    return memberId;
+                }));
 
             results.Count(r => r is not null).Should().Be(1);
             (await GetMembersAsync(server.Id, invitation.UserId, ct)).Should().ContainSingle();
@@ -748,6 +750,9 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
         {
             var ct = TestContext.Current.CancellationToken;
             var (server, invitation) = await CreatePendingInvitationAsync(ct);
+            // AcceptServerInvitationAsync runs inside the caller's transaction
+            await using var conn = await provider.OpenConnectionAsync(ct);
+            await using var tx = await conn.BeginTransactionAsync(ct);
             using var cts = new CancellationTokenSource();
             await cts.CancelAsync();
 
@@ -757,7 +762,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
                 nameof(IServerInvitationRepository.GetUserServerInvitationDtosAsync) => () => repository.GetUserServerInvitationDtosAsync(invitation.UserId, new PageRequest(), cts.Token),
                 nameof(IServerInvitationRepository.GetServerInvitationByIdAsync) => () => repository.GetServerInvitationByIdAsync(invitation.Id, cts.Token),
                 nameof(IServerInvitationRepository.GetPendingServerInvitationAsync) => () => repository.GetPendingServerInvitationAsync(server.Id, invitation.UserId, cts.Token),
-                nameof(IServerInvitationRepository.AcceptServerInvitationAsync) => () => repository.AcceptServerInvitationAsync(invitation, new Mock<DbTransaction>().Object, cts.Token),
+                nameof(IServerInvitationRepository.AcceptServerInvitationAsync) => () => repository.AcceptServerInvitationAsync(invitation, tx, cts.Token),
                 _ => throw new ArgumentOutOfRangeException(nameof(method), method, null)
             };
 

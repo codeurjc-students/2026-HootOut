@@ -30,6 +30,7 @@
     <Project Path="Domains/MediaFile/MediaFile/MediaFiles.csproj" Id="9c6e2497-a1d5-464f-96d6-98d3ab26164c" />
   </Folder>
   <Folder Name="/Domains/Permissions/">
+    <Project Path="Domains/Permissions/Permissions.IntegrationTests/Permissions.IntegrationTests.csproj" Id="ad2d8124-9294-427c-a452-2f3cd19da8c5" />
     <Project Path="Domains/Permissions/Permissions/Permissions.csproj" Id="34540c61-620d-4121-a822-ed0aadb0973e" />
   </Folder>
   <Folder Name="/Domains/UsersDomain/">

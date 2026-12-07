@@ -104,16 +104,24 @@ namespace HootOut.ChatMessages.Services
                 throw new ValidationException(new[] { new ValidationFailure("Conversation", "Cannot receive a message in this conversation", conversationId) });
             }
 
-            switch (conversation.ConversationType)
+            try
             {
-                case ChatConversationType.Channel:
-                    await chatServerService.ValidateUserCanReceiveMessageAsync(conversationId, userId, ct);
-                    break;
-                case ChatConversationType.Direct:
-                    await friendsService.ValidateUserCanReceiveMessageAsync(conversationId, userId, ct);
-                    break;
-                default:
-                    throw new ValidationException(new[] { new ValidationFailure("Conversation", "Invalid conversation type") });
+                switch (conversation.ConversationType)
+                {
+                    case ChatConversationType.Channel:
+                        await chatServerService.ValidateUserCanReceiveMessageAsync(conversationId, userId, ct);
+                        break;
+                    case ChatConversationType.Direct:
+                        await friendsService.ValidateUserCanReceiveMessageAsync(conversationId, userId, ct);
+                        break;
+                    default:
+                        throw new ValidationException(new[] { new ValidationFailure("Conversation", "Invalid conversation type") });
+                }
+            }
+            catch (ValidationException)
+            {
+                // Same message for every case: it does not reveal if the conversation exists or internal ids
+                throw new ValidationException(new[] { new ValidationFailure("Conversation", "Cannot receive a message in this conversation", conversationId) });
             }
         }
 
@@ -131,16 +139,25 @@ namespace HootOut.ChatMessages.Services
                 throw new ValidationException(new[] { new ValidationFailure("Conversation", "Cannot send a message to this conversation", conversationId) });
             }
 
-            switch (conversation.ConversationType)
+            try
             {
-                case ChatConversationType.Channel:
-                    await chatServerService.ValidateUserCanSendMessageAsync(conversationId, userId, ct);
-                    break;
-                case ChatConversationType.Direct:
-                    await friendsService.ValidateUserCanSendMessageAsync(conversationId, userId, ct);
-                    break;
-                default:
-                    throw new ValidationException(new[] { new ValidationFailure("Conversation", "Invalid conversation type") });
+                switch (conversation.ConversationType)
+                {
+                    case ChatConversationType.Channel:
+                        await chatServerService.ValidateUserCanSendMessageAsync(conversationId, userId, ct);
+                        break;
+                    case ChatConversationType.Direct:
+                        await friendsService.ValidateUserCanSendMessageAsync(conversationId, userId, ct);
+                        break;
+                    default:
+                        throw new ValidationException(new[] { new ValidationFailure("Conversation", "Invalid conversation type") });
+                }
+            }
+            catch (ValidationException)
+            {
+                // Same message for every case: it does not reveal if the conversation exists or internal ids.
+                // A ForbiddenException (member without SendMessages) is not caught: the user is told which permission is missing.
+                throw new ValidationException(new[] { new ValidationFailure("Conversation", "Cannot send a message to this conversation", conversationId) });
             }
         }
     }

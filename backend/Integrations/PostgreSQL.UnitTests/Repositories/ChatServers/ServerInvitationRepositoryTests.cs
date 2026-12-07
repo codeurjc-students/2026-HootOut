@@ -5,6 +5,7 @@ using HootOut.Contracts.Common;
 using HootOut.Contracts.Common.Saver;
 using HootOut.PostgreSQL.Repositories.ChatServers;
 using Moq;
+using Moq.Protected;
 using System.Data.Common;
 
 namespace HootOut.PostgreSQL.UnitTests.Repositories.ChatServers
@@ -16,8 +17,7 @@ namespace HootOut.PostgreSQL.UnitTests.Repositories.ChatServers
             nameof(ServerInvitationRepository.GetServerInvitationDtosAsync),
             nameof(ServerInvitationRepository.GetUserServerInvitationDtosAsync),
             nameof(ServerInvitationRepository.GetServerInvitationByIdAsync),
-            nameof(ServerInvitationRepository.GetPendingServerInvitationAsync),
-            nameof(ServerInvitationRepository.AcceptServerInvitationAsync)
+            nameof(ServerInvitationRepository.GetPendingServerInvitationAsync)
         ];
 
         [Fact]
@@ -65,17 +65,28 @@ namespace HootOut.PostgreSQL.UnitTests.Repositories.ChatServers
             nameof(ServerInvitationRepository.GetUserServerInvitationDtosAsync) => repository.GetUserServerInvitationDtosAsync(Guid.NewGuid(), new PageRequest(), ct),
             nameof(ServerInvitationRepository.GetServerInvitationByIdAsync) => repository.GetServerInvitationByIdAsync(Guid.NewGuid(), ct),
             nameof(ServerInvitationRepository.GetPendingServerInvitationAsync) => repository.GetPendingServerInvitationAsync(Guid.NewGuid(), Guid.NewGuid(), ct),
-            nameof(ServerInvitationRepository.AcceptServerInvitationAsync) => AcceptServerInvitationAsync(repository, method, ct),
             _ => throw new ArgumentOutOfRangeException(nameof(method), method, null)
         };
 
-        private static Task AcceptServerInvitationAsync(ServerInvitationRepository repository, string method, CancellationToken ct)
+        [Fact]
+        public async Task AcceptServerInvitationAsync_UsesCallerTransaction_AndNeverOpensANewConnection()
         {
-            var txMock = new Mock<DbTransaction>();
+            // AcceptServerInvitationAsync runs inside the transaction of the caller (ChatServerService),
+            // so the member and its default role are created atomically. It must not open its own connection.
+            using var cts = new CancellationTokenSource();
+            var provider = new Mock<IPersistenceProvider>(MockBehavior.Strict);
             var connectionMock = new Mock<DbConnection>();
-            txMock.SetupGet(p => p.Connection).Returns(connectionMock.Object);
+            var txMock = new Mock<DbTransaction>();
+            txMock.Protected().SetupGet<DbConnection>("DbConnection").Returns(connectionMock.Object);
 
-            return repository.AcceptServerInvitationAsync(Persistable.CreateNew<ServerInvitation>(), txMock.Object, ct);
+            var repository = new ServerInvitationRepository(provider.Object);
+
+            var act = () => repository.AcceptServerInvitationAsync(Persistable.CreateNew<ServerInvitation>(), txMock.Object, cts.Token);
+
+            // The mocked connection cannot run commands, the important part is that the provider is never used
+            await act.Should().ThrowAsync<Exception>();
+            provider.Verify(p => p.OpenConnectionAsync(It.IsAny<CancellationToken>()), Times.Never);
+            txMock.Protected().VerifyGet<DbConnection>("DbConnection", Times.AtLeastOnce());
         }
     }
 }

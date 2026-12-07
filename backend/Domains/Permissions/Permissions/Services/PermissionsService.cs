@@ -25,6 +25,11 @@ namespace HootOut.Permissions.Services
         private readonly IPermissionsRepository permissionsRepository;
         private readonly IMediaUrlService mediaUrlService;
 
+        /// <summary>Every real permission. Undefined (0) is not a permission and cannot be stored in the database.</summary>
+        private static readonly ServerPermissionType[] AllPermissions = Enum.GetValues<ServerPermissionType>()
+            .Where(x => x != ServerPermissionType.Undefined)
+            .ToArray();
+
         public PermissionsService(
             ISaver<ServerRole> serverRoleSaver,
             ISaver<MemberRole> memberRoleSaver,
@@ -44,7 +49,7 @@ namespace HootOut.Permissions.Services
             var isAdmin = await permissionsRepository.IsUserAServerAdmin(serverId, userId, ct);
             if (isAdmin)
             {
-                return Enum.GetValues<ServerPermissionType>();
+                return AllPermissions;
             }
 
             return await permissionsRepository.GetUserPermissionsInServerAsync(serverId, userId, ct);
@@ -63,6 +68,9 @@ namespace HootOut.Permissions.Services
         }
         public async Task<ServerRoleDto> CreateServerRoleAsync(CreateRoleRequest request, Guid serverId, Guid userId, CancellationToken ct)
         {
+            ArgumentNullException.ThrowIfNull(request);
+            request.Validate();
+
             await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.CreateRoles, ct);
 
             var existingRole = await permissionsRepository.GetServerRoleByServerIdAndName(serverId, request.Name, ct);
@@ -83,6 +91,9 @@ namespace HootOut.Permissions.Services
         }
         public async Task<ServerRoleDto> UpdateServerRoleAsync(UpdateRoleRequest request, Guid serverId, Guid roleId, Guid userId, CancellationToken ct)
         {
+            ArgumentNullException.ThrowIfNull(request);
+            request.Validate();
+
             ServerRole? role = await permissionsRepository.GetServerRoleByIdAsync(serverId, roleId, ct);
             if (role == null)
             {
@@ -95,6 +106,12 @@ namespace HootOut.Permissions.Services
             }
 
             await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.ModifyRoles, ct);
+
+            var existingRole = await permissionsRepository.GetServerRoleByServerIdAndName(serverId, request.Name, ct);
+            if (existingRole != null && existingRole.Id != role.Id)
+            {
+                throw new ValidationException(new[] { new ValidationFailure("Name", "There is a role with that name already") });
+            }
 
             role.Name = request.Name;
             role.ModifiedAt = DateTime.UtcNow;
@@ -134,7 +151,7 @@ namespace HootOut.Permissions.Services
 
             if (role.Type == ServerRoleType.Admin)
             {
-                return Enum.GetValues<ServerPermissionType>();
+                return AllPermissions;
             }
 
             return (await permissionsRepository.GetRolePermissionsByIdAsync(roleId, ct))?.Select(x => x.Permission).ToList() ?? [];
@@ -187,6 +204,17 @@ namespace HootOut.Permissions.Services
 
             await ValidateUserCanModifyRole(serverId, userId, role, ct);
 
+            // The member must belong to THIS server. Otherwise a member of another server could get a role of this one.
+            if (!await permissionsRepository.IsActiveServerMemberAsync(serverId, request.ServerMemberId, ct))
+            {
+                throw new ValidationException(new[] { new ValidationFailure("Member", "The member is not part of this server") });
+            }
+
+            if (await permissionsRepository.GetMemberRoleByMemberId(roleId, request.ServerMemberId, ct) != null)
+            {
+                throw new ValidationException(new[] { new ValidationFailure("Member", "The member already has this role") });
+            }
+
             var memberRole = Persistable.CreateNew<MemberRole>();
             memberRole.ServerMemberId = request.ServerMemberId;
             memberRole.ServerRoleId = roleId;
@@ -208,6 +236,12 @@ namespace HootOut.Permissions.Services
             }
 
             await ValidateUserCanModifyRole(serverId, userId, role, ct);
+
+            // The owner of the server is always Admin
+            if (role.Type == ServerRoleType.Admin && await permissionsRepository.IsServerOwnerMemberAsync(serverId, memberId, ct))
+            {
+                throw new ValidationException(new[] { new ValidationFailure("Member", "The owner of the server cannot be removed from the Admin role") });
+            }
 
             var memberRole = await permissionsRepository.GetMemberRoleByMemberId(role.Id, memberId, ct);
             if (memberRole == null)

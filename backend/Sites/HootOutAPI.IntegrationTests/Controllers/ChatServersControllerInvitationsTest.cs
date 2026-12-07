@@ -7,6 +7,9 @@ using HootOut.Contracts.ChatServers.Dtos;
 using HootOut.Contracts.ChatServers.Requests;
 using HootOut.Contracts.Common;
 using HootOut.Contracts.Common.Enums;
+using HootOut.Contracts.Permissions.Dtos;
+using HootOut.Contracts.Permissions.Enums;
+using HootOut.Contracts.Permissions.Requests;
 using HootOut.HootOutAPI.IntegrationTests.Common;
 using System.Net;
 using System.Net.Http.Json;
@@ -104,6 +107,16 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             // The second member joins the server
             var memberInvitation = await InviteAndReadAsync(owner, server.Id, member.Username, ct);
             (await UpdateInvitationAsync(member, memberInvitation.Id, InvitationStatus.Accepted, ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+            // The second member can invite (AddMembers permission)
+            var role = await SendAuthorizeHttpRequest(HttpMethod.Post, $"/api/v1/serverrole/{server.Id}/role/", new CreateRoleRequest { Name = "inviters" }, owner.AccessToken, ct);
+            role.StatusCode.Should().Be(HttpStatusCode.OK);
+            var roleDto = (await role.Content.ReadFromJsonAsync<ServerRoleDto>(ct))!;
+            (await SendAuthorizeHttpRequest(HttpMethod.Post, $"/api/v1/serverrole/{server.Id}/role/{roleDto.Id}/permissions",
+                new UpdateRolePermissionsRequest { AddPermissions = [ServerPermissionType.AddMembers] }, owner.AccessToken, ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+            var members = await GetPageAsync<ServerMemberDto>($"{ServersUrl}/{server.Id}/members?pageSize=50", owner, ct);
+            (await SendAuthorizeHttpRequest(HttpMethod.Post, $"/api/v1/serverrole/{server.Id}/role/{roleDto.Id}/member",
+                new AddMemberToRoleRequest { ServerMemberId = members.Items.Single(x => x.UserId == member.Id).Id }, owner.AccessToken, ct)).StatusCode.Should().Be(HttpStatusCode.OK);
 
             var first = await InviteAndReadAsync(owner, server.Id, invitee.Username, ct);
 

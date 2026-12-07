@@ -9,7 +9,6 @@ using HootOut.Contracts.Permissions.Enums;
 using HootOut.Permissions.Entities;
 using HootOut.Permissions.Repositories;
 using HootOut.PostgreSQL.Helpers;
-using StackExchange.Redis;
 
 namespace HootOut.PostgreSQL.Repositories.Permissions
 {

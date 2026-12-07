@@ -4,6 +4,7 @@ using FluentValidation;
 using HootOut.ChatServers.Repositories;
 using HootOut.CommonDomain.DefaultValues;
 using HootOut.CommonDomain.Persistence;
+using HootOut.CommonIntegrationTests.Permissions;
 using HootOut.CommonIntegrationTests.PostgreSQL;
 using HootOut.CommonIntegrationTests.S3;
 using HootOut.Contracts.ChatServers.Dtos;
@@ -11,6 +12,8 @@ using HootOut.Contracts.ChatServers.Requests;
 using HootOut.Contracts.ChatServers.Services;
 using HootOut.Contracts.Common;
 using HootOut.Contracts.Common.Enums;
+using HootOut.Contracts.Common.Exceptions;
+using HootOut.Contracts.Permissions.Enums;
 using HootOut.Contracts.Users.Dtos;
 using HootOut.Contracts.Users.Dtos.Request;
 using HootOut.Contracts.Users.Services;
@@ -27,6 +30,7 @@ namespace HootOut.ChatServers.IntegrationTests.Services
         IServerMemberRepository memberRepository;
         IServerInvitationRepository invitationRepository;
         IChatServerRepository serverRepository;
+        ServerPermissionsTestHelper permissions;
 
         public ChatServerServiceTests(PostgresTestContainer postgresContainer)
         {
@@ -48,6 +52,7 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             memberRepository = container.Resolve<IServerMemberRepository>();
             invitationRepository = container.Resolve<IServerInvitationRepository>();
             serverRepository = container.Resolve<IChatServerRepository>();
+            permissions = new ServerPermissionsTestHelper(container);
         }
         public async ValueTask InitializeAsync()
         {
@@ -505,6 +510,11 @@ namespace HootOut.ChatServers.IntegrationTests.Services
                 }, userId2, ct);
 
             await ValidateServerInvitationAcceptedAsync(memberRepository, invitationRepository, invitation2, userId, userId2, server.Id, ct);
+
+            // A new member cannot invite until it has the AddMembers permission
+            await Assert.ThrowsAsync<ForbiddenException>(async () => await chatServerService.InviteMemberAsync(
+                new InviteServerMemberRequest { ChatServerId = server.Id, Username = username3 }, userId2, ct));
+            await permissions.GrantPermissionsAsync(server.Id, userId, userId2, ct, ServerPermissionType.AddMembers);
 
             var invitation3 = await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest
@@ -1102,6 +1112,9 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest { Id = invitation3.Id, Status = InvitationStatus.Accepted }, userId3, ct);
 
+            // User 3 can invite members
+            await permissions.GrantPermissionsAsync(server.Id, userId, userId3, ct, ServerPermissionType.AddMembers);
+
             // User 1 invites user 2
             var invitation = await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest { ChatServerId = server.Id, Username = username2 }, userId, ct);
@@ -1235,6 +1248,154 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             await ValidateServerInvitationPendingAsync(memberRepository, invitationRepository, invitation2, userId, userId2, server.Id, ct);
             await ValidateServerInvitationPendingAsync(memberRepository, invitationRepository, invitation3, userId, userId3, server.Id, ct);
         }
+
+        #region Permissions
+
+        [Fact]
+        public async Task CreateServer_CreatesAdminAndMemberRoles_AndOwnerHasEveryPermission()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await permissions.CreateUserAsync(ct: ct);
+
+            var server = await chatServerService.CreateChatServerAsync(new CreateChatServerRequest { Name = "server test" }, owner.Id, ct);
+
+            var roles = await permissions.PermissionsService.GetServerRolesAsync(new PageRequest(), server.Id, owner.Id, ct);
+            roles.Items.Should().HaveCount(2);
+            roles.Items.Select(x => x.Type).Should().BeEquivalentTo(new[] { ServerRoleType.Admin, ServerRoleType.Default });
+            roles.Items.Should().OnlyContain(x => x.ChatServerId == server.Id);
+
+            var ownerMemberId = await permissions.GetServerMemberIdAsync(server.Id, owner.Id, ct);
+            foreach (var role in roles.Items)
+            {
+                var members = await permissions.PermissionsService.GetMembersInRoleAsync(new PageRequest(), server.Id, role.Id, owner.Id, ct);
+                members.Items.Select(x => x.ServerMemberId).Should().Equal(ownerMemberId);
+            }
+
+            var defaultRole = roles.Items.Single(x => x.Type == ServerRoleType.Default);
+            (await permissions.PermissionsService.GetRolePermissionsAsync(server.Id, defaultRole.Id, owner.Id, ct))
+                .Should().BeEquivalentTo(new[] { ServerPermissionType.SendMessages });
+
+            (await permissions.GetUserPermissionsAsync(server.Id, owner.Id, ct)).Should().Contain(ServerPermissionsTestHelper.AllPermissions);
+        }
+
+        [Fact]
+        public async Task AcceptInvitation_NewMemberGetsOnlyTheDefaultRole_AndCanOnlySendMessages()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await permissions.CreateUserAsync(ct: ct);
+            var member = await permissions.CreateUserAsync(ct: ct);
+            var server = await permissions.CreateServerAsync(owner.Id, ct: ct);
+
+            var memberId = await permissions.JoinServerAsync(server.Id, owner.Id, member, ct);
+
+            var defaultRole = await permissions.GetRoleByTypeAsync(server.Id, owner.Id, ServerRoleType.Default, ct);
+            var adminRole = await permissions.GetRoleByTypeAsync(server.Id, owner.Id, ServerRoleType.Admin, ct);
+            (await permissions.PermissionsService.GetMembersInRoleAsync(new PageRequest(), server.Id, defaultRole.Id, owner.Id, ct))
+                .Items.Select(x => x.ServerMemberId).Should().Contain(memberId);
+            (await permissions.PermissionsService.GetMembersInRoleAsync(new PageRequest(), server.Id, adminRole.Id, owner.Id, ct))
+                .Items.Select(x => x.ServerMemberId).Should().NotContain(memberId);
+
+            (await permissions.GetUserPermissionsAsync(server.Id, member.Id, ct)).Should().BeEquivalentTo(new[] { ServerPermissionType.SendMessages });
+        }
+
+        [Fact]
+        public async Task AcceptInvitation_RejectedOrPendingInvitation_DoesNotGiveAnyPermission()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await permissions.CreateUserAsync(ct: ct);
+            var invited = await permissions.CreateUserAsync(ct: ct);
+            var server = await permissions.CreateServerAsync(owner.Id, ct: ct);
+
+            var invitation = await chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = server.Id, Username = invited.Username }, owner.Id, ct);
+            (await permissions.GetUserPermissionsAsync(server.Id, invited.Id, ct)).Should().BeEmpty();
+
+            await chatServerService.UpdateServerInvitationAsync(new UpdateServerInvitationRequest { Id = invitation.Id, Status = InvitationStatus.Rejected }, invited.Id, ct);
+            (await permissions.GetUserPermissionsAsync(server.Id, invited.Id, ct)).Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task InviteMember_DefaultMember_ThrowsForbidden_AndNoInvitationIsCreated()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await permissions.CreateUserAsync(ct: ct);
+            var member = await permissions.CreateUserAsync(ct: ct);
+            var invited = await permissions.CreateUserAsync(ct: ct);
+            var server = await permissions.CreateServerAsync(owner.Id, ct: ct);
+            await permissions.JoinServerAsync(server.Id, owner.Id, member, ct);
+
+            var act = () => chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = server.Id, Username = invited.Username }, member.Id, ct);
+
+            (await act.Should().ThrowAsync<ForbiddenException>()).Which.RequiredPermission.Should().Be(ServerPermissionType.AddMembers);
+            (await invitationRepository.GetPendingServerInvitationAsync(server.Id, invited.Id, ct)).Should().BeNull();
+        }
+
+        [Fact]
+        public async Task InviteMember_MemberWithAddMembers_CreatesInvitation()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await permissions.CreateUserAsync(ct: ct);
+            var member = await permissions.CreateUserAsync(ct: ct);
+            var invited = await permissions.CreateUserAsync(ct: ct);
+            var server = await permissions.CreateServerAsync(owner.Id, ct: ct);
+            await permissions.JoinServerAsync(server.Id, owner.Id, member, ct);
+            await permissions.GrantPermissionsAsync(server.Id, owner.Id, member.Id, ct, ServerPermissionType.AddMembers);
+
+            var invitation = await chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = server.Id, Username = invited.Username }, member.Id, ct);
+
+            invitation.UserId.Should().Be(invited.Id);
+            (await invitationRepository.GetServerInvitationByIdAsync(invitation.Id, ct))!.InvitedBy.Should().Be(member.Id);
+            invitation.Status.Should().Be(InvitationStatus.Pending);
+        }
+
+        [Fact]
+        public async Task InviteMember_AddMembersInOtherServer_DoesNotApply()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var ownerA = await permissions.CreateUserAsync(ct: ct);
+            var ownerB = await permissions.CreateUserAsync(ct: ct);
+            var member = await permissions.CreateUserAsync(ct: ct);
+            var invited = await permissions.CreateUserAsync(ct: ct);
+            var serverA = await permissions.CreateServerAsync(ownerA.Id, "server A", ct);
+            var serverB = await permissions.CreateServerAsync(ownerB.Id, "server B", ct);
+            await permissions.JoinServerAsync(serverA.Id, ownerA.Id, member, ct);
+            await permissions.JoinServerAsync(serverB.Id, ownerB.Id, member, ct);
+            await permissions.GrantPermissionsAsync(serverA.Id, ownerA.Id, member.Id, ct, ServerPermissionType.AddMembers);
+
+            await FluentActions.Awaiting(() => chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = serverA.Id, Username = invited.Username }, member.Id, ct))
+                .Should().NotThrowAsync();
+            await FluentActions.Awaiting(() => chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = serverB.Id, Username = invited.Username }, member.Id, ct))
+                .Should().ThrowAsync<ForbiddenException>();
+        }
+
+        [Fact]
+        public async Task InviteMember_OwnerOfOtherServer_IsNotAdminHere()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var ownerA = await permissions.CreateUserAsync(ct: ct);
+            var ownerB = await permissions.CreateUserAsync(ct: ct);
+            var invited = await permissions.CreateUserAsync(ct: ct);
+            await permissions.CreateServerAsync(ownerA.Id, "server A", ct);
+            var serverB = await permissions.CreateServerAsync(ownerB.Id, "server B", ct);
+            await permissions.JoinServerAsync(serverB.Id, ownerB.Id, ownerA, ct);
+
+            await FluentActions.Awaiting(() => chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = serverB.Id, Username = invited.Username }, ownerA.Id, ct))
+                .Should().ThrowAsync<ForbiddenException>();
+        }
+
+        [Fact]
+        public async Task InviteMember_NotAMember_ThrowsValidation()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await permissions.CreateUserAsync(ct: ct);
+            var outsider = await permissions.CreateUserAsync(ct: ct);
+            var invited = await permissions.CreateUserAsync(ct: ct);
+            var server = await permissions.CreateServerAsync(owner.Id, ct: ct);
+
+            await FluentActions.Awaiting(() => chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = server.Id, Username = invited.Username }, outsider.Id, ct))
+                .Should().ThrowAsync<ValidationException>();
+        }
+
+        #endregion
 
         private static async Task ValidateServerInvitationAcceptedAsync(IServerMemberRepository memberRepository, IServerInvitationRepository invitationRepository, ServerInvitationDto invitation, Guid invitedBy, Guid userId, Guid serverId, CancellationToken ct)
         {
