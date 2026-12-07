@@ -83,6 +83,7 @@ const router = createRouter({
             return { name: 'chat' }
           }
           await serverInfoStore().setCurrentServerSettings(server)
+          await serverInfoStore().getCurrentServerPermissions()
         } catch (err) {
           return { name: 'chat' }
         }

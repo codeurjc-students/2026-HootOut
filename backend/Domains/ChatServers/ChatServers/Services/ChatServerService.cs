@@ -148,6 +148,8 @@ namespace HootOut.ChatServers.Services
             request.Validate();
 
             await ValidateUserIsInServer(request.ChatServerId, userId, ct);
+            await permissionsService.ValidateUserHasPermissionAsync(request.ChatServerId, userId, ServerPermissionType.AddMembers, ct);
+
             UserDto? invitedUser = await userService.GetUserDtoByUsernameAsync(request.Username, ct);
 
             if (invitedUser == null)

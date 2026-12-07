@@ -1,10 +1,13 @@
 <script setup lang="ts">
   import GoBackLink from '@/components/shared/GoBackLink.vue'
   import { serverInfoStore } from '@/stores/serverInfo'
+  import { ServerPermissionType } from '@/types'
   import { storeToRefs } from 'pinia'
   import { computed } from 'vue'
   import { RouterLink, useRoute } from 'vue-router'
+  import { usePermissions } from '@/composables/usePermissions'
 
+  const { hasPermissions } = usePermissions()
   const route = useRoute()
 
   const { currentServer } = storeToRefs(serverInfoStore())
@@ -36,11 +39,12 @@
         >Active Members</RouterLink
       >
       <RouterLink
+        v-if="hasPermissions(ServerPermissionType.AddMembers)"
         :to="{ name: 'serverInvitations' }"
         class="pointer px-4 py-2 border-bottom-1 hover:background-light"
         active-class="background-light"
-        >Server Invitations</RouterLink
-      >
+        >Server Invitations
+      </RouterLink>
     </div>
     <div class="settings-view h-full w-full background-soft" :class="mobileClass">
       <router-view />

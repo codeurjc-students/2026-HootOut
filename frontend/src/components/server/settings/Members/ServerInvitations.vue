@@ -1,12 +1,14 @@
 <script setup lang="ts">
   import GoBackLink from '@/components/shared/GoBackLink.vue'
   import PaginatedTable from '@/components/shared/table/PaginatedTable.vue'
+  import { usePermissions } from '@/composables/usePermissions'
   import ChatServerService from '@/services/chatServer/ChatServerService'
   import { dateTimeMapper } from '@/services/common/utils'
   import { serverInfoStore } from '@/stores/serverInfo'
   import {
     InvitationStatus,
     InvitationStatusMapper,
+    ServerPermissionType,
     type PageRequest,
     type PageResult,
     type ServerInvitation,
@@ -16,6 +18,7 @@
 
   const table = ref<InstanceType<typeof PaginatedTable> | null>(null)
   const { currentServer } = storeToRefs(serverInfoStore())
+  const { hasPermissions } = usePermissions()
 
   async function getServerInvitations(request: PageRequest): Promise<PageResult<ServerInvitation>> {
     return await ChatServerService.getServerInvitations(currentServer.value!.id, request)
@@ -53,7 +56,7 @@
     </h2>
 
     <h1 class="mb-4 hidden text-2xl md:block">Server Invitations:</h1>
-    <div class="h-[80%] max-h-[80%]">
+    <div v-if="hasPermissions(ServerPermissionType.AddMembers)" class="h-[80%] max-h-[80%]">
       <PaginatedTable
         :headers="[
           { key: 'username', name: 'Username', canSort: true, default: true },
