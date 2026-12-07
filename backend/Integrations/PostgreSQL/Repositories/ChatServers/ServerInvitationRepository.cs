@@ -175,7 +175,7 @@ namespace HootOut.PostgreSQL.Repositories.ChatServers
         }
 
         public async Task<Guid?> AcceptServerInvitationAsync(ServerInvitation invitation, DbTransaction tx, CancellationToken ct = default)
-        {  
+        {
             // FOR UPDATE locks the invitation so two concurrent accepts cannot both succeed.
             // The invitation is only marked as accepted when the member row is actually inserted.
             const string sql = """

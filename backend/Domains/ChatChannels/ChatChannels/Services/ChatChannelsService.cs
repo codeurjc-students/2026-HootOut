@@ -47,11 +47,11 @@ namespace HootOut.ChatChannels.Services
             return (await search.GetChannelsByServerId(serverId, ct)).Select(x => x.ToDto());
         }
 
-        public async Task<ChatChannelDto> UpdateChatChannelAsync(UpdateChatChannelRequest request,  Guid userId,CancellationToken ct = default)
+        public async Task<ChatChannelDto> UpdateChatChannelAsync(UpdateChatChannelRequest request, Guid userId, CancellationToken ct = default)
         {
             request.Validate();
             ChatChannel? channel = await search.GetChannelByIdAsync(request.Id, ct);
-            if (channel == null) throw new FluentValidation.ValidationException("Channel not found");  
+            if (channel == null) throw new FluentValidation.ValidationException("Channel not found");
 
             await permissionsService.ValidateUserHasPermissionAsync(channel.ChatServerId, userId, ServerPermissionType.UpdateChannels, ct);
 

@@ -162,7 +162,7 @@ namespace HootOut.Permissions.Services
 
             // Filter existing permissions
             var toAddPermissions = request.AddPermissions.Except(rolePermissions).ToList();
-            var toRemovePermissions = request.RemovePermissions.Intersect(rolePermissions).ToList(); 
+            var toRemovePermissions = request.RemovePermissions.Intersect(rolePermissions).ToList();
 
             // Filter only user permissions
             toAddPermissions = FilterUserPermissions(userPermissions, toAddPermissions);
@@ -171,7 +171,7 @@ namespace HootOut.Permissions.Services
             await permissionsRepository.UpdateRolePermissionsAsync(roleId, toAddPermissions, toRemovePermissions, ct);
 
             return await permissionsRepository.GetRolePermissionsByIdAsync(roleId, ct);
-        } 
+        }
 
         public async Task<MemberRoleDto> AddMemberToRoleAsync(AddMemberToRoleRequest request, Guid serverId, Guid roleId, Guid userId, CancellationToken ct)
         {
@@ -345,7 +345,7 @@ namespace HootOut.Permissions.Services
             var rolePermission = Persistable.CreateNew<RolePermission>();
             rolePermission.ServerRoleId = defaultRole.Id;
             rolePermission.Permission = ServerPermissionType.SendMessages;
-            await permissionsSaver.SaveAsync(rolePermission, tx, ct); 
+            await permissionsSaver.SaveAsync(rolePermission, tx, ct);
 
             // Admin member
             var adminMember = Persistable.CreateNew<MemberRole>();
@@ -357,13 +357,13 @@ namespace HootOut.Permissions.Services
             var defaultMember = Persistable.CreateNew<MemberRole>();
             defaultMember.ServerMemberId = memberId;
             defaultMember.ServerRoleId = defaultRole.Id;
-            await memberRoleSaver.SaveAsync(defaultMember, tx, ct); 
+            await memberRoleSaver.SaveAsync(defaultMember, tx, ct);
         }
 
         public async Task AddMemberToDefaultRole(Guid serverId, Guid memberId, DbTransaction tx, CancellationToken ct)
         {
-           var defaultRole = await permissionsRepository.GetServerDefaultRoleAsync(serverId, ct);
-           if (defaultRole == null) return;
+            var defaultRole = await permissionsRepository.GetServerDefaultRoleAsync(serverId, ct);
+            if (defaultRole == null) return;
 
             var defaultMember = Persistable.CreateNew<MemberRole>();
             defaultMember.ServerMemberId = memberId;

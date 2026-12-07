@@ -139,7 +139,7 @@ namespace HootOut.Friends.Services
             }
 
             return friends;
-        } 
+        }
 
         public async Task ValidateUserCanReceiveMessageAsync(Guid chatConversationId, Guid userId, CancellationToken ct)
         {

@@ -1,5 +1,4 @@
 ﻿using HootOut.Contracts.Common.Dto;
-using HootOut.Contracts.Users.Dtos;
 
 namespace HootOut.Contracts.Permissions.Dtos
 {

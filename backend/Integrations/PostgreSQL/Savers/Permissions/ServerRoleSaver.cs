@@ -22,7 +22,7 @@ namespace HootOut.PostgreSQL.Savers.Permissions
 
             try
             {
-                await SaveAsync(item, tx, ct); 
+                await SaveAsync(item, tx, ct);
                 await tx.CommitAsync(ct);
             }
             catch (Exception ex)
@@ -33,7 +33,7 @@ namespace HootOut.PostgreSQL.Savers.Permissions
         }
 
         public async Task SaveAsync(ServerRole item, DbTransaction tx, CancellationToken ct = default)
-        {  
+        {
             await tx.Connection!.ExecuteAsync(
                 new CommandDefinition("""
             INSERT INTO "HootOut"."ServerRole" ("Id", "Name", "ChatServerId", "Type", "Deleted", "CreatedAt", "ModifiedAt") 
@@ -41,7 +41,7 @@ namespace HootOut.PostgreSQL.Savers.Permissions
             ON CONFLICT ("Id") DO UPDATE
                     SET "Name" = @Name,
                         "ModifiedAt" = @ModifiedAt
-            """, item, tx, cancellationToken: ct));  
+            """, item, tx, cancellationToken: ct));
         }
 
         public async Task DeleteAsync(ServerRole item, CancellationToken ct = default)

@@ -79,7 +79,7 @@ namespace HootOut.ChatServers.Services
             member.UserId = ownerId;
 
             await memberSaver.SaveAsync(member, tx, ct);
-             
+
             await permissionsService.CreateDefaultServerRoles(newServer.Id, member.Id, tx, ct);
 
             await tx.CommitAsync(ct);
@@ -248,7 +248,7 @@ namespace HootOut.ChatServers.Services
             {
                 await permissionsService.AddMemberToDefaultRole(invitation.ChatServerId, memberId.Value, tx, ct);
             }
-            
+
             await tx.CommitAsync(ct);
 
 

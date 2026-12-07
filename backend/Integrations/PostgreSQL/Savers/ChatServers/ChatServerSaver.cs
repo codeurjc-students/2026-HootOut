@@ -2,7 +2,6 @@
 using HootOut.ChatServers.Entities;
 using HootOut.CommonDomain.Persistence;
 using HootOut.Contracts.Common.Saver;
-using HootOut.Contracts.Permissions.Enums;
 using HootOut.Permissions.Entities;
 using System.Data.Common;
 
@@ -13,11 +12,11 @@ namespace HootOut.PostgreSQL.Savers.ChatServers
         private readonly IPersistenceProvider provider;
         private readonly ISaver<ServerRole> roleSaver;
         private readonly ISaver<MemberRole> memberRoleSaver;
-        private readonly ISaver<RolePermission> permissionSaver; 
+        private readonly ISaver<RolePermission> permissionSaver;
 
         public ChatServerSaver(
-            IPersistenceProvider provider, 
-            ISaver<ServerRole> roleSaver, 
+            IPersistenceProvider provider,
+            ISaver<ServerRole> roleSaver,
             ISaver<MemberRole> memberRoleSaver,
             ISaver<RolePermission> permissionSaver)
         {
@@ -39,7 +38,7 @@ namespace HootOut.PostgreSQL.Savers.ChatServers
             try
             {
                 await SaveAsync(item, tx, ct);
-                 
+
                 await tx.CommitAsync(ct);
             }
             catch (Exception ex)

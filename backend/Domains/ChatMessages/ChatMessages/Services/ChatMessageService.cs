@@ -67,7 +67,7 @@ namespace HootOut.ChatMessages.Services
         }
 
         public async Task<ChatMessageDto> CreateChatMessageAsync(CreateChatMessageRequest request, CancellationToken ct = default)
-        { 
+        {
             ArgumentNullException.ThrowIfNull(request);
             request.Validate();
 

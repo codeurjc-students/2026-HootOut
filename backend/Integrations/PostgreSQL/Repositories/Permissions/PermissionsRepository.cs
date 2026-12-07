@@ -23,7 +23,7 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
         }
 
         private const string serverRoleColumns =
-        """ m."Id", m."Name", m."Type", m."CreatedAt", m."ModifiedAt" """;
+        """ m."Id", m."Name", m."ChatServerId", m."Type", m."CreatedAt", m."ModifiedAt" """;
 
         private const string rolePermissionColumns =
         """ m."Id", m."ServerRoleId", m."Permission", m."CreatedAt", m."ModifiedAt" """;
@@ -38,6 +38,13 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
         };
 
         private Dictionary<string, string> memberRoleSortColumns = new()
+        {
+            { "createdat", """ m."CreatedAt" """ },
+            { "username", """ lower(u."Username") COLLATE "es-x-icu" """ }
+        };
+
+        // Used by GetMembersNotInRoleAsync, where m is the ServerMember
+        private Dictionary<string, string> serverMemberSortColumns = new()
         {
             { "createdat", """ m."CreatedAt" """ },
             { "username", """ lower(u."Username") COLLATE "es-x-icu" """ }
@@ -122,7 +129,7 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
                 INNER JOIN "HootOut"."MemberRole" mr
                     ON mr."ServerRoleId" = role."Id" AND mr."Deleted" = FALSE
                 INNER JOIN "HootOut"."ServerMember" member
-                   ON member."Id" = mr."ServerMemberId" AND member."UserId" = @UserId AND member."Deleted" = FALSE;
+                   ON member."Id" = mr."ServerMemberId" AND member."ChatServerId" = @ChatServerId AND member."UserId" = @UserId AND member."Deleted" = FALSE;
                 """,
                 new { ChatServerId = serverId, UserId = userId }, cancellationToken: ct)) ?? [];
         }
@@ -183,19 +190,65 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
         {
             await using var conn = await provider.OpenConnectionAsync(ct);
 
-            var rows = await conn.ExecuteScalarAsync<int>(new CommandDefinition(
+            // A user is Admin of a server when it is an active member of that server and:
+            //  - it is the owner of the server (the owner is always Admin), or
+            //  - it has the Admin role OF THAT SAME SERVER (role."ChatServerId" = @ChatServerId).
+            // Without the server filter on the role, an Admin role of another server would count here.
+            return await conn.ExecuteScalarAsync<bool>(new CommandDefinition(
                 """
-                SELECT COUNT(m."Id")
-                FROM "HootOut"."MemberRole" m
-                INNER JOIN "HootOut"."ServerMember" member
-                    ON member."ChatServerId" = @ChatServerId AND member."Id" = m."ServerMemberId" AND member."UserId" = @UserId AND member."Deleted" = FALSE
-                INNER JOIN "HootOut"."ServerRole" role
-                    ON m."ServerRoleId" = role."Id" AND role."Type" = @AdminType AND role."Deleted" = FALSE
-                INNER JOIN "HootOut"."ChatServer" s
-                    ON member."ChatServerId" = s."Id"
-                WHERE m."Deleted" = FALSE OR s."OwnerId" = member."UserId";
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM "HootOut"."ServerMember" member
+                    INNER JOIN "HootOut"."ChatServer" s
+                        ON s."Id" = member."ChatServerId" AND s."Deleted" = FALSE
+                    WHERE member."ChatServerId" = @ChatServerId
+                      AND member."UserId" = @UserId
+                      AND member."Deleted" = FALSE
+                      AND (
+                            s."OwnerId" = member."UserId"
+                            OR EXISTS (
+                                SELECT 1
+                                FROM "HootOut"."MemberRole" mr
+                                INNER JOIN "HootOut"."ServerRole" role
+                                    ON role."Id" = mr."ServerRoleId"
+                                   AND role."ChatServerId" = @ChatServerId
+                                   AND role."Type" = @AdminType
+                                   AND role."Deleted" = FALSE
+                                WHERE mr."ServerMemberId" = member."Id" AND mr."Deleted" = FALSE
+                            )
+                      )
+                );
                 """, new { ChatServerId = serverId, UserId = userId, AdminType = ServerRoleType.Admin }, cancellationToken: ct));
-            return rows > 0;
+        }
+
+        public async Task<bool> IsActiveServerMemberAsync(Guid serverId, Guid serverMemberId, CancellationToken ct)
+        {
+            await using var conn = await provider.OpenConnectionAsync(ct);
+
+            return await conn.ExecuteScalarAsync<bool>(new CommandDefinition(
+                """
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM "HootOut"."ServerMember" m
+                    WHERE m."Id" = @ServerMemberId AND m."ChatServerId" = @ChatServerId AND m."Deleted" = FALSE
+                );
+                """, new { ChatServerId = serverId, ServerMemberId = serverMemberId }, cancellationToken: ct));
+        }
+
+        public async Task<bool> IsServerOwnerMemberAsync(Guid serverId, Guid serverMemberId, CancellationToken ct)
+        {
+            await using var conn = await provider.OpenConnectionAsync(ct);
+
+            return await conn.ExecuteScalarAsync<bool>(new CommandDefinition(
+                """
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM "HootOut"."ServerMember" m
+                    INNER JOIN "HootOut"."ChatServer" s
+                        ON s."Id" = m."ChatServerId" AND s."OwnerId" = m."UserId"
+                    WHERE m."Id" = @ServerMemberId AND m."ChatServerId" = @ChatServerId
+                );
+                """, new { ChatServerId = serverId, ServerMemberId = serverMemberId }, cancellationToken: ct));
         }
 
         public async Task<MemberRole?> GetMemberRoleByMemberId(Guid roleId, Guid memberId, CancellationToken ct)
@@ -228,9 +281,9 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
         {
             await using var conn = await provider.OpenConnectionAsync(ct);
 
-            if (!serverRolesSortColumns.TryGetValue(request.SortBy?.ToLowerInvariant() ?? "", out var sort))
+            if (!memberRoleSortColumns.TryGetValue(request.SortBy?.ToLowerInvariant() ?? "", out var sort))
             {
-                sort = serverRolesSortColumns["createdat"];
+                sort = memberRoleSortColumns["createdat"];
             }
 
             var memberRolesFrom = """
@@ -278,7 +331,7 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
             {
                 if (picture != null) member.ProfilePicture = picture;
                 return member;
-            }, splitOn: "MediaFileId").ToList(); 
+            }, splitOn: "MediaFileId").ToList();
 
             var total = await multi.ReadSingleAsync<int>();
 
@@ -289,9 +342,9 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
         {
             await using var conn = await provider.OpenConnectionAsync(ct);
 
-            if (!serverRolesSortColumns.TryGetValue(request.SortBy?.ToLowerInvariant() ?? "", out var sort))
+            if (!serverMemberSortColumns.TryGetValue(request.SortBy?.ToLowerInvariant() ?? "", out var sort))
             {
-                sort = serverRolesSortColumns["createdat"];
+                sort = serverMemberSortColumns["createdat"];
             }
 
             var memberRolesFrom = """ 

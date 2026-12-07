@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace HootOut.WebSockets.Handlers
 {
     public class ChannelSubscribeHandler : IWSMessageHandler
-    { 
+    {
         public WSHandlerType Type => WSHandlerType.Subscribe;
 
         private readonly ILogger<ChannelSubscribeHandler> logger;
@@ -51,9 +51,10 @@ namespace HootOut.WebSockets.Handlers
             {
                 logger.LogWarning(ex, "User {UserId} cannot subscribe to {Channel}", user.UserId, message.Channel);
                 throw new ValidationException("Cannot subscribe to this conversation");
-            } catch(ForbiddenException ex)
+            }
+            catch (ForbiddenException ex)
             {
-                logger.LogWarning(ex,"User {UserId} cannot subscribe to {Channel}", user.UserId, message.Channel);
+                logger.LogWarning(ex, "User {UserId} cannot subscribe to {Channel}", user.UserId, message.Channel);
                 throw new ForbiddenException("User doesn't have permissions to subscribe to this conversation");
             }
 

@@ -22,7 +22,7 @@ namespace HootOut.PostgreSQL.Savers.ChatServers
 
             try
             {
-                await SaveAsync(item, tx, ct); 
+                await SaveAsync(item, tx, ct);
                 await tx.CommitAsync(ct);
             }
             catch (Exception ex)

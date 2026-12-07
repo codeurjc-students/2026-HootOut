@@ -547,7 +547,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
 
             var before = DateTime.UtcNow;
 
-            await using var conn = await provider.OpenConnectionAsync(ct); 
+            await using var conn = await provider.OpenConnectionAsync(ct);
             await using var tx = await conn.BeginTransactionAsync(ct);
 
             var memberId = await repository.AcceptServerInvitationAsync(invitation, tx, ct);
@@ -599,7 +599,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
 
             await using var conn = await provider.OpenConnectionAsync(ct);
             await using var tx = await conn.BeginTransactionAsync(ct);
-            var memberId = await repository.AcceptServerInvitationAsync(invitation,tx, ct);
+            var memberId = await repository.AcceptServerInvitationAsync(invitation, tx, ct);
             await tx.CommitAsync(ct);
 
             memberId.Should().BeNull();
@@ -666,7 +666,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
             await using var conn = await provider.OpenConnectionAsync(ct);
             await using var tx = await conn.BeginTransactionAsync(ct);
             var first = await repository.AcceptServerInvitationAsync(invitation, tx, ct);
-            var second = await repository.AcceptServerInvitationAsync(invitation, tx,ct);
+            var second = await repository.AcceptServerInvitationAsync(invitation, tx, ct);
 
             await tx.CommitAsync(ct);
 
@@ -704,7 +704,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
             await using var conn = await provider.OpenConnectionAsync(ct);
             await using var tx = await conn.BeginTransactionAsync(ct);
 
-            var memberId = await repository.AcceptServerInvitationAsync(invitation,tx, ct);
+            var memberId = await repository.AcceptServerInvitationAsync(invitation, tx, ct);
 
             await tx.CommitAsync(ct);
 
@@ -723,7 +723,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
 
             await using var conn = await provider.OpenConnectionAsync(ct);
             await using var tx = await conn.BeginTransactionAsync(ct);
-            var memberId = await repository.AcceptServerInvitationAsync(invitation,tx, ct);
+            var memberId = await repository.AcceptServerInvitationAsync(invitation, tx, ct);
             await tx.CommitAsync(ct);
 
             memberId.Should().NotBeNull();

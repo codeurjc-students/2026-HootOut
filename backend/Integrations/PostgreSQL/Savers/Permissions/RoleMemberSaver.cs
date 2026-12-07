@@ -12,7 +12,7 @@ namespace HootOut.PostgreSQL.Savers.Permissions
         public RoleMemberSaver(IPersistenceProvider provider)
         {
             this.provider = provider ?? throw new ArgumentNullException(nameof(provider));
-        } 
+        }
         public async Task SaveAsync(MemberRole item, CancellationToken ct = default)
         {
             await using var conn = await provider.OpenConnectionAsync(ct);

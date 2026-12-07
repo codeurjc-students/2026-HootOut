@@ -2,14 +2,11 @@
 using HootOut.CommonDomain.Persistence;
 using HootOut.Contracts.Common.Saver;
 using HootOut.Permissions.Entities;
-using System;
-using System.Collections.Generic;
 using System.Data.Common;
-using System.Text;
 
 namespace HootOut.PostgreSQL.Savers.Permissions
 {
-    public  class PermissionsSaver : ISaver<RolePermission>
+    public class PermissionsSaver : ISaver<RolePermission>
     {
         private readonly IPersistenceProvider provider;
 

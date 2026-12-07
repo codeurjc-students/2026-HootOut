@@ -99,7 +99,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             {
                 ChatServerId = server.Id,
                 Name = "test123"
-            },authorId,  ct);
+            }, authorId, ct);
 
             string content = "test1";
 
@@ -170,7 +170,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             messages = result.Items;
             messages.Should().NotBeNull();
             messages.Should().BeEmpty();
-        } 
+        }
 
         public void Dispose()
         {
