@@ -2,7 +2,6 @@
   import GoBackLink from '@/components/shared/GoBackLink.vue'
   import PermissionsService from '@/services/permissions/PermissionsService'
   import { serverInfoStore } from '@/stores/serverInfo'
-  import { userPermissionsStore } from '@/stores/userPermissions'
   import {
     ServerPermissionType,
     ServerPermissionTypeMapper,
@@ -14,9 +13,8 @@
 
   const role = defineModel<ServerRole>('role')
   const permissionsToEdit = ref<any[]>()
-  const { currentServer } = storeToRefs(serverInfoStore())
-  const permissionsStore = userPermissionsStore()
-  const { userPermissions } = storeToRefs(permissionsStore)
+  const serverInfo = serverInfoStore()
+  const { currentServer, serverPermissions } = storeToRefs(serverInfo)
 
   const canEditRole = computed(() => role?.value?.type !== ServerRoleType.Admin)
 
@@ -27,7 +25,7 @@
   async function getServerPermissions() {
     if (!currentServer.value || !role.value) return
 
-    await permissionsStore.getServerPermissions(currentServer.value?.id)
+    await serverInfo.getCurrentServerPermissions()
 
     const rolePermissions = await PermissionsService.getRolePermissions(
       currentServer.value.id,
@@ -43,7 +41,7 @@
       permissionsToEdit.value!.push({
         value: permission,
         enabled: rolePermissions.includes(permission),
-        disabled: !userPermissions.value.includes(permission),
+        disabled: !serverPermissions.value.includes(permission),
       })
     })
   }
@@ -52,7 +50,7 @@
     if (!currentServer.value || !role.value) return
 
     const canEditPermissions = permissionsToEdit.value?.filter((permission) =>
-      userPermissions.value.includes(permission.value)
+      serverPermissions.value.includes(permission.value)
     )
 
     const addPermissions =

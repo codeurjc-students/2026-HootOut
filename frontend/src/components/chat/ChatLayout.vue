@@ -62,6 +62,7 @@
       :class="mobileClass"
     />
     <ChatConversationView
+      :is-direct-conversation="false"
       :class="mobileClass"
       :chat-name="currentChatChannel?.name"
       :back-link="{

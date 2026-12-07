@@ -1,4 +1,6 @@
 <script setup lang="ts">
+  import { ServerPermissionType } from '@/types/permissions.ts'
+  import AuthSection from '../shared/AuthSection.vue'
   import ChatInfo from './chatConversation/ChatInfo.vue'
   import ChatMessageBar from './chatConversation/ChatMessageBar.vue'
   import ChatMessages from './chatConversation/ChatMessages.vue'
@@ -7,6 +9,7 @@
   const { backLink, chatName } = defineProps<{
     backLink: RouteLocationRaw
     chatName: string | undefined
+    isDirectConversation: boolean
   }>()
 </script>
 
@@ -18,7 +21,10 @@
   >
     <ChatInfo :chat-name="chatName" :back-link="backLink"> <slot></slot></ChatInfo>
     <ChatMessages />
-    <ChatMessageBar :chat-name="chatName" />
+    <AuthSection v-if="!isDirectConversation" :permissions="[ServerPermissionType.SendMessages]">
+      <ChatMessageBar :chat-name="chatName" />
+    </AuthSection>
+    <ChatMessageBar v-else :chat-name="chatName" />
   </div>
   <div v-else class="chat-conversation border-1 background-primary p-4">Start a new chat</div>
 </template>

@@ -13,6 +13,7 @@ namespace HootOut.Contracts.Friends.Services
         Task<PageResult<FriendRequestDto>> GetSentFriendRequestsAsync(PageRequest request, Guid userId, CancellationToken ct);
         Task<PageResult<UserFriendResponse>> GetUserFriendsAsync(PageRequest request, Guid userId, CancellationToken ct);
         Task ValidateUserCanSendMessageAsync(Guid chatConversationId, Guid userId, CancellationToken ct);
+        Task ValidateUserCanReceiveMessageAsync(Guid chatConversationId, Guid userId, CancellationToken ct);
         Task<IEnumerable<Guid>> GetFriendIdsAsync(Guid userId, CancellationToken ct = default);
     }
 }

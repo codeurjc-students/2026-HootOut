@@ -1,15 +1,17 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
-import { type ChatServer, type ChatChannel, type PageResult } from '@/types'
+import { type ChatServer, type ChatChannel, type PageResult, ServerPermissionType } from '@/types'
 import ChatServerService from '@/services/chatServer/ChatServerService'
 import ChatChannelService from '@/services/chatChannel/ChatChannelService'
 import { conversationStore } from './conversation'
+import PermissionsService from '@/services/permissions/PermissionsService'
 
 export const serverInfoStore = defineStore('serverInfo', () => {
   const currentChatChannel = ref<ChatChannel>()
   const channels = ref<ChatChannel[]>([])
   const servers = ref<ChatServer[]>([])
   const currentServer = ref<ChatServer>()
+  const serverPermissions = ref<ServerPermissionType[]>([])
 
   const conversation = conversationStore()
 
@@ -56,7 +58,10 @@ export const serverInfoStore = defineStore('serverInfo', () => {
 
   async function setCurrentServer(id: string): Promise<void> {
     currentServer.value = await ChatServerService.getServerById(id)
-    if (currentServer?.value) await fetchServerChannels(currentServer.value)
+    if (currentServer?.value) {
+      await getCurrentServerPermissions()
+      await fetchServerChannels(currentServer.value)
+    }
   }
 
   async function setCurrentServerSettings(server: ChatServer | undefined) {
@@ -83,11 +88,20 @@ export const serverInfoStore = defineStore('serverInfo', () => {
     if (currentChatChannel.value?.id == updated.id) currentChatChannel.value.name = updated.name
   }
 
+  async function getCurrentServerPermissions(): Promise<ServerPermissionType[]> {
+    if (currentServer.value) {
+      serverPermissions.value = await PermissionsService.getUserPermissions(currentServer.value?.id)
+      return serverPermissions.value
+    }
+    return []
+  }
+
   return {
     currentChatChannel,
     servers,
     channels,
     currentServer,
+    serverPermissions,
     setCurrentChatChannel,
     addNewChannel,
     selectChannel,
@@ -98,5 +112,6 @@ export const serverInfoStore = defineStore('serverInfo', () => {
     fetchServerChannels,
     setCurrentServerSettings,
     updateChannel,
+    getCurrentServerPermissions,
   }
 })

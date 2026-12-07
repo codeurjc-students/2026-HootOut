@@ -11,6 +11,7 @@ using HootOut.Contracts.ChatServers.Services;
 using HootOut.Contracts.Common;
 using HootOut.Contracts.Common.Enums;
 using HootOut.Contracts.Common.Saver;
+using HootOut.Contracts.Permissions.Enums;
 using HootOut.Contracts.Permissions.Services;
 using HootOut.Contracts.Users.Dtos;
 using HootOut.Contracts.Users.Services;
@@ -211,6 +212,15 @@ namespace HootOut.ChatServers.Services
             return await invitationRepository.GetUserServerInvitationDtosAsync(userId, request, ct);
         }
 
+        public async Task ValidateUserCanReceiveMessageAsync(Guid conversationId, Guid userId, CancellationToken ct)
+        {
+            var serverId = await serverRepository.GetServerIdByConversationAndUserIdAsync(conversationId, userId, ct);
+            if (serverId == null)
+            {
+                throw new ValidationException(new[] { new ValidationFailure("Message", $"The conversation could not be found {conversationId} {userId}", new { conversationId, userId }) });
+            }
+        }
+
         public async Task ValidateUserCanSendMessageAsync(Guid conversationId, Guid userId, CancellationToken ct)
         {
             var serverId = await serverRepository.GetServerIdByConversationAndUserIdAsync(conversationId, userId, ct);
@@ -218,6 +228,8 @@ namespace HootOut.ChatServers.Services
             {
                 throw new ValidationException(new[] { new ValidationFailure("Message", $"The conversation could not be found {conversationId} {userId}", new { conversationId, userId }) });
             }
+
+            await permissionsService.ValidateUserHasPermissionAsync(serverId.Value, userId, ServerPermissionType.SendMessages, ct);
         }
 
         private async Task<Guid?> AcceptInvitationAsync(UpdateServerInvitationRequest request, Guid userId, CancellationToken ct)

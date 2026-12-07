@@ -78,6 +78,7 @@
       :class="mobileClass"
     ></FriendsBar>
     <ChatConversationView
+      :is-direct-conversation="true"
       :class="mobileClass"
       :chat-name="currentConversation?.friend?.username"
       :back-link="{

@@ -1,7 +1,9 @@
 ﻿using FluentValidation;
+using HootOut.Contracts.ChatConversations.Services;
 using HootOut.Contracts.ChatMessage.Dtos;
 using HootOut.Contracts.ChatMessage.Requests;
 using HootOut.Contracts.ChatMessage.Services;
+using HootOut.Contracts.Permissions.Services;
 using HootOut.Contracts.Users.Services;
 using HootOut.Contracts.WebSockets.Dtos;
 using HootOut.Contracts.WebSockets.Entities;
@@ -17,8 +19,7 @@ namespace HootOut.WebSockets.Actions
         public WSHandlerType Type => WSHandlerType.ChatMessage;
         private IWSPubSubService wsPubSubService;
         private IUserService userService;
-
-        private IChatMessageService chatMessageService;
+        private IChatMessageService chatMessageService; 
 
         public ChatMessageHandler(
             IWSPubSubService pubSubService,

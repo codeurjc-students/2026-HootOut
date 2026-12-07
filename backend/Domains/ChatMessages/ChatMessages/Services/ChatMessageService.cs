@@ -67,12 +67,11 @@ namespace HootOut.ChatMessages.Services
         }
 
         public async Task<ChatMessageDto> CreateChatMessageAsync(CreateChatMessageRequest request, CancellationToken ct = default)
-        {
-            // TO-DO proper parameter validation
+        { 
             ArgumentNullException.ThrowIfNull(request);
             request.Validate();
 
-            await ValidateUserCanAccessConversationAsync(request.ChatConversationId, request.AuthorId, ct);
+            await ValidateUserCanSendMessagesInConversationAsync(request.ChatConversationId, request.AuthorId, ct);
             await attachmentService.ValidateAttachmentsAsync(request.AuthorId, request.Attachments, ct);
 
             ChatMessage chatMessage = Persistable.CreateNew<ChatMessage>();
@@ -97,7 +96,34 @@ namespace HootOut.ChatMessages.Services
         /// friends, or it is a channel and the user is not a member of its server.
         /// Used before saving a message and before subscribing to a conversation through WebSockets.
         /// </summary>
-        public async Task ValidateUserCanAccessConversationAsync(Guid conversationId, Guid userId, CancellationToken ct = default)
+        public async Task ValidateUserCanReceiveMessagesInConversationAsync(Guid conversationId, Guid userId, CancellationToken ct = default)
+        {
+            var conversation = await chatConversationsService.GetChatConversationByIdAsync(conversationId, ct);
+            if (conversation == null)
+            {
+                throw new ValidationException(new[] { new ValidationFailure("Conversation", "Cannot receive a message in this conversation", conversationId) });
+            }
+
+            switch (conversation.ConversationType)
+            {
+                case ChatConversationType.Channel:
+                    await chatServerService.ValidateUserCanReceiveMessageAsync(conversationId, userId, ct);
+                    break;
+                case ChatConversationType.Direct:
+                    await friendsService.ValidateUserCanReceiveMessageAsync(conversationId, userId, ct);
+                    break;
+                default:
+                    throw new ValidationException(new[] { new ValidationFailure("Conversation", "Invalid conversation type") });
+            }
+        }
+
+        /// <summary>
+        /// Throws a <see cref="ValidationException"/> with <see cref="CannotAccessConversationMessage"/> if the user
+        /// cannot read or write in the conversation: it does not exist, it is a direct conversation and they are not
+        /// friends, or it is a channel and the user is not a member of its server.
+        /// Used before saving a message and before subscribing to a conversation through WebSockets.
+        /// </summary>
+        public async Task ValidateUserCanSendMessagesInConversationAsync(Guid conversationId, Guid userId, CancellationToken ct = default)
         {
             var conversation = await chatConversationsService.GetChatConversationByIdAsync(conversationId, ct);
             if (conversation == null)
@@ -105,23 +131,16 @@ namespace HootOut.ChatMessages.Services
                 throw new ValidationException(new[] { new ValidationFailure("Conversation", "Cannot send a message to this conversation", conversationId) });
             }
 
-            try
+            switch (conversation.ConversationType)
             {
-                switch (conversation.ConversationType)
-                {
-                    case ChatConversationType.Channel:
-                        await chatServerService.ValidateUserCanSendMessageAsync(conversationId, userId, ct);
-                        break;
-                    case ChatConversationType.Direct:
-                        await friendsService.ValidateUserCanSendMessageAsync(conversationId, userId, ct);
-                        break;
-                    default:
-                        throw new ValidationException(new[] { new ValidationFailure("Conversation", "Invalid conversation type") });
-                }
-            }
-            catch (ValidationException)
-            {
-                throw new ValidationException(new[] { new ValidationFailure("Conversation", "Cannot send a message to this conversation", conversationId) });
+                case ChatConversationType.Channel:
+                    await chatServerService.ValidateUserCanSendMessageAsync(conversationId, userId, ct);
+                    break;
+                case ChatConversationType.Direct:
+                    await friendsService.ValidateUserCanSendMessageAsync(conversationId, userId, ct);
+                    break;
+                default:
+                    throw new ValidationException(new[] { new ValidationFailure("Conversation", "Invalid conversation type") });
             }
         }
     }
