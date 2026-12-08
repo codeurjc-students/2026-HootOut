@@ -8,6 +8,7 @@ export * from './mediaFile'
 export * from './friends'
 export * from './chatConversation'
 export * from './permissions'
+export * from './emoji'
 
 export class ApiError extends Error {
   constructor(
