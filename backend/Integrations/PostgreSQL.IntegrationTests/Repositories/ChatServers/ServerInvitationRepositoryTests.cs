@@ -139,7 +139,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
         }
 
         [Fact]
-        public async Task GetServerInvitationDtos_DefaultRequest_SortsByCreatedAtDescending()
+        public async Task GetServerInvitationDtos_DefaultRequest_SortsByCreatedAtAscending()
         {
             var ct = TestContext.Current.CancellationToken;
             var (server, invitations) = await CreateServerWithInviteesAsync(["b", "c", "a"], ct);
@@ -147,7 +147,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
             var result = await repository.GetServerInvitationDtosAsync(server.Id, new PageRequest(), ct);
 
             // Invitations are created one minute apart, in the given order
-            result.Items.Select(i => i.Id).Should().Equal(invitations[2].Id, invitations[1].Id, invitations[0].Id);
+            result.Items.Select(i => i.Id).Should().Equal(invitations[0].Id, invitations[1].Id, invitations[2].Id);
         }
 
         [Fact]
@@ -256,7 +256,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
             // Created between "b" (minute 1) and "c" (minute 2)
             var foreign = await CreateInvitationAsync(otherServer.Id, outsider.Id, invitee.Id, InvitationStatus.Pending, BaseDate.AddMinutes(1).AddSeconds(30), ct);
 
-            var request = new PageRequest { Next = foreign.Id };
+            var request = new PageRequest { Next = foreign.Id, Descending = true};
             var result = await repository.GetServerInvitationDtosAsync(server.Id, request, ct);
 
             // The cursor subquery is not filtered by server, so the foreign row only sets the position
@@ -329,14 +329,14 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
         }
 
         [Fact]
-        public async Task GetUserServerInvitationDtos_DefaultRequest_SortsByCreatedAtDescending()
+        public async Task GetUserServerInvitationDtos_DefaultRequest_SortsByCreatedAtAscending()
         {
             var ct = TestContext.Current.CancellationToken;
             var (user, invitations) = await CreateUserWithInvitationsAsync(["b", "c", "a"], ["x", "y", "z"], ct);
 
             var result = await repository.GetUserServerInvitationDtosAsync(user.Id, new PageRequest(), ct);
 
-            result.Items.Select(i => i.Id).Should().Equal(invitations[2].Id, invitations[1].Id, invitations[0].Id);
+            result.Items.Select(i => i.Id).Should().Equal(invitations[0].Id, invitations[1].Id, invitations[2].Id);
         }
 
         [Theory]

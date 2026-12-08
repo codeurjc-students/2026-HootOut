@@ -226,14 +226,14 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.Friends
         #region GetUserFriendsAsync - sorting
 
         [Fact]
-        public async Task GetUserFriends_DefaultRequest_SortsByCreatedAtDescending()
+        public async Task GetUserFriends_DefaultRequest_SortsByCreatedAtAscending()
         {
             var ct = TestContext.Current.CancellationToken;
             var (user, relations) = await CreateUserWithFriendsAsync(["b", "c", "a"], ct);
 
             var result = await repository.GetUserFriendsAsync(new PageRequest(), user.Id, ct);
 
-            result.Items.Select(f => f.FriendRelationId).Should().Equal(relations[2], relations[1], relations[0]);
+            result.Items.Select(f => f.FriendRelationId).Should().Equal(relations[0], relations[1], relations[2]);
         }
 
         [Fact]
@@ -277,7 +277,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.Friends
             var request = new PageRequest { SortBy = sortBy };
             var result = await repository.GetUserFriendsAsync(request, user.Id, ct);
 
-            result.Items.Select(f => f.FriendRelationId).Should().Equal(relations[2], relations[1], relations[0]);
+            result.Items.Select(f => f.FriendRelationId).Should().Equal(relations[0], relations[1], relations[2]);
         }
 
         #endregion
@@ -290,7 +290,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.Friends
             var ct = TestContext.Current.CancellationToken;
             var (user, relations) = await CreateUserWithFriendsAsync(["a", "b", "c", "d", "e"], ct);
 
-            var result = await repository.GetUserFriendsAsync(new PageRequest { PageSize = 2 }, user.Id, ct);
+            var result = await repository.GetUserFriendsAsync(new PageRequest { PageSize = 2, Descending = true}, user.Id, ct);
 
             result.Items.Select(f => f.FriendRelationId).Should().Equal(relations[4], relations[3]);
             result.Next.Should().Be(relations[3]);
@@ -326,7 +326,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.Friends
             await MarkRelationAsDeletedAsync(relations[1], ct);
             await MarkRelationAsDeletedAsync(relations[4], ct);
 
-            var pages = await WalkAllPagesAsync(r => repository.GetUserFriendsAsync(r, user.Id, ct), new PageRequest { PageSize = 2 });
+            var pages = await WalkAllPagesAsync(r => repository.GetUserFriendsAsync(r, user.Id, ct), new PageRequest { PageSize = 2 , Descending = true});
 
             pages.SelectMany(p => p.Items).Select(f => f.FriendRelationId).Should().Equal(relations[5], relations[3], relations[2], relations[0]);
             pages.Should().OnlyContain(p => p.Total == 4);

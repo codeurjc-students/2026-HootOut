@@ -246,7 +246,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
         #region GetServerMemberDtosAsync - sorting
 
         [Fact]
-        public async Task GetServerMemberDtos_DefaultRequest_SortsByCreatedAtDescending()
+        public async Task GetServerMemberDtos_DefaultRequest_SortsByCreatedAtAscending()
         {
             var ct = TestContext.Current.CancellationToken;
             var (server, members) = await CreateServerWithMembersAsync(["b", "c", "a"], ct);
@@ -254,7 +254,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
             var result = await repository.GetServerMemberDtosAsync(server.Id, new PageRequest(), ct);
 
             // Members join one minute apart, in the given order
-            result.Items.Select(m => m.Id).Should().Equal(members[2].Id, members[1].Id, members[0].Id);
+            result.Items.Select(m => m.Id).Should().Equal(members[0].Id, members[1].Id, members[2].Id);
         }
 
         [Fact]
@@ -388,7 +388,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
             var pages = await WalkAllPagesAsync(server.Id, new PageRequest { PageSize = 2 }, ct);
 
             pages.Should().OnlyContain(p => p.Total == 3);
-            pages.SelectMany(p => p.Items).Select(m => m.Id).Should().Equal(members[4].Id, members[2].Id, members[0].Id);
+            pages.SelectMany(p => p.Items).Select(m => m.Id).Should().Equal(members[0].Id, members[2].Id, members[4].Id);
         }
 
         [Fact]
@@ -401,7 +401,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
             // Joined between "b" (minute 1) and "c" (minute 2)
             var foreign = await AddMemberAsync(otherServer.Id, outsider.Id, BaseDate.AddMinutes(1).AddSeconds(30), ct);
 
-            var request = new PageRequest { Next = foreign.Id };
+            var request = new PageRequest { Next = foreign.Id, Descending = true };
             var result = await repository.GetServerMemberDtosAsync(server.Id, request, ct);
 
             // The cursor subquery is not filtered by server, so the foreign row only sets the position
