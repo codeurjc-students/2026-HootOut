@@ -19,12 +19,14 @@
   import Modal from '@/components/shared/modal/Modal.vue'
   import CreateRoleForm from './roles/CreateRoleForm.vue'
   import { usePermissions } from '@/composables/usePermissions.ts'
+  import SearchInput from '@/components/shared/SearchInput.vue'
 
   const { currentServer } = storeToRefs(serverInfoStore())
   const { hasPermissions } = usePermissions()
   const table = ref<InstanceType<typeof PaginatedTable> | null>(null)
   const createRoleModal = useTemplateRef('create-role-form-modal')
   const router = useRouter()
+  const roleName = ref<string | undefined>()
 
   onMounted(async () => {
     try {
@@ -35,7 +37,14 @@
   })
 
   async function getServerRoles(request: PageRequest): Promise<PageResult<ServerRole>> {
+    request.search = roleName.value
     return await PermissionsService.getServerRoles(request, currentServer.value!.id)
+  }
+
+  async function searchByRoleName(event: InputEvent) {
+    if (!(event.currentTarget instanceof HTMLInputElement)) return
+    roleName.value = event?.currentTarget?.value
+    table.value?.refresh()
   }
 
   async function deleteRole(role: ServerRole): Promise<void> {
@@ -62,7 +71,13 @@
     <h2 class="px-4 pt-0 pb-2 text-sm font-semibold md:hidden">Roles:</h2>
 
     <h1 class="py- mb-4 hidden text-2xl md:block">Roles:</h1>
-    <div class="h-[80%] max-h-[80%]">
+    <div class="h-[70%] max-h-[70%]">
+      <SearchInput
+        label="Search Roles:"
+        :value="roleName"
+        @input="searchByRoleName"
+        placeholder="Role Name"
+      />
       <PaginatedTable
         :headers="[
           { key: 'name', name: 'Name', canSort: true, default: true },

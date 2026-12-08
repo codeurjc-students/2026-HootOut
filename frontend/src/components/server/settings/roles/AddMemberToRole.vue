@@ -11,20 +11,31 @@
     ServerRole,
   } from '@/types/index.ts'
   import UserTag from '@/components/shared/UserTag.vue'
+  import { ref } from 'vue'
+  import SearchInput from '@/components/shared/SearchInput.vue'
 
   const { currentServer } = storeToRefs(serverInfoStore())
   const role = defineModel<ServerRole>('role')
+  const table = ref<InstanceType<typeof PaginatedTable> | null>(null)
+  const username = ref<string | undefined>()
 
   const emit = defineEmits<{
     (e: 'success', memberRole: MemberRole): void
   }>()
 
   async function getMembersNotInRole(request: PageRequest): Promise<PageResult<MemberRole>> {
+    request.search = username.value
     return await PermissionsService.getMembersNotInRole(
       currentServer.value!.id,
       role.value!.id,
       request
     )
+  }
+
+  async function searchByUsername(event: InputEvent) {
+    if (!(event.currentTarget instanceof HTMLInputElement)) return
+    username.value = event?.currentTarget?.value
+    table.value?.refresh()
   }
 
   async function addMemberToRole(member: ServerMember) {
@@ -38,7 +49,13 @@
 </script>
 
 <template>
-  <div class="h-[80vh] pt-4 md:h-[60vh]">
+  <div class="flex h-[80vh] flex-col pt-4 md:h-[60vh]">
+    <SearchInput
+      label="Search Members:"
+      :value="username"
+      @input="searchByUsername"
+      placeholder="User Name"
+    />
     <PaginatedTable
       :headers="[{ key: 'username', name: 'User', canSort: true, default: true }]"
       :query-function="getMembersNotInRole"

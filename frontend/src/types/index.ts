@@ -47,6 +47,7 @@ export interface PageRequest extends Record<string, unknown> {
   descending?: boolean | null
   sortBy?: string | null
   pageSize?: number | null
+  search?: string | null
 }
 
 export interface TableHeader {

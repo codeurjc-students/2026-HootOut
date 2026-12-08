@@ -13,11 +13,13 @@
   import AddMemberToRole from './AddMemberToRole.vue'
   import wsMessageService from '@/services/common/websocketsMessage/WebSocketsMessageService.ts'
   import { usePermissions } from '@/composables/usePermissions.ts'
+  import SearchInput from '@/components/shared/SearchInput.vue'
 
   const { currentServer } = storeToRefs(serverInfoStore())
   const { hasPermissions } = usePermissions()
   const role = defineModel<ServerRole>('role')
   const table = ref<InstanceType<typeof PaginatedTable> | null>(null)
+  const username = ref<string | undefined>()
 
   const addMemberToRolModal = useTemplateRef('add-member-role-modal')
 
@@ -30,11 +32,18 @@
   })
 
   async function getMembersInRole(request: PageRequest): Promise<PageResult<MemberRole>> {
+    request.search = username.value
     return await PermissionsService.getMembersInRole(
       currentServer.value!.id,
       role.value!.id,
       request
     )
+  }
+
+  async function searchByUsername(event: InputEvent) {
+    if (!(event.currentTarget instanceof HTMLInputElement)) return
+    username.value = event?.currentTarget?.value
+    table.value?.refresh()
   }
 
   async function removeMemberFromRole(memberRole: MemberRole): Promise<void> {
@@ -66,7 +75,13 @@
     <h2 class="px-4 pt-0 pb-2 text-sm font-semibold md:hidden">Role Members:</h2>
 
     <h1 class="py- mb-4 hidden text-2xl md:block">Role Members:</h1>
-    <div class="h-[80%] max-h-[80%]">
+    <SearchInput
+      label="Search Members:"
+      :value="username"
+      @input="searchByUsername"
+      placeholder="User Name"
+    />
+    <div class="h-[70%] max-h-[70%]">
       <PaginatedTable
         :headers="[
           { key: 'username', name: 'Username', canSort: true, default: true },

@@ -86,7 +86,9 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
 
             var serverRolesFrom = """ FROM "HootOut"."ServerRole" m """;
 
-            var serverRolesWhere = """ WHERE m."ChatServerId" = @ChatServerId AND m."Deleted" = FALSE """;
+            var search = request.Search != null ? """ AND m."Name" ILIKE @Search || '%' """ : "";
+
+            var serverRolesWhere = $""" WHERE m."ChatServerId" = @ChatServerId AND m."Deleted" = FALSE {search}""";
 
             var sql = $"""
                 SELECT 
@@ -105,6 +107,7 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
             using var multi = await conn.QueryMultipleAsync(new CommandDefinition(sql, new
             {
                 ChatServerId = serverId,
+                Search = request.Search,
                 request.Next,
                 Take = request.Size + 1,
             }, cancellationToken: ct));
@@ -297,7 +300,9 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
                     ON u."ProfilePictureId" = mf."Id"
                 """;
 
-            var memberRolesWhere = """ WHERE m."ServerRoleId" = @RoleId AND m."Deleted" = FALSE """;
+            var search = request.Search != null ? """ AND u."Username" ILIKE @Search || '%' """ : "";
+
+            var memberRolesWhere = $""" WHERE m."ServerRoleId" = @RoleId AND m."Deleted" = FALSE {search} """;
 
             var sql = $"""
                 SELECT 
@@ -322,6 +327,7 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
             {
                 RoleId = roleId,
                 ServerId = serverId,
+                Search = request.Search,
                 request.Next,
                 Take = request.Size + 1,
             }, cancellationToken: ct));
