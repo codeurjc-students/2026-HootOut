@@ -86,7 +86,7 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
 
             var serverRolesFrom = """ FROM "HootOut"."ServerRole" m """;
 
-            var search = request.Search != null ? """ AND m."Name" ILIKE @Search || '%' """ : "";
+            var search = request.Search != null ? """ AND m."Name" ILIKE '%' || @Search || '%' """ : "";
 
             var serverRolesWhere = $""" WHERE m."ChatServerId" = @ChatServerId AND m."Deleted" = FALSE {search}""";
 
@@ -300,7 +300,7 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
                     ON u."ProfilePictureId" = mf."Id"
                 """;
 
-            var search = request.Search != null ? """ AND u."Username" ILIKE @Search || '%' """ : "";
+            var search = request.Search != null ? """ AND u."Username" ILIKE '%' || @Search || '%' """ : "";
 
             var memberRolesWhere = $""" WHERE m."ServerRoleId" = @RoleId AND m."Deleted" = FALSE {search} """;
 
@@ -360,7 +360,7 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
                     ON u."ProfilePictureId" = mf."Id"
                 """;
 
-            var search = request.Search != null ? """ AND u."Username" ILIKE @Search || '%' """ : "";
+            var search = request.Search != null ? """ AND u."Username" ILIKE '%' || @Search || '%' """ : "";
 
             var memberRolesWhere = $"""
                 WHERE m."ChatServerId" = @ServerId {search} AND m."Deleted" = false

@@ -7,10 +7,13 @@
   import type { PageResult, ServerMember, PageRequest } from '@/types'
   import { storeToRefs } from 'pinia'
   import UserTag from '@/components/shared/UserTag.vue'
-  import { onMounted } from 'vue'
+  import { onMounted, ref } from 'vue'
   import wsMessageService from '@/services/common/websocketsMessage/WebSocketsMessageService'
+  import SearchInput from '@/components/shared/SearchInput.vue'
 
   const { currentServer } = storeToRefs(serverInfoStore())
+  const username = ref<string | undefined>()
+  const table = ref<InstanceType<typeof PaginatedTable> | null>(null)
 
   onMounted(async () => {
     try {
@@ -21,7 +24,14 @@
   })
 
   async function getServerMembers(request: PageRequest): Promise<PageResult<ServerMember>> {
+    request.search = username.value
     return await ChatServerService.getServerMembers(currentServer.value!.id, request)
+  }
+
+  async function searchByUsername(event: InputEvent) {
+    if (!(event.currentTarget instanceof HTMLInputElement)) return
+    username.value = event?.currentTarget?.value
+    await table.value?.getFirstPage()
   }
 </script>
 
@@ -33,8 +43,15 @@
     <h2 class="px-4 pt-0 pb-2 text-sm font-semibold md:hidden">
       Server: {{ currentServer?.name }}
     </h2>
+    <h1 class="mb-4 hidden text-2xl md:block">Active Members:</h1>
 
-    <h1 class="py- mb-4 hidden text-2xl md:block">Active Members:</h1>
+    <SearchInput
+      class="px-4 md:py-2!"
+      label="Search Members:"
+      :value="username"
+      @input="searchByUsername"
+      placeholder="User Name"
+    />
     <div class="h-[80%] max-h-[80%]">
       <PaginatedTable
         :headers="[
@@ -42,6 +59,7 @@
           { key: 'createdAt', name: 'Joined At', canSort: true, mapper: dateTimeMapper },
         ]"
         :query-function="getServerMembers"
+        ref="table"
       >
         <template v-slot:cell-username="{ row }">
           <span class="inline-flex items-center gap-2">

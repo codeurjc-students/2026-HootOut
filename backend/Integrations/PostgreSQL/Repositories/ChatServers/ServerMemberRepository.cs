@@ -64,11 +64,15 @@ namespace HootOut.PostgreSQL.Repositories.ChatServers
                 LEFT JOIN "HootOut"."MediaFile" mf
                     ON u."ProfilePictureId" = mf."Id"
                 """;
+
+            var search = request.Search != null ? """ AND u."Username" ILIKE '%' || @Search || '%' """ : "";
+
             // "<> ALL" of an empty array is true: without exclusions it is the same query as before.
             // Npgsql sends the array as one uuid[] parameter (Dapper does not expand it)
-            var membersWhere = """
+            var membersWhere = $"""
                 WHERE m."ChatServerId" = @ServerId AND m."Deleted" = FALSE
                     AND m."UserId" <> ALL(@ExcludedUserIds)
+                    {search}
                 """;
 
             var sql = $"""
@@ -91,10 +95,13 @@ namespace HootOut.PostgreSQL.Repositories.ChatServers
                 {membersWhere};
                 """;
 
+            Console.WriteLine(sql);
+
             using var multi = await conn.QueryMultipleAsync(new CommandDefinition(sql, new
             {
                 ServerId = serverId,
                 ExcludedUserIds = excludedUserIds.ToArray(),
+                Search = request.Search,
                 request.Next,
                 Take = request.Size + 1,
             }, cancellationToken: ct));

@@ -35,7 +35,7 @@
   async function searchByUsername(event: InputEvent) {
     if (!(event.currentTarget instanceof HTMLInputElement)) return
     username.value = event?.currentTarget?.value
-    table.value?.refresh()
+    await table.value?.getFirstPage()
   }
 
   async function addMemberToRole(member: ServerMember) {

@@ -43,7 +43,7 @@
   async function searchByUsername(event: InputEvent) {
     if (!(event.currentTarget instanceof HTMLInputElement)) return
     username.value = event?.currentTarget?.value
-    table.value?.refresh()
+    await table.value?.getFirstPage()
   }
 
   async function removeMemberFromRole(memberRole: MemberRole): Promise<void> {
@@ -63,25 +63,28 @@
 
   async function onAddedMemberSuccess(memberRole: MemberRole) {
     addMemberToRolModal.value?.close()
-    await table.value?.refresh()
+    await table.value?.getFirstPage()
   }
 </script>
 
 <template>
-  <div class="h-full w-full background-primary p-0 md:border-1 md:background-soft md:p-4">
+  <div
+    class="flex h-full w-full flex-col background-primary p-0 md:border-1 md:background-soft md:p-4"
+  >
     <GoBackLink class="p-2 text-sm font-semibold" :to="{ name: 'serverSettings' }">
       Role Members:
     </GoBackLink>
-    <h2 class="px-4 pt-0 pb-2 text-sm font-semibold md:hidden">Role Members:</h2>
+    <h2 class="px-4 pt-0 text-sm font-semibold md:hidden">Role Members:</h2>
 
-    <h1 class="py- mb-4 hidden text-2xl md:block">Role Members:</h1>
-    <SearchInput
-      label="Search Members:"
-      :value="username"
-      @input="searchByUsername"
-      placeholder="User Name"
-    />
-    <div class="h-[70%] max-h-[70%]">
+    <h1 class="hidden text-2xl md:block">Role Members:</h1>
+    <div class="flex grow-1 flex-col px-4">
+      <SearchInput
+        class="py-2!"
+        label="Search Members:"
+        :value="username"
+        @input="searchByUsername"
+        placeholder="User Name"
+      />
       <PaginatedTable
         :headers="[
           { key: 'username', name: 'Username', canSort: true, default: true },

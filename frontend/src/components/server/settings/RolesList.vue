@@ -44,13 +44,13 @@
   async function searchByRoleName(event: InputEvent) {
     if (!(event.currentTarget instanceof HTMLInputElement)) return
     roleName.value = event?.currentTarget?.value
-    table.value?.refresh()
+    await table.value?.getFirstPage()
   }
 
   async function deleteRole(role: ServerRole): Promise<void> {
     try {
       await PermissionsService.deleteServerRole(currentServer.value!.id, role.id)
-      await table.value?.refresh()
+      await table.value?.getFirstPage()
     } catch (err) {}
   }
 
