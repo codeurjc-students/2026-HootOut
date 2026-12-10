@@ -16,6 +16,8 @@ end $$;
 ----------------------------------------------------------------------------------
 
 DO $$ 
+DECLARE
+	constraint_name text;
 BEGIN
 if NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.TABLES
 				WHERE TABLE_SCHEMA = 'HootOut'
@@ -52,12 +54,42 @@ then
 	CREATE TABLE "HootOut"."RolePermission"(
 		"Id" UUID NOT NULL PRIMARY KEY , 
 		"ServerRoleId" UUID NOT NULL,
-		"Permission" smallint NOT NULL CHECK ("Permission" IN (10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130)), 
+		"Permission" smallint NOT NULL, 
 		"CreatedAt" timestamptz  NOT NULL,
 		"ModifiedAt" timestamptz NOT NULL,
 		CONSTRAINT fk_server_role_id FOREIGN KEY ("ServerRoleId") REFERENCES "HootOut"."ServerRole" ("Id")
 	);
 
+end if;
+
+-- The allowed permissions live in a named CHECK whose name carries a version.
+-- When a permission is added, bump the version: the old CHECK (named or the unnamed one
+-- of the first version of the table) is dropped and the new one is created once.
+-- Several instances can start at the same time: the lock makes them wait for each other,
+-- and the second check sees the CHECK that the first one created.
+if NOT EXISTS (SELECT 1 FROM pg_constraint
+				WHERE conrelid = '"HootOut"."RolePermission"'::regclass
+				AND   conname = 'ck_role_permission_permission_v2')
+then
+	LOCK TABLE "HootOut"."RolePermission" IN ACCESS EXCLUSIVE MODE;
+
+	if NOT EXISTS (SELECT 1 FROM pg_constraint
+					WHERE conrelid = '"HootOut"."RolePermission"'::regclass
+					AND   conname = 'ck_role_permission_permission_v2')
+	then
+		FOR constraint_name IN
+			SELECT conname FROM pg_constraint
+			WHERE conrelid = '"HootOut"."RolePermission"'::regclass
+			AND   contype = 'c'
+			AND   pg_get_constraintdef(oid) LIKE '%"Permission"%'
+		LOOP
+			EXECUTE format('ALTER TABLE "HootOut"."RolePermission" DROP CONSTRAINT IF EXISTS %I', constraint_name);
+		END LOOP;
+
+		ALTER TABLE "HootOut"."RolePermission"
+			ADD CONSTRAINT ck_role_permission_permission_v2
+			CHECK ("Permission" IN (10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120));
+	end if;
 end if;
 
 -- MEMBER ROLE TABLE ---------------------------------------------------------------

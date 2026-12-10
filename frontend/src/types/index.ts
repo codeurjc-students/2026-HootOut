@@ -9,6 +9,7 @@ export * from './friends'
 export * from './chatConversation'
 export * from './permissions'
 export * from './emoji'
+export * from './serverEmoji'
 
 export class ApiError extends Error {
   constructor(

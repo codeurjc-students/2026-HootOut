@@ -145,6 +145,9 @@
   <data name="PermissionsTable" type="System.Resources.ResXFileRef, System.Windows.Forms">
     <value>..\DBScripts\Resources\PermissionsTable.txt;System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089;utf-8</value>
   </data>
+  <data name="ServerEmojiTable" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\DBScripts\Resources\ServerEmojiTable.txt;System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089;utf-8</value>
+  </data>
   <data name="UserInfoTable" type="System.Resources.ResXFileRef, System.Windows.Forms">
     <value>..\DBScripts\Resources\UserInfoTable.txt;System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089;utf-8</value>
   </data>

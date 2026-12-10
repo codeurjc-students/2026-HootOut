@@ -19,8 +19,10 @@ using HootOut.PostgreSQL.Repositories.ChatServers;
 using HootOut.PostgreSQL.Repositories.Friends;
 using HootOut.PostgreSQL.Repositories.MediaFiles;
 using HootOut.PostgreSQL.Repositories.Permissions;
+using HootOut.PostgreSQL.Repositories.ServerEmojis;
 using HootOut.PostgreSQL.Repositories.Users;
 using HootOut.PostgreSQL.Services;
+using HootOut.ServerEmojis.Repositories;
 using HootOut.Users.Repositories;
 using System.Reflection;
 
@@ -58,6 +60,7 @@ namespace HootOut.PostgreSQL
             builder.RegisterType<ChatConversationRepository>().As<IChatConversationsRepository>().SingleInstance();
             builder.RegisterType<DirectConversationsRepository>().As<IDirectConversationsRepository>().SingleInstance();
             builder.RegisterType<PermissionsRepository>().As<IPermissionsRepository>().SingleInstance();
+            builder.RegisterType<ServerEmojiRepository>().As<IServerEmojiRepository>().SingleInstance();
         }
     }
 }

@@ -24,6 +24,13 @@
         >Roles</RouterLink
       >
       <RouterLink
+        :to="{ name: 'serverEmojis' }"
+        v-if="hasPermissions(ServerPermissionType.ManageEmojis)"
+        class="pointer px-4 py-2 border-bottom-1 hover:background-light"
+        active-class="background-light"
+        >Emojis</RouterLink
+      >
+      <RouterLink
         :to="{ name: 'serverMembers' }"
         class="pointer px-4 py-2 border-bottom-1 hover:background-light"
         active-class="background-light"

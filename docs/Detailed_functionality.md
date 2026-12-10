@@ -21,16 +21,16 @@
 ## Intermediate Functionality:
 
 - Users will be able to upload custom Emojis and Stickers to a Server.
-- Introduction of Rol and permissions on Servers.
-- Users will be able to create Roles in a Server. A role will have a name and a list of permissions.
-- There will be a fixed set of permissions for Servers and Channels. Examples are:
+- Introduction of Rol and permissions on Servers. (done)
+- Users will be able to create Roles in a Server. A role will have a name and a list of permissions. (done)
+- There will be a fixed set of permissions for Servers and Channels. Examples are: (done)
   - Edit/delete a Server.
   - Create, edit and delete a Channel
   - Delete other User messages on the Server.
   - Invite/kick Users from a Server.
-- When creating a Server, the User will have the role "Server Admin" with all the permissions.
-- When a user joins a Server, he will have a default Rol "member".
-- A User can have multiple roles in a Server.
+- When creating a Server, the User will have the role "Admin" with all the permissions. (done)
+- When a user joins a Server, he will have a default Rol "Member". (done)
+- A User can have multiple roles in a Server. (done)
 - Messages will be encripted at rest.
 
 ## Advanced Functionality:

@@ -11,11 +11,10 @@ end if;
 
 end $$; 
 
-
 -- SERVER EMOJI TABLE ---------------------------------------------------------------
 ----------------------------------------------------------------------------------
 
-DO $$ 
+DO $$
 BEGIN
 if NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.TABLES
 				WHERE TABLE_SCHEMA = 'HootOut'
@@ -25,12 +24,14 @@ then
 		"Id" UUID NOT NULL PRIMARY KEY ,
 		"Name" TEXT NOT NULL,
 		"ChatServerId" UUID NOT NULL,
-		"MediaFileId" UUID NOT NULL, 
+		"MediaFileId" UUID NOT NULL,
+		"CreatorId" UUID NOT NULL,
 		"Deleted" boolean NOT NULL DEFAULT false,
 		"CreatedAt" timestamptz  NOT NULL,
 		"ModifiedAt" timestamptz NOT NULL,
-		CONSTRAINT fk_chat_server_id FOREIGN KEY ("ChatServerId") REFERENCES "HootOut"."ChatServer" ("Id")
-		CONSTRAINT fk_media_file_id FOREIGN KEY ("MediaFileId") REFERENCES "HootOut"."MediaFile" ("Id")
+		CONSTRAINT fk_server_emoji_server FOREIGN KEY ("ChatServerId") REFERENCES "HootOut"."ChatServer" ("Id"),
+		CONSTRAINT fk_server_emoji_media_file FOREIGN KEY ("MediaFileId") REFERENCES "HootOut"."MediaFile" ("Id"),
+		CONSTRAINT fk_server_emoji_creator FOREIGN KEY ("CreatorId") REFERENCES "HootOut"."UserInfo" ("Id")
 	);
 
 end if;
@@ -40,5 +41,7 @@ ON "HootOut"."ServerEmoji" ("ChatServerId", lower("Name"))
 WHERE "Deleted" = false;
 
 CREATE INDEX IF NOT EXISTS ix_server_emoji_server
-ON "HootOut"."ServerEmoji" ("ChatServerId")
+ON "HootOut"."ServerEmoji" ("ChatServerId", "CreatedAt")
 WHERE "Deleted" = false;
+
+end $$;

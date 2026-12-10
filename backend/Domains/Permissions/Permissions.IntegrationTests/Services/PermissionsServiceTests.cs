@@ -14,10 +14,14 @@ using HootOut.Contracts.ChatServers.Dtos;
 using HootOut.Contracts.ChatServers.Requests;
 using HootOut.Contracts.Common;
 using HootOut.Contracts.Common.Exceptions;
+using HootOut.Contracts.Common.Saver;
 using HootOut.Contracts.Permissions.Enums;
 using HootOut.Contracts.Permissions.Requests;
 using HootOut.Contracts.Permissions.Services;
+using HootOut.Contracts.ServerEmojis.Requests;
+using HootOut.Contracts.ServerEmojis.Services;
 using HootOut.Contracts.Users.Dtos;
+using HootOut.MediaFiles.Entities;
 
 namespace HootOut.Permissions.IntegrationTests.Services
 {
@@ -35,6 +39,8 @@ namespace HootOut.Permissions.IntegrationTests.Services
         private readonly IPermissionsService permissionsService;
         private readonly IChatChannelsService chatChannelsService;
         private readonly IChatMessageService chatMessageService;
+        private readonly IServerEmojiService serverEmojiService;
+        private readonly ISaver<MediaFile> mediaFileSaver;
         private readonly ServerPermissionsTestHelper helper;
 
         public PermissionsServiceTests(PostgresTestContainer postgresContainer)
@@ -56,6 +62,8 @@ namespace HootOut.Permissions.IntegrationTests.Services
             permissionsService = container.Resolve<IPermissionsService>();
             chatChannelsService = container.Resolve<IChatChannelsService>();
             chatMessageService = container.Resolve<IChatMessageService>();
+            serverEmojiService = container.Resolve<IServerEmojiService>();
+            mediaFileSaver = container.Resolve<ISaver<MediaFile>>();
             helper = new ServerPermissionsTestHelper(container);
         }
 
@@ -930,7 +938,21 @@ namespace HootOut.Permissions.IntegrationTests.Services
                     {
                         var role = await helper.CreateRoleAsync(server.Id, owner.Id, [], ct: ct);
                         return () => permissionsService.DeleteServerRoleAsync(server.Id, role.Id, actor.Id, ct);
-                    } 
+                    }
+                case ServerPermissionType.ManageEmojis:
+                    {
+                        var file = Persistable.CreateNew<MediaFile>();
+                        file.FileName = "emoji.png";
+                        file.Checksum = Guid.NewGuid().ToString("N");
+                        file.ContentType = "image/png";
+                        file.BytesSize = 1024;
+                        file.Url = $"http://localhost/media/{file.Id}";
+                        file.OwnerId = owner.Id;
+                        await mediaFileSaver.SaveAsync(file, ct);
+                        var emoji = await serverEmojiService.CreateServerEmojiAsync(
+                            new CreateServerEmojiRequest { Name = $"emoji_{Guid.NewGuid():N}"[..32], MediaFileId = file.Id }, server.Id, owner.Id, ct);
+                        return () => serverEmojiService.DeleteServerEmojiAsync(server.Id, emoji.Id, actor.Id, ct);
+                    }
                 default:
                     throw new ArgumentOutOfRangeException(nameof(permission), permission, "There is no action for this permission, add it to the test");
             }

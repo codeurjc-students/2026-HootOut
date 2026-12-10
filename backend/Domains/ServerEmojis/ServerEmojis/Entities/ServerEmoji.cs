@@ -10,5 +10,6 @@ namespace HootOut.ServerEmojis.Entities
         public string Name { get; set; } = string.Empty;
         public Guid ChatServerId { get; set; }
         public Guid MediaFileId { get; set; }
+        public Guid CreatorId { get; set; }
     }
 }
