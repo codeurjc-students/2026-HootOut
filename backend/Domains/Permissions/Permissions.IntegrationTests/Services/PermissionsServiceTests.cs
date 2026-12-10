@@ -930,7 +930,7 @@ namespace HootOut.Permissions.IntegrationTests.Services
                     {
                         var role = await helper.CreateRoleAsync(server.Id, owner.Id, [], ct: ct);
                         return () => permissionsService.DeleteServerRoleAsync(server.Id, role.Id, actor.Id, ct);
-                    }
+                    } 
                 default:
                     throw new ArgumentOutOfRangeException(nameof(permission), permission, "There is no action for this permission, add it to the test");
             }

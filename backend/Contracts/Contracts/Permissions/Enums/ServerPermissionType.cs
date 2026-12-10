@@ -13,6 +13,8 @@
         CreateRoles = 80,
         ModifyRoles = 90,
         AssignRoles = 100,
-        DeleteRoles = 110
+        DeleteRoles = 110,
+        //ManageEmojis = 120,
+        //ManageStickers = 130
     }
 }

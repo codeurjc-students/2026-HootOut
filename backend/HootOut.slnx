@@ -33,6 +33,9 @@
     <Project Path="Domains/Permissions/Permissions.IntegrationTests/Permissions.IntegrationTests.csproj" Id="ad2d8124-9294-427c-a452-2f3cd19da8c5" />
     <Project Path="Domains/Permissions/Permissions/Permissions.csproj" Id="34540c61-620d-4121-a822-ed0aadb0973e" />
   </Folder>
+  <Folder Name="/Domains/ServerEmojis/">
+    <Project Path="Domains/ServerEmojis/ServerEmojis/ServerEmojis.csproj" Id="77f3796f-bdff-4f38-8cab-6f8a1f95c774" />
+  </Folder>
   <Folder Name="/Domains/UsersDomain/">
     <Project Path="Domains/Users.IntegrationTests/Users.IntegrationTests.csproj" />
     <Project Path="Domains/Users.Tests/Users.UnitTests.csproj" />

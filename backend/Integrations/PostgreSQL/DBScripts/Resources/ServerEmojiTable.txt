@@ -1,0 +1,44 @@
+﻿DO $$
+BEGIN
+
+if NOT EXISTS  (
+SELECT  schema_name
+FROM	information_schema.schemata
+WHERE	schema_name = 'HootOut' )
+then 
+	CREATE SCHEMA "HootOut";
+end if;
+
+end $$; 
+
+
+-- SERVER EMOJI TABLE ---------------------------------------------------------------
+----------------------------------------------------------------------------------
+
+DO $$ 
+BEGIN
+if NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.TABLES
+				WHERE TABLE_SCHEMA = 'HootOut'
+				AND   TABLE_NAME = 'ServerEmoji')
+then
+	CREATE TABLE "HootOut"."ServerEmoji"(
+		"Id" UUID NOT NULL PRIMARY KEY ,
+		"Name" TEXT NOT NULL,
+		"ChatServerId" UUID NOT NULL,
+		"MediaFileId" UUID NOT NULL, 
+		"Deleted" boolean NOT NULL DEFAULT false,
+		"CreatedAt" timestamptz  NOT NULL,
+		"ModifiedAt" timestamptz NOT NULL,
+		CONSTRAINT fk_chat_server_id FOREIGN KEY ("ChatServerId") REFERENCES "HootOut"."ChatServer" ("Id")
+		CONSTRAINT fk_media_file_id FOREIGN KEY ("MediaFileId") REFERENCES "HootOut"."MediaFile" ("Id")
+	);
+
+end if;
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_server_emoji_name
+ON "HootOut"."ServerEmoji" ("ChatServerId", lower("Name"))
+WHERE "Deleted" = false;
+
+CREATE INDEX IF NOT EXISTS ix_server_emoji_server
+ON "HootOut"."ServerEmoji" ("ChatServerId")
+WHERE "Deleted" = false;
