@@ -392,6 +392,23 @@ namespace HootOut.ChatMessages.IntegrationTests.Services
             (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items.Should().BeEmpty();
         }
 
+        [Theory]
+        [InlineData("😀")]
+        [InlineData("hello 👋 😄")]
+        [InlineData("👍🏽 👨‍👩‍👧‍👦 🏳️‍🌈")]
+        [InlineData("🇪🇸 ❤️ 1️⃣ 日本語")]
+        public async Task CreateMessage_WithUnicodeEmojis_SavedAndReadAsTheyAre(string content)
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (_, conversationId, owner, member) = await CreateServerWithChannelAndMemberAsync(ct);
+
+            var created = await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Content = content }, ct);
+            created.Content.Should().Be(content);
+
+            var read = (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, member.Id, ct: ct)).Items;
+            read.Should().ContainSingle().Which.Content.Should().Be(content);
+        }
+
         private async Task<(ChatServerDto server, Guid conversationId, UserDto owner, UserDto member)> CreateServerWithChannelAndMemberAsync(CancellationToken ct)
         {
             var owner = await permissions.CreateUserAsync(ct: ct);

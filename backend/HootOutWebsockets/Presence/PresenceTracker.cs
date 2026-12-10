@@ -19,7 +19,7 @@ namespace HootOut.HootOutWebsockets.Presence
     /// </list>
     /// An instance only receives the changes its own clients are interested in. Singleton.
     /// </summary>
-    public sealed class PresenceTracker : IPresenceTracker
+    public sealed class PresenceTracker : IPresenceTracker, IDisposable
     {
         public const string Exchange = nameof(WSHandlerType.Presence);
         public const string FriendsSnapshotChannel = "friends";
@@ -178,15 +178,20 @@ namespace HootOut.HootOutWebsockets.Presence
             try
             {
                 // Reconnected (here or in another instance) during the grace period: nothing to announce
-                if (await store.IsOnlineAsync(userId))
+                if (await store.IsOnlineAsync(userId, shutdown.Token))
                     return;
 
-                await PublishAsync(userId, PresenceStatus.Offline);
+                await PublishAsync(userId, PresenceStatus.Offline, shutdown.Token);
             }
             catch (Exception ex)
             {
                 logger.LogWarning(ex, "Error publishing offline for user {UserId}", userId);
             }
+        }
+
+        public void Dispose()
+        { 
+            shutdown.Dispose();
         }
     }
 }

@@ -1,8 +1,9 @@
 <script setup lang="ts">
+  import EmojiImage from '@/components/shared/emoji/EmojiImage.vue'
   import EmojiService, { searchEmojis } from '@/services/emoji/EmojiService'
   import { addRecentEmoji, getRecentEmojis } from '@/services/emoji/recentEmojis'
   import type { EmojiGroup, EmojiItem } from '@/types'
-  import { computed, onMounted, ref } from 'vue'
+  import { computed, onMounted, ref, watch } from 'vue'
 
   const RECENT_TAB = 'recent'
 
@@ -18,6 +19,7 @@
   const recent = ref<string[]>(getRecentEmojis())
   const selectedTab = ref<string>(RECENT_TAB)
   const searchInput = ref<HTMLInputElement>()
+  const scroller = ref<HTMLElement>()
 
   // Recent emojis are saved as text, the items come from the loaded groups
   const itemsByEmoji = computed(() => {
@@ -42,6 +44,11 @@
     if (searching.value) return 'Search results'
     if (selectedTab.value === RECENT_TAB) return 'Recently used'
     return groups.value.find((x) => x.id === selectedTab.value)?.name ?? ''
+  })
+
+  // Another group or search starts at the top of the list
+  watch([selectedTab, search], () => {
+    if (scroller.value) scroller.value.scrollTop = 0
   })
 
   async function load() {
@@ -130,12 +137,12 @@
           :title="group.name"
           @click="selectTab(group.id)"
         >
-          {{ group.icon }}
+          <EmojiImage :emoji="group.icon" :size="20" />
         </button>
       </div>
 
       <div class="px-2 pt-1 text-xs font-semibold">{{ visibleTitle }}</div>
-      <div class="grow overflow-y-auto px-1 pb-1">
+      <div ref="scroller" class="emoji-scroller grow overflow-y-auto px-1 pb-1">
         <div v-if="visibleEmojis.length === 0" class="p-2 text-sm">No emojis found</div>
         <div v-else class="grid grid-cols-8">
           <button
@@ -147,7 +154,7 @@
             :title="`:${item.shortcode}:`"
             @click="pick(item)"
           >
-            {{ item.emoji }}
+            <EmojiImage :emoji="item.emoji" :size="26" />
           </button>
         </div>
       </div>
@@ -157,15 +164,19 @@
 
 <style scoped>
   .emoji-tab {
+    display: flex;
     flex: 1;
+    align-items: center;
+    justify-content: center;
     padding: 4px 0;
     font-size: 18px;
     border-radius: 4px;
   }
 
   .emoji-option {
+    display: flex;
     height: 36px;
-    font-size: 22px;
-    line-height: 36px;
+    align-items: center;
+    justify-content: center;
   }
 </style>

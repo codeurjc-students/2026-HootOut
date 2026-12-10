@@ -1,7 +1,7 @@
 import type { EmojiGroup, EmojiItem } from '@/types'
+import { MAX_EMOJI_VERSION } from './EmojiAssets'
 
-// Newer emojis show as empty boxes on many systems, so they are left out
-export const MAX_EMOJI_VERSION = 15.1
+export { MAX_EMOJI_VERSION }
 
 interface RawEmoji {
   emoji: string

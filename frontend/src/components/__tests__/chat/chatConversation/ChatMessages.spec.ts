@@ -1,52 +1,54 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
-import ChatMessages from '@/components/chat/chatConversation/ChatMessages.vue'
+import ChatMessageBar from '@/components/chat/chatConversation/ChatMessageBar.vue'
+import { emojiGroups } from '@/test-utils/emojis'
 import { conversationStore } from '@/stores/conversation'
-import { userInfoStore } from '@/stores/userInfo'
-import { dateTimeMapper } from '@/services/common/utils'
-import type { ChatMessage, MessageAttachment, PageResult } from '@/types'
+import {
+  WSMessageType,
+  type ChatMessage,
+  type PageResult,
+  type UploadFileResponse,
+  type WebSocketMessage,
+} from '@/types'
 
 // ---------- mocks ----------
 
 const mocks = vi.hoisted(() => ({
   messageService: { getMessagesByConversationId: vi.fn() },
-  ws: { subscribe: vi.fn(), unsubscribe: vi.fn(), addPendingSubscription: vi.fn() },
+  mediaFileService: { uploadFile: vi.fn() },
+  ws: {
+    subscribe: vi.fn(),
+    unsubscribe: vi.fn(),
+    addPendingSubscription: vi.fn(),
+    sendMessage: vi.fn(),
+  },
 }))
 vi.mock('@/services/chatMessage/ChatMessageService', () => ({ default: mocks.messageService }))
+vi.mock('@/services/mediaFile/MediaFileService', () => ({ default: mocks.mediaFileService }))
 vi.mock('@/services/common/websocketsMessage/WebSocketsMessageService', () => ({
   default: mocks.ws,
 }))
 
-const { messageService } = mocks
+const emojiMocks = vi.hoisted(() => ({ getEmojiGroups: vi.fn() }))
+vi.mock('@/services/emoji/EmojiService', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/services/emoji/EmojiService')>()
+  return { ...original, default: { getEmojiGroups: emojiMocks.getEmojiGroups } }
+})
+
+const { ws, mediaFileService } = mocks
 
 // ---------- stubs ----------
 
 const FilePreviewListStub = defineComponent({
   name: 'FilePreviewList',
-  props: { files: Array, canDownload: Boolean, canRemove: Boolean },
+  props: { files: Array, canRemove: Boolean },
+  emits: ['remove'],
   setup: () => () => h('div', { class: 'file-preview-list-stub' }),
 })
 
 // ---------- helpers ----------
-
-function message(id: string, author = 'alice', overrides: Partial<ChatMessage> = {}): ChatMessage {
-  return {
-    id,
-    author: { id: `${author}-id`, username: author },
-    content: `content ${id}`,
-    chatConversationId: 'conv-1',
-    attachments: [],
-    createdAt: '2026-11-21T15:00:00',
-    modifiedAt: null,
-    ...overrides,
-  }
-}
-
-function page(items: ChatMessage[], next: string | null = null): PageResult<ChatMessage> {
-  return { items, next, total: items.length, pageSize: 20 }
-}
 
 // A promise the test resolves or rejects when it wants
 function deferred<T>() {
@@ -59,262 +61,577 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 
+// wsMessageService.sendMessage returns the id of the sent message and a promise for its ack
+function mockSend(id = 'ack-1') {
+  const ack = deferred<WebSocketMessage>()
+  ws.sendMessage.mockReturnValueOnce({ id, promise: ack.promise })
+  return ack
+}
+
+// The ack the server sends back: the saved message, replying to the sent one
+function ackFor(id: string, saved: Partial<ChatMessage>): WebSocketMessage {
+  return {
+    replyTo: id,
+    channel: 'conv-1',
+    type: WSMessageType.ChatMessage,
+    payload: JSON.stringify(saved),
+  }
+}
+
+function uploaded(id: string): UploadFileResponse {
+  return {
+    id,
+    contentType: 'image/png',
+    fileName: `${id}.png`,
+    bytesSize: '10',
+    url: `https://files/${id}`,
+  }
+}
+
 let pinia: Pinia
 
-// Opens the conversation "conv-1" with its first page of messages, as the app does
-async function openConversation(messages: ChatMessage[], next: string | null = null) {
-  messageService.getMessagesByConversationId.mockResolvedValueOnce(page(messages, next))
+async function openConversation(conversationId = 'conv-1') {
   const store = conversationStore()
-  await store.selectConversation('conv-1')
+  mocks.messageService.getMessagesByConversationId.mockResolvedValueOnce({
+    items: [],
+    next: null,
+    total: 0,
+    pageSize: 20,
+  } satisfies PageResult<ChatMessage>)
+  await store.selectConversation(conversationId)
   vi.clearAllMocks()
   return store
 }
 
-async function mountMessages() {
-  const wrapper = mount(ChatMessages, {
+function mountBar(chatName = 'general') {
+  return mount(ChatMessageBar, {
+    props: { chatName },
     global: { plugins: [pinia], stubs: { FilePreviewList: FilePreviewListStub } },
   })
-  await flushPromises()
-  return wrapper
 }
 
-const messages = (wrapper: VueWrapper) => wrapper.findAll('.chat-message')
-const pending = (wrapper: VueWrapper) => wrapper.findAll('.pending-message')
-const olderButton = (wrapper: VueWrapper) => wrapper.find('button.get-more-messages-btn')
+const input = (wrapper: VueWrapper) => wrapper.find<HTMLInputElement>('#message-input')
+const fileInput = (wrapper: VueWrapper) => wrapper.find<HTMLInputElement>('#file-input')
+const sendButton = (wrapper: VueWrapper) =>
+  wrapper.find<HTMLButtonElement>('button[aria-label="Send message"]')
+const attachButton = (wrapper: VueWrapper) =>
+  wrapper.find<HTMLButtonElement>('button[aria-label="Attach file"]')
+const preview = (wrapper: VueWrapper) => wrapper.findComponent(FilePreviewListStub)
+
+async function write(wrapper: VueWrapper, text: string) {
+  await input(wrapper).setValue(text)
+}
+
+async function pressEnter(wrapper: VueWrapper) {
+  await input(wrapper).trigger('keydown', { key: 'Enter' })
+  await flushPromises()
+}
+
+// jsdom does not let tests pick files: the input gets a FileList-like object
+async function chooseFile(wrapper: VueWrapper, file: File | null) {
+  const files = file ? { 0: file, length: 1, item: () => file } : { length: 0, item: () => null }
+  Object.defineProperty(fileInput(wrapper).element, 'files', { value: files, configurable: true })
+  await fileInput(wrapper).trigger('change')
+  await flushPromises()
+}
+
+const photo = () => new File(['x'], 'photo.png', { type: 'image/png' })
 
 // ---------- tests ----------
 
-describe('ChatMessages.vue', () => {
-  let warn: ReturnType<typeof vi.spyOn>
-
+describe('ChatMessageBar.vue', () => {
   beforeEach(() => {
     pinia = createPinia()
     setActivePinia(pinia)
     vi.resetAllMocks()
-    userInfoStore().setUser({ id: 'me-id', username: 'me' })
-    // Dates are shown in the local time zone: fix it so the tests behave the same everywhere
-    vi.stubEnv('TZ', 'Europe/Madrid')
-    warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
   })
 
-  afterEach(() => {
-    vi.unstubAllEnvs()
-    // No Vue warnings (e.g. duplicated keys)
-    expect(warn).not.toHaveBeenCalled()
-    warn.mockRestore()
+  describe('input', () => {
+    it('invites to write a message to the chat', () => {
+      const wrapper = mountBar('general')
+
+      expect(input(wrapper).attributes('placeholder')).toBe('Write a message to general')
+      expect(input(wrapper).attributes('aria-label')).toBe('Write a message')
+    })
+
+    it('has labelled buttons to attach a file and to send', () => {
+      const wrapper = mountBar()
+
+      expect(attachButton(wrapper).attributes('type')).toBe('button')
+      expect(sendButton(wrapper).attributes('type')).toBe('button')
+      expect(sendButton(wrapper).attributes('id')).toBe('wsmessage-btn')
+    })
+
+    it.each([
+      ['empty', ''],
+      ['only spaces', '   '],
+    ])('disables the send button when the message is %s', async (_, text) => {
+      const wrapper = mountBar()
+
+      await write(wrapper, text)
+
+      expect(sendButton(wrapper).element.disabled).toBe(true)
+    })
+
+    it('enables the send button when there is a message', async () => {
+      const wrapper = mountBar()
+
+      await write(wrapper, 'hello')
+
+      expect(sendButton(wrapper).element.disabled).toBe(false)
+    })
   })
 
-  describe('messages', () => {
-    it('shows nothing when no conversation is open', async () => {
-      const wrapper = await mountMessages()
+  describe('send', () => {
+    it('sends the trimmed message to the open conversation when Enter is pressed', async () => {
+      await openConversation('conv-1')
+      mockSend()
+      const wrapper = mountBar()
 
-      expect(messages(wrapper)).toHaveLength(0)
-      expect(pending(wrapper)).toHaveLength(0)
-      expect(olderButton(wrapper).exists()).toBe(false)
+      await write(wrapper, '  hello  ')
+      await pressEnter(wrapper)
+
+      expect(ws.sendMessage).toHaveBeenCalledExactlyOnceWith('conv-1', {
+        content: 'hello',
+        attachments: [],
+      })
     })
 
-    it('shows the messages, newest first in the DOM (the list is reversed by CSS)', async () => {
-      await openConversation([message('m2'), message('m1')])
+    it('sends the message when the send button is clicked', async () => {
+      await openConversation()
+      mockSend()
+      const wrapper = mountBar()
 
-      const wrapper = await mountMessages()
-
-      expect(messages(wrapper).map((m) => m.text())).toEqual([
-        expect.stringContaining('content m2'),
-        expect.stringContaining('content m1'),
-      ])
-      expect(wrapper.find('#messages-list').classes()).toContain('flex-col-reverse')
-    })
-
-    it('shows the author and the local date of each message', async () => {
-      await openConversation([message('m1', 'alice', { createdAt: '2026-11-21T15:00:00' })])
-
-      const wrapper = await mountMessages()
-
-      const text = messages(wrapper)[0]!.text()
-      expect(text).toContain('alice')
-      expect(text).toContain(dateTimeMapper('2026-11-21T15:00:00'))
-    })
-
-    it('shows no date when the message has none', async () => {
-      await openConversation([message('m1', 'alice', { createdAt: null })])
-
-      const wrapper = await mountMessages()
-
-      expect(messages(wrapper)[0]!.find('.text-sm').text()).toBe('')
-    })
-
-    it('highlights only the messages of the current user', async () => {
-      await openConversation([message('m2', 'me'), message('m1', 'alice')])
-
-      const wrapper = await mountMessages()
-
-      expect(messages(wrapper).map((m) => m.classes().includes('background-soft'))).toEqual([
-        true,
-        false,
-      ])
-    })
-
-    it('shows the new messages that arrive', async () => {
-      const store = await openConversation([message('m1')])
-      const wrapper = await mountMessages()
-
-      store.currentMessages.unshift(message('m2'))
+      await write(wrapper, 'hello')
+      await sendButton(wrapper).trigger('click')
       await flushPromises()
 
-      expect(messages(wrapper)).toHaveLength(2)
+      expect(ws.sendMessage).toHaveBeenCalledTimes(1)
+    })
+
+    it('empties the input at once and shows the message as pending until the ack', async () => {
+      const store = await openConversation()
+      mockSend('ack-1')
+      const wrapper = mountBar()
+
+      await write(wrapper, 'hello')
+      await pressEnter(wrapper)
+
+      expect(input(wrapper).element.value).toBe('')
+      const pendingMessage = store.pendingMessages['conv-1']!['ack-1']!
+      expect(pendingMessage.content).toBe('hello')
+      expect(new Date(pendingMessage.createdAt!).getTime()).not.toBeNaN()
+    })
+
+    it('replaces the pending message with the saved one when the ack arrives', async () => {
+      const store = await openConversation()
+      const ack = mockSend('ack-1')
+      const wrapper = mountBar()
+      await write(wrapper, 'hello')
+      await pressEnter(wrapper)
+
+      ack.resolve(ackFor('ack-1', { id: 'saved-1', content: 'hello' }))
+      await flushPromises()
+
+      expect(store.pendingMessages['conv-1']).toEqual({})
+      expect(store.currentMessages).toEqual([{ id: 'saved-1', content: 'hello' }])
+    })
+
+    it('does nothing, and keeps the text, when no conversation is open', async () => {
+      const wrapper = mountBar()
+
+      await write(wrapper, 'hello')
+      await pressEnter(wrapper)
+
+      expect(ws.sendMessage).not.toHaveBeenCalled()
+      expect(input(wrapper).element.value).toBe('hello')
+    })
+
+    it.each([
+      ['empty', ''],
+      ['only spaces', '   '],
+    ])('does nothing when the message is %s', async (_, text) => {
+      await openConversation()
+      const wrapper = mountBar()
+
+      await write(wrapper, text)
+      await pressEnter(wrapper)
+
+      expect(ws.sendMessage).not.toHaveBeenCalled()
+    })
+
+    it('lets the user send another message while the first one waits for its ack', async () => {
+      const store = await openConversation()
+      mockSend('ack-1')
+      mockSend('ack-2')
+      const wrapper = mountBar()
+
+      await write(wrapper, 'one')
+      await pressEnter(wrapper)
+      await write(wrapper, 'two')
+      await pressEnter(wrapper)
+
+      expect(Object.keys(store.pendingMessages['conv-1']!)).toEqual(['ack-1', 'ack-2'])
+    })
+  })
+
+  describe('when sending fails', () => {
+    it('removes the pending message and puts the text back when the ack fails', async () => {
+      const store = await openConversation()
+      const ack = mockSend('ack-1')
+      const wrapper = mountBar()
+      await write(wrapper, 'hello')
+      await pressEnter(wrapper)
+
+      ack.reject(new Error('No ack within 5000ms'))
+      await flushPromises()
+
+      expect(store.pendingMessages['conv-1']).toEqual({})
+      expect(store.currentMessages).toEqual([])
+      expect(input(wrapper).element.value).toBe('hello')
+    })
+
+    it('puts the text back when the message cannot be sent at all', async () => {
+      const store = await openConversation()
+      ws.sendMessage.mockImplementationOnce(() => {
+        throw new Error('WebSocket is not connected')
+      })
+      const wrapper = mountBar()
+
+      await write(wrapper, 'hello')
+      await pressEnter(wrapper)
+
+      expect(store.pendingMessages['conv-1']).toEqual({})
+      expect(input(wrapper).element.value).toBe('hello')
+    })
+
+    it('does not overwrite what the user wrote in the meantime', async () => {
+      await openConversation()
+      const ack = mockSend('ack-1')
+      const wrapper = mountBar()
+      await write(wrapper, 'hello')
+      await pressEnter(wrapper)
+      await write(wrapper, 'new text')
+
+      ack.reject(new Error('Connection closed'))
+      await flushPromises()
+
+      expect(input(wrapper).element.value).toBe('new text')
     })
   })
 
   describe('attachments', () => {
-    const attachment: MessageAttachment = { id: 'a1', mediaFileId: 'f1', fileName: 'photo.png' }
+    it('opens the file picker when the attach button is clicked', async () => {
+      const wrapper = mountBar()
+      const click = vi.spyOn(fileInput(wrapper).element, 'click').mockImplementation(() => {})
 
-    it('shows the attachments of a message, ready to download', async () => {
-      await openConversation([message('m1', 'alice', { attachments: [attachment] })])
+      await attachButton(wrapper).trigger('click')
 
-      const wrapper = await mountMessages()
-
-      const preview = messages(wrapper)[0]!.findComponent(FilePreviewListStub)
-      expect(preview.props('files')).toEqual([attachment])
-      expect(preview.props('canDownload')).toBe(true)
+      expect(click).toHaveBeenCalledTimes(1)
     })
 
-    it('shows no preview for a message without attachments', async () => {
-      await openConversation([message('m1')])
+    it('uploads the chosen file and shows it in the preview, ready to remove', async () => {
+      mediaFileService.uploadFile.mockResolvedValue(uploaded('f1'))
+      const wrapper = mountBar()
+      const file = photo()
 
-      const wrapper = await mountMessages()
+      await chooseFile(wrapper, file)
 
-      expect(wrapper.findComponent(FilePreviewListStub).exists()).toBe(false)
-    })
-
-    it('does not fail when the attachments are null', async () => {
-      await openConversation([
-        message('m1', 'alice', { attachments: null as unknown as MessageAttachment[] }),
+      expect(mediaFileService.uploadFile).toHaveBeenCalledExactlyOnceWith(file)
+      expect(preview(wrapper).props('files')).toEqual([
+        {
+          mediaFileId: 'f1',
+          contentType: 'image/png',
+          url: 'https://files/f1',
+          fileName: 'f1.png',
+        },
       ])
+      expect(preview(wrapper).props('canRemove')).toBe(true)
+    })
 
-      const wrapper = await mountMessages()
+    it('empties the file input so the same file can be chosen again', async () => {
+      mediaFileService.uploadFile.mockResolvedValue(uploaded('f1'))
+      const wrapper = mountBar()
+      const setValue = vi.spyOn(fileInput(wrapper).element, 'value', 'set')
 
-      expect(messages(wrapper)).toHaveLength(1)
-      expect(wrapper.findComponent(FilePreviewListStub).exists()).toBe(false)
+      await chooseFile(wrapper, photo())
+
+      expect(setValue).toHaveBeenLastCalledWith('')
+    })
+
+    it('does nothing when no file was chosen', async () => {
+      const wrapper = mountBar()
+
+      await chooseFile(wrapper, null)
+
+      expect(mediaFileService.uploadFile).not.toHaveBeenCalled()
+      expect(preview(wrapper).exists()).toBe(false)
+    })
+
+    it('adds nothing when the upload returns no file', async () => {
+      mediaFileService.uploadFile.mockResolvedValue(undefined)
+      const wrapper = mountBar()
+
+      await chooseFile(wrapper, photo())
+
+      expect(preview(wrapper).exists()).toBe(false)
+    })
+
+    it('adds nothing, and lets the user try again, when the upload fails', async () => {
+      mediaFileService.uploadFile.mockRejectedValue(new Error('Too large'))
+      const wrapper = mountBar()
+
+      await chooseFile(wrapper, photo())
+
+      expect(preview(wrapper).exists()).toBe(false)
+      expect(attachButton(wrapper).element.disabled).toBe(false)
+    })
+
+    it('removes a file when the preview asks for it', async () => {
+      mediaFileService.uploadFile
+        .mockResolvedValueOnce(uploaded('f1'))
+        .mockResolvedValueOnce(uploaded('f2'))
+      const wrapper = mountBar()
+      await chooseFile(wrapper, photo())
+      await chooseFile(wrapper, photo())
+
+      preview(wrapper).vm.$emit('remove', { mediaFileId: 'f1' })
+      await flushPromises()
+
+      expect(
+        (preview(wrapper).props('files') as { mediaFileId: string }[]).map((f) => f.mediaFileId)
+      ).toEqual(['f2'])
+    })
+
+    it('blocks sending and attaching while a file is uploading', async () => {
+      await openConversation()
+      const upload = deferred<UploadFileResponse>()
+      mediaFileService.uploadFile.mockReturnValue(upload.promise)
+      const wrapper = mountBar()
+      await write(wrapper, 'look at this')
+
+      await chooseFile(wrapper, photo())
+      expect(sendButton(wrapper).element.disabled).toBe(true)
+      expect(attachButton(wrapper).element.disabled).toBe(true)
+      await pressEnter(wrapper)
+      expect(ws.sendMessage).not.toHaveBeenCalled()
+
+      upload.resolve(uploaded('f1'))
+      await flushPromises()
+      expect(sendButton(wrapper).element.disabled).toBe(false)
+    })
+
+    it('can send a message with only attachments', async () => {
+      await openConversation()
+      mediaFileService.uploadFile.mockResolvedValue(uploaded('f1'))
+      mockSend()
+      const wrapper = mountBar()
+      await chooseFile(wrapper, photo())
+
+      expect(sendButton(wrapper).element.disabled).toBe(false)
+      await pressEnter(wrapper)
+
+      expect(ws.sendMessage).toHaveBeenCalledExactlyOnceWith('conv-1', {
+        content: '',
+        attachments: [{ mediaFileId: 'f1' }],
+      })
+    })
+
+    it('sends only the id of each attachment and removes them from the preview at once', async () => {
+      await openConversation()
+      mediaFileService.uploadFile
+        .mockResolvedValueOnce(uploaded('f1'))
+        .mockResolvedValueOnce(uploaded('f2'))
+      mockSend()
+      const wrapper = mountBar()
+      await chooseFile(wrapper, photo())
+      await chooseFile(wrapper, photo())
+
+      await write(wrapper, 'photos')
+      await pressEnter(wrapper)
+
+      expect(ws.sendMessage).toHaveBeenCalledExactlyOnceWith('conv-1', {
+        content: 'photos',
+        attachments: [{ mediaFileId: 'f1' }, { mediaFileId: 'f2' }],
+      })
+      expect(preview(wrapper).exists()).toBe(false)
+    })
+
+    it('puts the attachments back when sending fails', async () => {
+      await openConversation()
+      mediaFileService.uploadFile
+        .mockResolvedValueOnce(uploaded('f1'))
+        .mockResolvedValueOnce(uploaded('f2'))
+      const ack = mockSend()
+      const wrapper = mountBar()
+      await chooseFile(wrapper, photo())
+      await pressEnter(wrapper)
+      // A new file attached while the first message waits for its ack
+      await chooseFile(wrapper, photo())
+
+      ack.reject(new Error('Connection closed'))
+      await flushPromises()
+
+      expect(
+        (preview(wrapper).props('files') as { mediaFileId: string }[]).map((f) => f.mediaFileId)
+      ).toEqual(['f1', 'f2'])
     })
   })
 
-  describe('pending messages', () => {
-    const sending = (content: string) =>
-      ({ content, attachments: [], createdAt: '2026-11-21T16:00:00Z' }) as unknown as ChatMessage
+  describe('emojis', () => {
+    const emojiButton = (wrapper: VueWrapper) =>
+      wrapper.find<HTMLButtonElement>('button[aria-label="Emojis"]')
+    const picker = (wrapper: VueWrapper) => wrapper.find('#emoji-picker')
+    const suggestions = (wrapper: VueWrapper) =>
+      wrapper.findAll('#emoji-suggestions [role="option"]')
 
-    it('shows the pending messages of the open conversation with the current user and the date', async () => {
-      const store = await openConversation([message('m1')])
-      store.addPendingMessage('ack-1', sending('hello'))
+    // What the browser does when the user writes: the value, the caret and the input event
+    async function typeAt(wrapper: VueWrapper, text: string, caret = text.length) {
+      const el = input(wrapper).element
+      el.value = text
+      el.setSelectionRange(caret, caret)
+      await input(wrapper).trigger('input')
+      await flushPromises()
+    }
 
-      const wrapper = await mountMessages()
-
-      expect(pending(wrapper)).toHaveLength(1)
-      expect(pending(wrapper)[0]!.text()).toContain('me')
-      expect(pending(wrapper)[0]!.text()).toContain(dateTimeMapper('2026-11-21T16:00:00Z'))
-      expect(pending(wrapper)[0]!.text()).toContain('hello')
-      expect(pending(wrapper)[0]!.classes()).toContain('opacity-25')
+    beforeEach(() => {
+      localStorage.clear()
+      emojiMocks.getEmojiGroups.mockResolvedValue(emojiGroups())
     })
 
-    it('shows several pending messages without id (keyed by the id of what was sent)', async () => {
-      const store = await openConversation([])
-      store.addPendingMessage('ack-1', sending('one'))
-      store.addPendingMessage('ack-2', sending('two'))
+    it('has a labelled button that opens and closes the emoji picker', async () => {
+      const wrapper = mountBar()
+      expect(picker(wrapper).exists()).toBe(false)
+      expect(emojiButton(wrapper).attributes('aria-expanded')).toBe('false')
 
-      const wrapper = await mountMessages()
+      await emojiButton(wrapper).trigger('click')
+      await flushPromises()
+      expect(picker(wrapper).exists()).toBe(true)
+      expect(emojiButton(wrapper).attributes('aria-expanded')).toBe('true')
 
-      expect(pending(wrapper).map((p) => p.text())).toEqual([
-        expect.stringContaining('one'),
-        expect.stringContaining('two'),
-      ])
+      await emojiButton(wrapper).trigger('click')
+      expect(picker(wrapper).exists()).toBe(false)
     })
 
-    it('does not show the pending messages of another conversation', async () => {
-      const store = await openConversation([])
-      store.pendingMessages['conv-2'] = { 'ack-1': sending('elsewhere') }
-
-      const wrapper = await mountMessages()
-
-      expect(pending(wrapper)).toHaveLength(0)
-    })
-
-    it('removes a pending message when it is confirmed', async () => {
-      const store = await openConversation([])
-      store.addPendingMessage('ack-1', sending('hello'))
-      const wrapper = await mountMessages()
-
-      store.removePendingMessage('ack-1')
+    it('inserts the picked emoji where the caret was, and keeps the picker open', async () => {
+      const wrapper = mountBar()
+      await typeAt(wrapper, 'hello world', 5)
+      await emojiButton(wrapper).trigger('click')
       await flushPromises()
 
-      expect(pending(wrapper)).toHaveLength(0)
-    })
-  })
-
-  describe('older messages', () => {
-    it('shows the button only when there are older messages', async () => {
-      await openConversation([message('m1')], 'cursor-2')
-
-      const wrapper = await mountMessages()
-
-      expect(olderButton(wrapper).text()).toBe('Get Older Messages')
-      expect(olderButton(wrapper).attributes('type')).toBe('button')
-    })
-
-    it('hides the button on the last page', async () => {
-      await openConversation([message('m1')], null)
-
-      const wrapper = await mountMessages()
-
-      expect(olderButton(wrapper).exists()).toBe(false)
-    })
-
-    it('loads the next page and adds it after the current messages', async () => {
-      await openConversation([message('m2')], 'cursor-2')
-      messageService.getMessagesByConversationId.mockResolvedValueOnce(page([message('m1')]))
-      const wrapper = await mountMessages()
-
-      await olderButton(wrapper).trigger('click')
+      await wrapper.find('.emoji-option').trigger('click')
       await flushPromises()
 
-      expect(messageService.getMessagesByConversationId).toHaveBeenCalledExactlyOnceWith(
-        'conv-1',
-        'cursor-2',
-        20
-      )
-      expect(messages(wrapper).map((m) => m.text())).toEqual([
-        expect.stringContaining('content m2'),
-        expect.stringContaining('content m1'),
-      ])
-      expect(olderButton(wrapper).exists()).toBe(false)
+      expect(input(wrapper).element.value).toBe('hello😀 world')
+      expect(input(wrapper).element.selectionStart).toBe(7)
+      expect(picker(wrapper).exists()).toBe(true)
     })
 
-    it('disables the button while loading and ignores a second click', async () => {
-      await openConversation([message('m2')], 'cursor-2')
-      const request = deferred<PageResult<ChatMessage>>()
-      messageService.getMessagesByConversationId.mockReturnValueOnce(request.promise)
-      const wrapper = await mountMessages()
+    it('sends a message with emojis as they are', async () => {
+      await openConversation('conv-1')
+      mockSend()
+      const wrapper = mountBar()
 
-      await olderButton(wrapper).trigger('click')
-      expect(olderButton(wrapper).attributes('disabled')).toBeDefined()
-      olderButton(wrapper).element.removeAttribute('disabled')
-      await olderButton(wrapper).trigger('click')
+      await write(wrapper, 'hi 👋 👨‍👩‍👧')
+      await pressEnter(wrapper)
 
-      request.resolve(page([message('m1')], 'cursor-3'))
-      await flushPromises()
-      expect(messageService.getMessagesByConversationId).toHaveBeenCalledTimes(1)
-      expect(olderButton(wrapper).attributes('disabled')).toBeUndefined()
+      expect(ws.sendMessage).toHaveBeenCalledExactlyOnceWith('conv-1', {
+        content: 'hi 👋 👨‍👩‍👧',
+        attachments: [],
+      })
     })
 
-    it('keeps the button enabled to retry when loading fails', async () => {
-      await openConversation([message('m2')], 'cursor-2')
-      messageService.getMessagesByConversationId.mockRejectedValueOnce(new Error('Network down'))
-      const wrapper = await mountMessages()
-
-      await olderButton(wrapper).trigger('click')
+    it('closes the picker with Escape and gives the focus back to the input', async () => {
+      const wrapper = mount(ChatMessageBar, {
+        props: { chatName: 'general' },
+        attachTo: document.body,
+        global: { plugins: [pinia], stubs: { FilePreviewList: FilePreviewListStub } },
+      })
+      await emojiButton(wrapper).trigger('click')
       await flushPromises()
 
-      expect(messages(wrapper)).toHaveLength(1)
-      expect(olderButton(wrapper).exists()).toBe(true)
-      expect(olderButton(wrapper).attributes('disabled')).toBeUndefined()
+      await wrapper.find('#emoji-search').trigger('keydown', { key: 'Escape' })
+
+      expect(picker(wrapper).exists()).toBe(false)
+      expect(document.activeElement).toBe(input(wrapper).element)
+      wrapper.unmount()
+    })
+
+    it('closes the picker on a click outside the message bar', async () => {
+      const wrapper = mountBar()
+      await emojiButton(wrapper).trigger('click')
+      await flushPromises()
+
+      document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+      await flushPromises()
+
+      expect(picker(wrapper).exists()).toBe(false)
+    })
+
+    it('suggests emojis while a :shortcode is written', async () => {
+      const wrapper = mountBar()
+
+      await typeAt(wrapper, 'nice :thu')
+
+      expect(suggestions(wrapper).map((x) => x.text())).toEqual([':thumbs_up:'])
+      expect(suggestions(wrapper)[0]!.find('img').attributes('alt')).toBe('👍')
+    })
+
+    it('Enter picks the suggestion and does not send the message', async () => {
+      await openConversation()
+      const wrapper = mountBar()
+      await typeAt(wrapper, 'nice :thu')
+
+      await pressEnter(wrapper)
+
+      expect(ws.sendMessage).not.toHaveBeenCalled()
+      expect(input(wrapper).element.value).toBe('nice 👍')
+      expect(suggestions(wrapper)).toHaveLength(0)
+    })
+
+    it('Enter sends the message once the suggestions are closed', async () => {
+      await openConversation('conv-1')
+      mockSend()
+      const wrapper = mountBar()
+      await typeAt(wrapper, 'nice :thu')
+      await input(wrapper).trigger('keydown', { key: 'Escape' })
+
+      await pressEnter(wrapper)
+
+      expect(ws.sendMessage).toHaveBeenCalledExactlyOnceWith('conv-1', {
+        content: 'nice :thu',
+        attachments: [],
+      })
+    })
+
+    it('a click on a suggestion picks it', async () => {
+      const wrapper = mountBar()
+      await typeAt(wrapper, ':dog')
+
+      await suggestions(wrapper)[0]!.trigger('mousedown')
+      await flushPromises()
+
+      expect(input(wrapper).element.value).toBe('🐶')
+    })
+
+    it('turns a complete :shortcode: into its emoji', async () => {
+      const wrapper = mountBar()
+
+      await typeAt(wrapper, 'good :dog_face:')
+      await flushPromises()
+
+      expect(input(wrapper).element.value).toBe('good 🐶')
+    })
+
+    it('does not send while an IME is composing a character', async () => {
+      await openConversation()
+      const wrapper = mountBar()
+      await write(wrapper, 'こんにちは')
+
+      await input(wrapper).trigger('keydown', { key: 'Enter', isComposing: true })
+      await flushPromises()
+
+      expect(ws.sendMessage).not.toHaveBeenCalled()
     })
   })
 })

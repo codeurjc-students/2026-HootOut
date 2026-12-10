@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import EmojiImage from '@/components/shared/emoji/EmojiImage.vue'
   import type { EmojiItem } from '@/types'
 
   const { suggestions, activeIndex } = defineProps<{
@@ -27,7 +28,7 @@
       :aria-selected="index === activeIndex"
       @mousedown.prevent="emit('select', item)"
     >
-      <span class="text-xl">{{ item.emoji }}</span>
+      <EmojiImage :emoji="item.emoji" :size="22" />
       <span class="truncate text-sm">:{{ item.shortcode }}:</span>
     </li>
   </ul>

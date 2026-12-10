@@ -1,0 +1,192 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
+import { nextTick, ref } from 'vue'
+import { MAX_EMOJI_SUGGESTIONS, useEmojiAutocomplete } from '@/composables/useEmojiAutocomplete'
+import { emojiGroups } from '@/test-utils/emojis'
+import type { EmojiGroup } from '@/types'
+
+const mocks = vi.hoisted(() => ({ getEmojiGroups: vi.fn() }))
+vi.mock('@/services/emoji/EmojiService', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/services/emoji/EmojiService')>()
+  return { ...original, default: { getEmojiGroups: mocks.getEmojiGroups } }
+})
+
+function setup() {
+  const message = ref('')
+  const el = document.createElement('input')
+  document.body.appendChild(el)
+  const input = ref<HTMLInputElement | undefined>(el)
+  const autocomplete = useEmojiAutocomplete(message, input)
+
+  // What v-model and the input event do when the user writes
+  async function type(value: string, caret = value.length) {
+    el.value = value
+    el.setSelectionRange(caret, caret)
+    message.value = value
+    await autocomplete.onInput()
+    await flushPromises()
+  }
+
+  function key(name: string) {
+    const event = new KeyboardEvent('keydown', { key: name, cancelable: true })
+    const handled = autocomplete.onKeydown(event)
+    return { handled, prevented: event.defaultPrevented }
+  }
+
+  return { message, el, autocomplete, type, key }
+}
+
+describe('useEmojiAutocomplete', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    localStorage.clear()
+    mocks.getEmojiGroups.mockResolvedValue(emojiGroups())
+  })
+
+  it('does not load the emojis until a colon is written', async () => {
+    const { type } = setup()
+
+    await type('hello')
+    expect(mocks.getEmojiGroups).not.toHaveBeenCalled()
+
+    await type('hello :')
+    expect(mocks.getEmojiGroups).toHaveBeenCalledTimes(1)
+  })
+
+  it('suggests emojis for the shortcode being written', async () => {
+    const { type, autocomplete } = setup()
+
+    await type('hi :thu')
+
+    expect(autocomplete.isOpen.value).toBe(true)
+    expect(autocomplete.suggestions.value.map((x) => x.emoji)).toEqual(['👍'])
+  })
+
+  it(`suggests at most ${MAX_EMOJI_SUGGESTIONS} emojis`, async () => {
+    const many: EmojiGroup[] = [
+      {
+        id: 'g',
+        name: 'G',
+        icon: 'a',
+        emojis: Array.from({ length: 20 }, (_, i) => ({
+          emoji: `e${i}`,
+          name: `smile ${i}`,
+          shortcode: `smile_${i}`,
+        })),
+      },
+    ]
+    mocks.getEmojiGroups.mockResolvedValueOnce(many)
+    const { type, autocomplete } = setup()
+
+    await type(':smi')
+
+    expect(autocomplete.suggestions.value).toHaveLength(MAX_EMOJI_SUGGESTIONS)
+  })
+
+  it('suggests nothing for one character or a colon inside a word', async () => {
+    const { type, autocomplete } = setup()
+
+    await type(':t')
+    expect(autocomplete.isOpen.value).toBe(false)
+
+    await type('at 10:30')
+    expect(autocomplete.isOpen.value).toBe(false)
+  })
+
+  it('closes when the colon is deleted', async () => {
+    const { type, autocomplete } = setup()
+    await type(':thu')
+
+    await type('thu')
+
+    expect(autocomplete.isOpen.value).toBe(false)
+  })
+
+  it('replaces the shortcode with the selected emoji and puts the caret after it', async () => {
+    const { type, autocomplete, message, el } = setup()
+    await type('hi :thu and more', 7)
+
+    autocomplete.select(autocomplete.suggestions.value[0]!)
+    await nextTick()
+
+    expect(message.value).toBe('hi 👍 and more')
+    expect(el.selectionStart).toBe(5)
+    expect(autocomplete.isOpen.value).toBe(false)
+    expect(JSON.parse(localStorage.getItem('hootout.recentEmojis')!)).toEqual(['👍'])
+  })
+
+  it('turns a complete :shortcode: into its emoji', async () => {
+    const { type, message, autocomplete } = setup()
+
+    await type('good dog :dog_face:')
+
+    expect(message.value).toBe('good dog 🐶')
+    expect(autocomplete.isOpen.value).toBe(false)
+  })
+
+  it('leaves a complete :shortcode: that does not exist as it is', async () => {
+    const { type, message } = setup()
+
+    await type('look :not_an_emoji:')
+
+    expect(message.value).toBe('look :not_an_emoji:')
+  })
+
+  describe('keys', () => {
+    it('uses no key while closed', () => {
+      const { key } = setup()
+
+      expect(key('Enter')).toEqual({ handled: false, prevented: false })
+    })
+
+    it('moves the active suggestion with the arrows, going round', async () => {
+      const { type, key, autocomplete } = setup()
+      await type(':face')
+      const count = autocomplete.suggestions.value.length
+
+      expect(key('ArrowDown')).toEqual({ handled: true, prevented: true })
+      expect(autocomplete.activeIndex.value).toBe(1)
+
+      key('ArrowUp')
+      key('ArrowUp')
+      expect(autocomplete.activeIndex.value).toBe(count - 1)
+    })
+
+    it.each(['Enter', 'Tab'])('%s selects the active suggestion', async (name) => {
+      const { type, key, message } = setup()
+      await type(':grinning')
+      key('ArrowDown')
+
+      expect(key(name).handled).toBe(true)
+      expect(message.value).toBe('😄')
+    })
+
+    it('Escape closes the suggestions', async () => {
+      const { type, key, autocomplete, message } = setup()
+      await type(':thu')
+
+      expect(key('Escape').handled).toBe(true)
+      expect(autocomplete.isOpen.value).toBe(false)
+      expect(message.value).toBe(':thu')
+    })
+
+    it('lets other keys through', async () => {
+      const { type, key } = setup()
+      await type(':thu')
+
+      expect(key('a')).toEqual({ handled: false, prevented: false })
+    })
+  })
+
+  it('suggests nothing when the emojis cannot be loaded, and tries again on the next colon', async () => {
+    mocks.getEmojiGroups.mockRejectedValueOnce(new Error('network'))
+    const { type, autocomplete } = setup()
+
+    await type(':thu')
+    expect(autocomplete.isOpen.value).toBe(false)
+
+    await type(':thum')
+    expect(mocks.getEmojiGroups).toHaveBeenCalledTimes(2)
+    expect(autocomplete.isOpen.value).toBe(true)
+  })
+})

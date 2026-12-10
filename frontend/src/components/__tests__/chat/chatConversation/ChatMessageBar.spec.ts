@@ -3,6 +3,7 @@ import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import ChatMessageBar from '@/components/chat/chatConversation/ChatMessageBar.vue'
+import { emojiGroups } from '@/test-utils/emojis'
 import { conversationStore } from '@/stores/conversation'
 import {
   WSMessageType,
@@ -29,6 +30,12 @@ vi.mock('@/services/mediaFile/MediaFileService', () => ({ default: mocks.mediaFi
 vi.mock('@/services/common/websocketsMessage/WebSocketsMessageService', () => ({
   default: mocks.ws,
 }))
+
+const emojiMocks = vi.hoisted(() => ({ getEmojiGroups: vi.fn() }))
+vi.mock('@/services/emoji/EmojiService', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/services/emoji/EmojiService')>()
+  return { ...original, default: { getEmojiGroups: emojiMocks.getEmojiGroups } }
+})
 
 const { ws, mediaFileService } = mocks
 
@@ -116,7 +123,7 @@ async function write(wrapper: VueWrapper, text: string) {
 }
 
 async function pressEnter(wrapper: VueWrapper) {
-  await input(wrapper).trigger('keyup.enter')
+  await input(wrapper).trigger('keydown', { key: 'Enter' })
   await flushPromises()
 }
 
@@ -468,6 +475,163 @@ describe('ChatMessageBar.vue', () => {
       expect(
         (preview(wrapper).props('files') as { mediaFileId: string }[]).map((f) => f.mediaFileId)
       ).toEqual(['f1', 'f2'])
+    })
+  })
+
+  describe('emojis', () => {
+    const emojiButton = (wrapper: VueWrapper) =>
+      wrapper.find<HTMLButtonElement>('button[aria-label="Emojis"]')
+    const picker = (wrapper: VueWrapper) => wrapper.find('#emoji-picker')
+    const suggestions = (wrapper: VueWrapper) =>
+      wrapper.findAll('#emoji-suggestions [role="option"]')
+
+    // What the browser does when the user writes: the value, the caret and the input event
+    async function typeAt(wrapper: VueWrapper, text: string, caret = text.length) {
+      const el = input(wrapper).element
+      el.value = text
+      el.setSelectionRange(caret, caret)
+      await input(wrapper).trigger('input')
+      await flushPromises()
+    }
+
+    beforeEach(() => {
+      localStorage.clear()
+      emojiMocks.getEmojiGroups.mockResolvedValue(emojiGroups())
+    })
+
+    it('has a labelled button that opens and closes the emoji picker', async () => {
+      const wrapper = mountBar()
+      expect(picker(wrapper).exists()).toBe(false)
+      expect(emojiButton(wrapper).attributes('aria-expanded')).toBe('false')
+
+      await emojiButton(wrapper).trigger('click')
+      await flushPromises()
+      expect(picker(wrapper).exists()).toBe(true)
+      expect(emojiButton(wrapper).attributes('aria-expanded')).toBe('true')
+
+      await emojiButton(wrapper).trigger('click')
+      expect(picker(wrapper).exists()).toBe(false)
+    })
+
+    it('inserts the picked emoji where the caret was, and keeps the picker open', async () => {
+      const wrapper = mountBar()
+      await typeAt(wrapper, 'hello world', 5)
+      await emojiButton(wrapper).trigger('click')
+      await flushPromises()
+
+      await wrapper.find('.emoji-option').trigger('click')
+      await flushPromises()
+
+      expect(input(wrapper).element.value).toBe('hello😀 world')
+      expect(input(wrapper).element.selectionStart).toBe(7)
+      expect(picker(wrapper).exists()).toBe(true)
+    })
+
+    it('sends a message with emojis as they are', async () => {
+      await openConversation('conv-1')
+      mockSend()
+      const wrapper = mountBar()
+
+      await write(wrapper, 'hi 👋 👨‍👩‍👧')
+      await pressEnter(wrapper)
+
+      expect(ws.sendMessage).toHaveBeenCalledExactlyOnceWith('conv-1', {
+        content: 'hi 👋 👨‍👩‍👧',
+        attachments: [],
+      })
+    })
+
+    it('closes the picker with Escape and gives the focus back to the input', async () => {
+      const wrapper = mount(ChatMessageBar, {
+        props: { chatName: 'general' },
+        attachTo: document.body,
+        global: { plugins: [pinia], stubs: { FilePreviewList: FilePreviewListStub } },
+      })
+      await emojiButton(wrapper).trigger('click')
+      await flushPromises()
+
+      await wrapper.find('#emoji-search').trigger('keydown', { key: 'Escape' })
+
+      expect(picker(wrapper).exists()).toBe(false)
+      expect(document.activeElement).toBe(input(wrapper).element)
+      wrapper.unmount()
+    })
+
+    it('closes the picker on a click outside the message bar', async () => {
+      const wrapper = mountBar()
+      await emojiButton(wrapper).trigger('click')
+      await flushPromises()
+
+      document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+      await flushPromises()
+
+      expect(picker(wrapper).exists()).toBe(false)
+    })
+
+    it('suggests emojis while a :shortcode is written', async () => {
+      const wrapper = mountBar()
+
+      await typeAt(wrapper, 'nice :thu')
+
+      expect(suggestions(wrapper).map((x) => x.text())).toEqual([':thumbs_up:'])
+      expect(suggestions(wrapper)[0]!.find('img').attributes('alt')).toBe('👍')
+    })
+
+    it('Enter picks the suggestion and does not send the message', async () => {
+      await openConversation()
+      const wrapper = mountBar()
+      await typeAt(wrapper, 'nice :thu')
+
+      await pressEnter(wrapper)
+
+      expect(ws.sendMessage).not.toHaveBeenCalled()
+      expect(input(wrapper).element.value).toBe('nice 👍')
+      expect(suggestions(wrapper)).toHaveLength(0)
+    })
+
+    it('Enter sends the message once the suggestions are closed', async () => {
+      await openConversation('conv-1')
+      mockSend()
+      const wrapper = mountBar()
+      await typeAt(wrapper, 'nice :thu')
+      await input(wrapper).trigger('keydown', { key: 'Escape' })
+
+      await pressEnter(wrapper)
+
+      expect(ws.sendMessage).toHaveBeenCalledExactlyOnceWith('conv-1', {
+        content: 'nice :thu',
+        attachments: [],
+      })
+    })
+
+    it('a click on a suggestion picks it', async () => {
+      const wrapper = mountBar()
+      await typeAt(wrapper, ':dog')
+
+      await suggestions(wrapper)[0]!.trigger('mousedown')
+      await flushPromises()
+
+      expect(input(wrapper).element.value).toBe('🐶')
+    })
+
+    it('turns a complete :shortcode: into its emoji', async () => {
+      const wrapper = mountBar()
+
+      await typeAt(wrapper, 'good :dog_face:')
+      await flushPromises()
+
+      expect(input(wrapper).element.value).toBe('good 🐶')
+    })
+
+    it('does not send while an IME is composing a character', async () => {
+      await openConversation()
+      const wrapper = mountBar()
+      await write(wrapper, 'こんにちは')
+
+      await input(wrapper).trigger('keydown', { key: 'Enter', isComposing: true })
+      await flushPromises()
+
+      expect(ws.sendMessage).not.toHaveBeenCalled()
     })
   })
 })

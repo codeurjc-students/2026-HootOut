@@ -76,7 +76,7 @@ namespace HootOut.HootOutWebsockets.Services
                     return;
                 }
 
-                message.Write(buffer, 0, result.Count);
+                await message.WriteAsync(buffer, 0, result.Count, CancellationToken.None);
 
                 if (result.EndOfMessage)
                 {

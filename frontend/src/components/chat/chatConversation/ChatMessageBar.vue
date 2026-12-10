@@ -1,10 +1,14 @@
 <script setup lang="ts">
+  import EmojiPicker from '@/components/shared/emoji/EmojiPicker.vue'
+  import EmojiSuggestions from '@/components/shared/emoji/EmojiSuggestions.vue'
   import FilePreviewList from '@/components/shared/filePreview/FilePreviewList.vue'
+  import { useEmojiAutocomplete } from '@/composables/useEmojiAutocomplete'
+  import { insertAtCaret } from '@/services/emoji/textInsertion'
   import wsMessageService from '@/services/common/websocketsMessage/WebSocketsMessageService'
   import MediaFileService from '@/services/mediaFile/MediaFileService'
   import { conversationStore } from '@/stores/conversation'
-  import type { ChatMessage, MessageAttachment } from '@/types'
-  import { computed, ref } from 'vue'
+  import type { ChatMessage, EmojiItem, MessageAttachment } from '@/types'
+  import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
   const { chatName } = defineProps<{
     chatName: string
@@ -16,6 +20,11 @@
   const fileInput = ref<HTMLInputElement>()
   const attachments = ref<MessageAttachment[]>([])
   const uploading = ref(false)
+  const messageInput = ref<HTMLInputElement>()
+  const messageBar = ref<HTMLElement>()
+  const pickerOpen = ref(false)
+
+  const autocomplete = useEmojiAutocomplete(message, messageInput)
 
   const canSend = computed(
     () => !uploading.value && (message.value.trim() !== '' || attachments.value.length > 0)
@@ -30,6 +39,7 @@
     const sentAttachments = attachments.value
     message.value = ''
     attachments.value = []
+    autocomplete.close()
 
     const chatMessage = {
       content,
@@ -54,6 +64,50 @@
       attachments.value = [...sentAttachments, ...attachments.value]
     }
   }
+
+  function onMessageKeydown(event: KeyboardEvent) {
+    // Keys used by the open suggestions do not send the message
+    if (autocomplete.onKeydown(event)) return
+    // Enter while an IME is composing a character only confirms the character
+    if (event.key === 'Enter' && !event.isComposing) sendMessage()
+  }
+
+  function togglePicker() {
+    pickerOpen.value = !pickerOpen.value
+  }
+
+  function closePicker() {
+    pickerOpen.value = false
+    messageInput.value?.focus()
+  }
+
+  // The emoji goes where the caret was; the input keeps its selection while the picker has focus
+  function insertEmoji(item: EmojiItem) {
+    const el = messageInput.value
+    const edit = insertAtCaret(
+      message.value,
+      item.emoji,
+      el?.selectionStart ?? null,
+      el?.selectionEnd ?? null
+    )
+    message.value = edit.value
+    nextTick(() => {
+      if (!el) return
+      el.value = edit.value
+      el.setSelectionRange(edit.caret, edit.caret)
+    })
+  }
+
+  // A click outside the message bar closes the picker and the suggestions
+  function onDocumentMousedown(event: MouseEvent) {
+    if (messageBar.value && !messageBar.value.contains(event.target as Node)) {
+      pickerOpen.value = false
+      autocomplete.close()
+    }
+  }
+
+  onMounted(() => document.addEventListener('mousedown', onDocumentMousedown))
+  onBeforeUnmount(() => document.removeEventListener('mousedown', onDocumentMousedown))
 
   function selectFile() {
     fileInput.value?.click()
@@ -96,7 +150,20 @@
       :canRemove="true"
       @remove="removeFile"
     />
-    <div class="m-4 mt-0">
+    <div ref="messageBar" class="relative m-4 mt-0">
+      <div v-if="pickerOpen" class="absolute right-0 bottom-full z-10 mb-2 md:right-[10%]">
+        <EmojiPicker @select="insertEmoji" @close="closePicker" />
+      </div>
+      <div
+        v-if="autocomplete.isOpen.value"
+        class="absolute bottom-full left-0 z-10 mb-2 md:left-[10%]"
+      >
+        <EmojiSuggestions
+          :suggestions="autocomplete.suggestions.value"
+          :active-index="autocomplete.activeIndex.value"
+          @select="autocomplete.select"
+        />
+      </div>
       <div
         class="max-width-full m-0 flex h-12 items-center rounded-[10px] border-1 background-primary p-3 md:mx-auto md:max-w-[80%]"
       >
@@ -113,15 +180,28 @@
           <input id="file-input" ref="fileInput" type="file" hidden @change="uploadFile" />
         </div>
         <input
+          ref="messageInput"
           v-model="message"
           type="text"
           id="message-input"
           aria-label="Write a message"
           class="h-full grow! pl-4!"
-          @keyup.enter="sendMessage"
+          @input="autocomplete.onInput"
+          @keydown="onMessageKeydown"
+          @blur="autocomplete.close"
           :placeholder="`Write a message to ${chatName}`"
           autocomplete="off"
         />
+        <button
+          type="button"
+          class="inline-btn pointer material-symbols-sharp mr-2"
+          id="emoji-btn"
+          aria-label="Emojis"
+          :aria-expanded="pickerOpen"
+          @click="togglePicker"
+        >
+          mood
+        </button>
         <button
           type="button"
           class="inline-btn pointer material-symbols-sharp"

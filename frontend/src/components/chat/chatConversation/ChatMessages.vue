@@ -7,6 +7,7 @@
   import type { ChatMessage } from '@/types'
   import { storeToRefs } from 'pinia'
   import { computed, ref } from 'vue'
+  import MessageContent from './MessageContent.vue'
 
   const conversation = conversationStore()
 
@@ -47,7 +48,7 @@
     >
       <div class="font-semibold">{{ user.username }} {{ dateTimeMapper(message.createdAt) }}</div>
       <div>
-        {{ message.content }}
+        <MessageContent :content="message.content" />
       </div>
     </div>
 
@@ -68,7 +69,7 @@
         :can-download="true"
       />
       <div class="pl-4">
-        {{ message.content }}
+        <MessageContent :content="message.content" />
       </div>
     </div>
     <button
