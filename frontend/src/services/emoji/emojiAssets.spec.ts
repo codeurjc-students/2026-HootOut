@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { emojiImageFile, emojiImageUrl } from '@/services/emoji/emojiAssets'
+import { emojiImageFile, emojiImageUrl } from '@/services/emoji/EmojiAssets'
 
 describe('emojiAssets', () => {
   it.each([
