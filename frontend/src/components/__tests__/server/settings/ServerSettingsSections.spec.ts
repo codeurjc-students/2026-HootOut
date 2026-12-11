@@ -23,6 +23,7 @@ function createTestRouter(): Router {
         component: defineComponent({ render: () => h(RouterView) }),
         children: [
           { path: 'profile', name: 'serverProfile', component: placeholder },
+          { path: 'emojis', name: 'serverEmojis', component: placeholder },
           {
             path: 'members',
             name: 'serverMembers',
@@ -145,6 +146,8 @@ describe('ServerSettingsMenu.vue', () => {
   describe('permissions', () => {
     const rolesLink = (wrapper: VueWrapper) =>
       wrapper.findAll('a').find((a) => a.text() === 'Roles')
+    const emojisLink = (wrapper: VueWrapper) =>
+      wrapper.findAll('a').find((a) => a.text() === 'Emojis')
 
     it('a user without permissions sees the profile and the members, but not the roles', async () => {
       const wrapper = await mountAt(SETTINGS)
@@ -152,6 +155,7 @@ describe('ServerSettingsMenu.vue', () => {
       expect(link(wrapper, 'Server Profile').exists()).toBe(true)
       expect(link(wrapper, 'Server Members').exists()).toBe(true)
       expect(rolesLink(wrapper)).toBeUndefined()
+      expect(emojisLink(wrapper)).toBeUndefined()
     })
 
     it('a user with ModifyRoles sees the roles link', async () => {
@@ -192,6 +196,55 @@ describe('ServerSettingsMenu.vue', () => {
       expect(isHighlighted(wrapper, 'Roles')).toBe(true)
       expect(isHighlighted(wrapper, 'Server Profile')).toBe(false)
       expect(isHighlighted(wrapper, 'Server Members')).toBe(false)
+    })
+
+    it('a user with ManageEmojis sees the emojis link', async () => {
+      setPermissions(ServerPermissionType.ManageEmojis)
+
+      const wrapper = await mountAt(SETTINGS)
+
+      expect(emojisLink(wrapper)!.attributes('href')).toBe(`${SETTINGS}/emojis`)
+    })
+
+    it.each(
+      ALL_PERMISSIONS.filter((p) => p != ServerPermissionType.ManageEmojis).map((p) => [
+        permissionName(p),
+        p,
+      ])
+    )('a user with only %s does not see the emojis link', async (_, permission) => {
+      setPermissions(permission as ServerPermissionType)
+
+      const wrapper = await mountAt(SETTINGS)
+
+      expect(emojisLink(wrapper)).toBeUndefined()
+    })
+
+    it('an admin (all the permissions) sees the emojis link', async () => {
+      setPermissions(...ALL_PERMISSIONS)
+
+      const wrapper = await mountAt(SETTINGS)
+
+      expect(emojisLink(wrapper)).toBeDefined()
+    })
+
+    it('highlights only the emojis link on the emojis page', async () => {
+      setPermissions(ServerPermissionType.ManageEmojis, ServerPermissionType.ModifyRoles)
+
+      const wrapper = await mountAt(`${SETTINGS}/emojis`)
+
+      expect(isHighlighted(wrapper, 'Emojis')).toBe(true)
+      expect(isHighlighted(wrapper, 'Roles')).toBe(false)
+      expect(isHighlighted(wrapper, 'Server Profile')).toBe(false)
+    })
+
+    it('hides the emojis link when ManageEmojis is lost', async () => {
+      setPermissions(ServerPermissionType.ManageEmojis)
+      const wrapper = await mountAt(SETTINGS)
+
+      setPermissions(ServerPermissionType.SendMessages)
+      await flushPromises()
+
+      expect(emojisLink(wrapper)).toBeUndefined()
     })
 
     it('hides the roles link when ModifyRoles is lost', async () => {

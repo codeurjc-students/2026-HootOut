@@ -13,6 +13,9 @@ using HootOut.Contracts.ChatServers.Services;
 using HootOut.Contracts.Common;
 using HootOut.Contracts.Common.Saver;
 using HootOut.Contracts.Friends.Services;
+using HootOut.Contracts.ServerEmojis;
+using HootOut.Contracts.ServerEmojis.Dtos;
+using HootOut.Contracts.ServerEmojis.Services;
 
 namespace HootOut.ChatMessages.Services
 {
@@ -26,6 +29,7 @@ namespace HootOut.ChatMessages.Services
         private readonly IFriendsService friendsService;
         private readonly IChatConversationsService chatConversationsService;
         private readonly IMediaUrlService mediaUrlService;
+        private readonly IServerEmojiService serverEmojiService;
 
         public ChatMessageService(
             ISaver<ChatMessage> saver,
@@ -34,7 +38,8 @@ namespace HootOut.ChatMessages.Services
             IChatServerService chatServerService,
             IFriendsService friendsService,
             IChatConversationsService chatConversationsService,
-            IMediaUrlService mediaUrlService
+            IMediaUrlService mediaUrlService,
+            IServerEmojiService serverEmojiService
             )
         {
             this.saver = saver ?? throw new ArgumentNullException(nameof(saver));
@@ -44,6 +49,7 @@ namespace HootOut.ChatMessages.Services
             this.friendsService = friendsService ?? throw new ArgumentNullException(nameof(friendsService));
             this.chatConversationsService = chatConversationsService ?? throw new ArgumentNullException(nameof(chatConversationsService));
             this.mediaUrlService = mediaUrlService ?? throw new ArgumentNullException(nameof(mediaUrlService));
+            this.serverEmojiService = serverEmojiService ?? throw new ArgumentNullException(nameof(serverEmojiService));
         }
         public async Task<PageResult<ChatMessageDto>> GetMessagesByConversationIdAsync(Guid conversationId, Guid userId, Guid? next, int pageSize = 10, CancellationToken ct = default)
         {
@@ -67,16 +73,19 @@ namespace HootOut.ChatMessages.Services
                 }
             }
 
+            await SetCustomEmojisAsync(conversationId, messages.Items, ct);
+
             return messages;
         }
 
         public async Task<ChatMessageDto> CreateChatMessageAsync(CreateChatMessageRequest request, CancellationToken ct = default)
-        { 
+        {
             ArgumentNullException.ThrowIfNull(request);
             request.Validate();
 
             await ValidateUserCanSendMessagesInConversationAsync(request.ChatConversationId, request.AuthorId, ct);
             await attachmentService.ValidateAttachmentsAsync(request.AuthorId, request.Attachments, ct);
+            var customEmojis = await ValidateCustomEmojisAsync(request.ChatConversationId, request.Content, ct);
 
             ChatMessage chatMessage = Persistable.CreateNew<ChatMessage>();
             chatMessage.Content = request.Content;
@@ -85,6 +94,7 @@ namespace HootOut.ChatMessages.Services
 
             await saver.SaveAsync(chatMessage, ct);
             ChatMessageDto messageDto = chatMessage.ToDto();
+            messageDto.CustomEmojis = customEmojis.ToList();
 
             if (request != null && request.Attachments.Any())
             {
@@ -164,5 +174,56 @@ namespace HootOut.ChatMessages.Services
                 throw new ValidationException(new[] { new ValidationFailure("Conversation", "Cannot send a message to this conversation", conversationId) });
             }
         }
+
+        /// <summary>
+        /// The custom emojis of the content, which must all belong to the server of the channel and exist.
+        /// Custom emojis cannot be used in a direct conversation.
+        /// </summary>
+        private async Task<IReadOnlyList<CustomEmojiDto>> ValidateCustomEmojisAsync(Guid conversationId, string? content, CancellationToken ct)
+        {
+            var ids = CustomEmojiTokens.ParseIds(content);
+            if (ids.Count == 0)
+            {
+                return [];
+            }
+
+            var conversation = await chatConversationsService.GetChatConversationByIdAsync(conversationId, ct);
+            if (conversation?.ConversationType != ChatConversationType.Channel)
+            {
+                throw new ValidationException(new[] { new ValidationFailure("Content", CustomEmojisOnlyInServersMessage) });
+            }
+
+            var emojis = await serverEmojiService.GetConversationEmojisAsync(conversationId, ids, ct);
+            if (emojis.Count != ids.Count)
+            {
+                throw new ValidationException(new[] { new ValidationFailure("Content", UnknownCustomEmojiMessage) });
+            }
+
+            return emojis;
+        }
+
+        /// <summary>Adds to each message the custom emojis of its content that still exist, with one query for the whole page.</summary>
+        private async Task SetCustomEmojisAsync(Guid conversationId, IEnumerable<ChatMessageDto> messages, CancellationToken ct)
+        {
+            var idsByMessage = messages
+                .Select(message => (message, ids: CustomEmojiTokens.ParseIds(message.Content)))
+                .Where(x => x.ids.Count > 0)
+                .ToList();
+            if (idsByMessage.Count == 0)
+            {
+                return;
+            }
+
+            var emojis = (await serverEmojiService.GetConversationEmojisAsync(conversationId, idsByMessage.SelectMany(x => x.ids), ct))
+                .ToDictionary(x => x.Id);
+
+            foreach (var (message, ids) in idsByMessage)
+            {
+                message.CustomEmojis = ids.Where(emojis.ContainsKey).Select(id => emojis[id]).ToList();
+            }
+        }
+
+        public const string CustomEmojisOnlyInServersMessage = "Custom emojis can only be used in the channels of their server";
+        public const string UnknownCustomEmojiMessage = "The message has an emoji that does not belong to this server";
     }
 }

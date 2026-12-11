@@ -101,5 +101,26 @@ namespace HootOut.PostgreSQL.Repositories.ServerEmojis
                 WHERE f."Id" = @Id AND f."Deleted" = FALSE;
                 """, new { Id = mediaFileId }, cancellationToken: ct));
         }
+
+        public async Task<IEnumerable<ServerEmojiDto>> GetConversationEmojisAsync(Guid conversationId, IReadOnlyCollection<Guid> emojiIds, CancellationToken ct)
+        {
+            if (emojiIds.Count == 0)
+            {
+                return [];
+            }
+
+            await using var conn = await provider.OpenConnectionAsync(ct);
+
+            return await conn.QueryAsync<ServerEmojiDto>(new CommandDefinition(
+                $"""
+                SELECT {emojiColumns}, f."FileName", f."ContentType"
+                FROM "HootOut"."ServerEmoji" e
+                INNER JOIN "HootOut"."MediaFile" f ON f."Id" = e."MediaFileId"
+                INNER JOIN "HootOut"."ChatChannel" c ON c."ChatServerId" = e."ChatServerId"
+                WHERE c."ChatConversationId" = @ConversationId
+                  AND e."Id" = ANY(@Ids)
+                  AND e."Deleted" = FALSE;
+                """, new { ConversationId = conversationId, Ids = emojiIds.ToArray() }, cancellationToken: ct));
+        }
     }
 }

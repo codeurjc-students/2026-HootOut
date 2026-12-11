@@ -2,7 +2,9 @@
   import EmojiPicker from '@/components/shared/emoji/EmojiPicker.vue'
   import EmojiSuggestions from '@/components/shared/emoji/EmojiSuggestions.vue'
   import FilePreviewList from '@/components/shared/filePreview/FilePreviewList.vue'
+  import { useConversationEmojis } from '@/composables/useConversationEmojis'
   import { useEmojiAutocomplete } from '@/composables/useEmojiAutocomplete'
+  import { toCustomEmojiTokens } from '@/services/emoji/customEmojis'
   import { insertAtCaret } from '@/services/emoji/textInsertion'
   import wsMessageService from '@/services/common/websocketsMessage/WebSocketsMessageService'
   import MediaFileService from '@/services/mediaFile/MediaFileService'
@@ -24,7 +26,8 @@
   const messageBar = ref<HTMLElement>()
   const pickerOpen = ref(false)
 
-  const autocomplete = useEmojiAutocomplete(message, messageInput)
+  const serverEmojis = useConversationEmojis()
+  const autocomplete = useEmojiAutocomplete(message, messageInput, serverEmojis.emojis)
 
   const canSend = computed(
     () => !uploading.value && (message.value.trim() !== '' || attachments.value.length > 0)
@@ -35,7 +38,9 @@
     if (!conversationId || !canSend.value) return
 
     // The input is emptied at once, so the user can keep writing while the message is sent
-    const content = message.value.trim()
+    const typed = message.value.trim()
+    // ":name:" of the emojis of the server becomes "<:name:id>"; the input keeps what was typed
+    const content = toCustomEmojiTokens(typed, serverEmojis.emojis.value)
     const sentAttachments = attachments.value
     message.value = ''
     attachments.value = []
@@ -60,7 +65,7 @@
     } catch (err) {
       // Not sent: the message goes back to the input so it can be sent again
       if (ackId) conversation.removePendingMessage(ackId)
-      if (message.value === '') message.value = content
+      if (message.value === '') message.value = typed
       attachments.value = [...sentAttachments, ...attachments.value]
     }
   }
@@ -74,6 +79,7 @@
 
   function togglePicker() {
     pickerOpen.value = !pickerOpen.value
+    if (pickerOpen.value) serverEmojis.refresh()
   }
 
   function closePicker() {
@@ -152,7 +158,12 @@
     />
     <div ref="messageBar" class="relative m-4 mt-0">
       <div v-if="pickerOpen" class="absolute right-0 bottom-full z-10 mb-2 md:right-[10%]">
-        <EmojiPicker @select="insertEmoji" @close="closePicker" />
+        <EmojiPicker
+          :custom-emojis="serverEmojis.emojis.value"
+          :server-name="serverEmojis.serverName.value"
+          @select="insertEmoji"
+          @close="closePicker"
+        />
       </div>
       <div
         v-if="autocomplete.isOpen.value"

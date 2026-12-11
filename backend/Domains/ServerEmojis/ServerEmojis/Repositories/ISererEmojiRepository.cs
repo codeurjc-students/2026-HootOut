@@ -16,5 +16,7 @@ namespace HootOut.ServerEmojis.Repositories
         Task<int> CountServerEmojisAsync(Guid serverId, CancellationToken ct);
         /// <summary>The media file if it exists and is not deleted.</summary>
         Task<MediaFileDto?> GetMediaFileAsync(Guid mediaFileId, CancellationToken ct);
+        /// <summary>The emojis with these ids of the server whose channel has this conversation, not deleted. Url is left empty.</summary>
+        Task<IEnumerable<ServerEmojiDto>> GetConversationEmojisAsync(Guid conversationId, IReadOnlyCollection<Guid> emojiIds, CancellationToken ct);
     }
 }

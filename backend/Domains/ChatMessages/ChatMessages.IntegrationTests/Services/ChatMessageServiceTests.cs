@@ -22,6 +22,11 @@ using HootOut.Contracts.Common.Saver;
 using HootOut.Contracts.Permissions.Enums;
 using HootOut.Contracts.Permissions.Requests;
 using HootOut.Contracts.Users.Dtos;
+using HootOut.Contracts.ServerEmojis;
+using HootOut.Contracts.ServerEmojis.Requests;
+using HootOut.Contracts.ServerEmojis.Services;
+using HootOut.ChatMessages.Services;
+using HootOut.MediaFiles.Entities;
 using HootOut.Users.Entities;
 using Moq;
 
@@ -38,6 +43,8 @@ namespace HootOut.ChatMessages.IntegrationTests.Services
         private ISaver<UserInfo> userSaver;
         private IChatChannelsService chatChannelsService;
         private ServerPermissionsTestHelper permissions;
+        private IServerEmojiService emojiService;
+        private ISaver<MediaFile> mediaFileSaver;
 
         public ChatMessageServiceTests(PostgresTestContainer postgressContainer)
         {
@@ -71,6 +78,8 @@ namespace HootOut.ChatMessages.IntegrationTests.Services
             userSaver = container.Resolve<ISaver<UserInfo>>();
             chatChannelsService = container.Resolve<IChatChannelsService>();
             permissions = new ServerPermissionsTestHelper(container);
+            emojiService = container.Resolve<IServerEmojiService>();
+            mediaFileSaver = container.Resolve<ISaver<MediaFile>>();
         }
         public async ValueTask InitializeAsync()
         {
@@ -408,6 +417,160 @@ namespace HootOut.ChatMessages.IntegrationTests.Services
             var read = (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, member.Id, ct: ct)).Items;
             read.Should().ContainSingle().Which.Content.Should().Be(content);
         }
+
+        #region Custom emojis
+
+        [Fact]
+        public async Task CreateMessage_WithCustomEmojisOfTheServer_SavedAsTheyAreAndReturnedWithTheEmojis()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, conversationId, owner, member) = await CreateServerWithChannelAndMemberAsync(ct);
+            var owl = await CreateEmojiAsync(server.Id, owner.Id, "owl", ct);
+            var party = await CreateEmojiAsync(server.Id, owner.Id, "party", ct);
+            var content = $"hi {CustomEmojiTokens.Format("owl", owl.Id)} {CustomEmojiTokens.Format("party", party.Id)}{CustomEmojiTokens.Format("owl", owl.Id)} 😀";
+
+            // Any member can use them, not only the ones that manage emojis
+            var created = await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = member.Id, Content = content }, ct);
+
+            created.Content.Should().Be(content);
+            created.CustomEmojis.Select(x => (x.Id, x.Name)).Should().BeEquivalentTo(new[] { (owl.Id, "owl"), (party.Id, "party") });
+            created.CustomEmojis.Should().OnlyContain(x => !string.IsNullOrEmpty(x.Url));
+
+            var read = (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items.Should().ContainSingle().Subject;
+            read.Content.Should().Be(content);
+            read.CustomEmojis.Select(x => x.Id).Should().BeEquivalentTo(new[] { owl.Id, party.Id });
+            read.CustomEmojis.Single(x => x.Id == owl.Id).Url.Should().Be(owl.Url);
+        }
+
+        [Fact]
+        public async Task CreateMessage_WithoutCustomEmojis_HasEmptyList()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (_, conversationId, owner, _) = await CreateServerWithChannelAndMemberAsync(ct);
+
+            // Text that looks like an emoji but is not a valid token is plain text
+            const string content = ":owl: <:owl:not-a-guid> <:x:00000000-0000-0000-0000-000000000000x";
+            var created = await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Content = content }, ct);
+
+            created.CustomEmojis.Should().BeEmpty();
+            (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items
+                .Should().ContainSingle().Which.CustomEmojis.Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task CreateMessage_WithUnknownCustomEmoji_ThrowsValidationAndSavesNothing()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, conversationId, owner, _) = await CreateServerWithChannelAndMemberAsync(ct);
+            var owl = await CreateEmojiAsync(server.Id, owner.Id, "owl", ct);
+            var content = $"{CustomEmojiTokens.Format("owl", owl.Id)} {CustomEmojiTokens.Format("ghost", Guid.NewGuid())}";
+
+            (await FluentActions.Awaiting(() => chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Content = content }, ct))
+                .Should().ThrowAsync<ValidationException>())
+                .Which.Errors.Should().ContainSingle(x => x.ErrorMessage == ChatMessageService.UnknownCustomEmojiMessage);
+
+            (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items.Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task CreateMessage_WithCustomEmojiOfAnotherServer_ThrowsValidation()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (_, conversationId, owner, _) = await CreateServerWithChannelAndMemberAsync(ct);
+            // The author is the owner of the other server too: it is still not allowed here
+            var otherServer = await permissions.CreateServerAsync(owner.Id, ct: ct);
+            var foreign = await CreateEmojiAsync(otherServer.Id, owner.Id, "foreign", ct);
+
+            (await FluentActions.Awaiting(() => chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Content = CustomEmojiTokens.Format("foreign", foreign.Id) }, ct))
+                .Should().ThrowAsync<ValidationException>())
+                .Which.Errors.Should().ContainSingle(x => x.ErrorMessage == ChatMessageService.UnknownCustomEmojiMessage);
+        }
+
+        [Fact]
+        public async Task CreateMessage_WithDeletedCustomEmoji_ThrowsValidation()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, conversationId, owner, _) = await CreateServerWithChannelAndMemberAsync(ct);
+            var owl = await CreateEmojiAsync(server.Id, owner.Id, "owl", ct);
+            await emojiService.DeleteServerEmojiAsync(server.Id, owl.Id, owner.Id, ct);
+
+            await FluentActions.Awaiting(() => chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Content = CustomEmojiTokens.Format("owl", owl.Id) }, ct))
+                .Should().ThrowAsync<ValidationException>();
+        }
+
+        [Fact]
+        public async Task GetMessages_CustomEmojiDeletedAfterwards_ReadWithoutIt()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, conversationId, owner, member) = await CreateServerWithChannelAndMemberAsync(ct);
+            var owl = await CreateEmojiAsync(server.Id, owner.Id, "owl", ct);
+            var party = await CreateEmojiAsync(server.Id, owner.Id, "party", ct);
+            var content = $"{CustomEmojiTokens.Format("owl", owl.Id)} {CustomEmojiTokens.Format("party", party.Id)}";
+            await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Content = content }, ct);
+
+            await emojiService.DeleteServerEmojiAsync(server.Id, owl.Id, owner.Id, ct);
+
+            // The content keeps the token: the client shows it as :owl: text
+            var read = (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, member.Id, ct: ct)).Items.Should().ContainSingle().Subject;
+            read.Content.Should().Be(content);
+            read.CustomEmojis.Should().ContainSingle().Which.Id.Should().Be(party.Id);
+        }
+
+        [Fact]
+        public async Task GetMessages_CustomEmojiRenamed_ReadWithTheNewName()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, conversationId, owner, _) = await CreateServerWithChannelAndMemberAsync(ct);
+            var owl = await CreateEmojiAsync(server.Id, owner.Id, "owl", ct);
+            var content = CustomEmojiTokens.Format("owl", owl.Id);
+            await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Content = content }, ct);
+
+            await emojiService.UpdateServerEmojiAsync(new UpdateServerEmojiRequest { Name = "big_owl" }, server.Id, owl.Id, owner.Id, ct);
+
+            var read = (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items.Should().ContainSingle().Subject;
+            read.Content.Should().Be(content);
+            read.CustomEmojis.Should().ContainSingle().Which.Name.Should().Be("big_owl");
+        }
+
+        [Fact]
+        public async Task GetMessages_PageWithSeveralMessages_EachOneHasOnlyItsEmojis()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, conversationId, owner, _) = await CreateServerWithChannelAndMemberAsync(ct);
+            var owl = await CreateEmojiAsync(server.Id, owner.Id, "owl", ct);
+            var party = await CreateEmojiAsync(server.Id, owner.Id, "party", ct);
+            var contents = new[]
+            {
+                CustomEmojiTokens.Format("owl", owl.Id),
+                "no emojis",
+                CustomEmojiTokens.Format("party", party.Id),
+            };
+            foreach (var content in contents)
+            {
+                await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Content = content }, ct);
+            }
+
+            var read = (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items.ToDictionary(x => x.Content);
+            read[contents[0]].CustomEmojis.Select(x => x.Id).Should().Equal(owl.Id);
+            read[contents[1]].CustomEmojis.Should().BeEmpty();
+            read[contents[2]].CustomEmojis.Select(x => x.Id).Should().Equal(party.Id);
+        }
+
+        private async Task<HootOut.Contracts.ServerEmojis.Dtos.ServerEmojiDto> CreateEmojiAsync(Guid serverId, Guid userId, string name, CancellationToken ct)
+        {
+            var mediaFile = Persistable.CreateNew<MediaFile>();
+            mediaFile.FileName = $"emoji-{mediaFile.Id}.png";
+            mediaFile.Checksum = Guid.NewGuid().ToString("N");
+            mediaFile.ContentType = "image/png";
+            mediaFile.BytesSize = 1024;
+            mediaFile.Url = $"http://localhost/media/{mediaFile.Id}";
+            mediaFile.OwnerId = userId;
+            await mediaFileSaver.SaveAsync(mediaFile, ct);
+
+            return await emojiService.CreateServerEmojiAsync(new CreateServerEmojiRequest { Name = name, MediaFileId = mediaFile.Id }, serverId, userId, ct);
+        }
+
+        #endregion
 
         private async Task<(ChatServerDto server, Guid conversationId, UserDto owner, UserDto member)> CreateServerWithChannelAndMemberAsync(CancellationToken ct)
         {

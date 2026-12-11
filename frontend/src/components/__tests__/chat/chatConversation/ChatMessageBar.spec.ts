@@ -5,6 +5,8 @@ import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import ChatMessageBar from '@/components/chat/chatConversation/ChatMessageBar.vue'
 import { emojiGroups } from '@/test-utils/emojis'
 import { conversationStore } from '@/stores/conversation'
+import { serverInfoStore } from '@/stores/serverInfo'
+import { serverEmoji } from '@/test-utils/serverEmojis'
 import {
   WSMessageType,
   type ChatMessage,
@@ -36,6 +38,14 @@ vi.mock('@/services/emoji/EmojiService', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/services/emoji/EmojiService')>()
   return { ...original, default: { getEmojiGroups: emojiMocks.getEmojiGroups } }
 })
+
+const serverEmojiMocks = vi.hoisted(() => ({
+  getServerEmojis: vi.fn(),
+  createServerEmoji: vi.fn(),
+  updateServerEmoji: vi.fn(),
+  deleteServerEmoji: vi.fn(),
+}))
+vi.mock('@/services/serverEmoji/ServerEmojiService', () => ({ default: serverEmojiMocks }))
 
 const { ws, mediaFileService } = mocks
 
@@ -632,6 +642,173 @@ describe('ChatMessageBar.vue', () => {
       await flushPromises()
 
       expect(ws.sendMessage).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('custom emojis of the server', () => {
+    const OWL = serverEmoji('0193a3c4-5b6e-7c8d-9e0f-1a2b3c4d5e6f', 'owl')
+    // Same name as a Unicode emoji: the custom one wins
+    const GRIN = serverEmoji('0193a3c4-5b6e-7c8d-9e0f-aaaaaaaaaaaa', 'grinning_face')
+    const emojiButton = (wrapper: VueWrapper) =>
+      wrapper.find<HTMLButtonElement>('button[aria-label="Emojis"]')
+    const suggestions = (wrapper: VueWrapper) =>
+      wrapper.findAll('#emoji-suggestions [role="option"]')
+
+    async function typeAt(wrapper: VueWrapper, text: string) {
+      const el = input(wrapper).element
+      el.value = text
+      el.setSelectionRange(text.length, text.length)
+      await input(wrapper).trigger('input')
+      await flushPromises()
+    }
+
+    // The open conversation is the channel "general" of the server s1
+    async function openChannel() {
+      const serverInfo = serverInfoStore()
+      serverInfo.currentServer = { id: 's1', name: 'Owls' } as never
+      serverInfo.currentChatChannel = {
+        id: 'ch1',
+        name: 'general',
+        serverId: 's1',
+        chatConversationId: 'conv-1',
+      } as never
+      await openConversation('conv-1')
+    }
+
+    beforeEach(() => {
+      localStorage.clear()
+      emojiMocks.getEmojiGroups.mockResolvedValue(emojiGroups())
+      serverEmojiMocks.getServerEmojis.mockResolvedValue([OWL, GRIN])
+    })
+
+    it('loads the emojis of the server of the channel', async () => {
+      await openChannel()
+      mountBar()
+      await flushPromises()
+
+      expect(serverEmojiMocks.getServerEmojis).toHaveBeenCalledWith('s1')
+    })
+
+    it('sends ":name:" of an emoji of the server as <:name:id> and empties the input', async () => {
+      await openChannel()
+      mockSend()
+      const wrapper = mountBar()
+      await flushPromises()
+
+      await write(wrapper, 'hi :owl: and :cat:')
+      await pressEnter(wrapper)
+
+      expect(ws.sendMessage).toHaveBeenCalledExactlyOnceWith('conv-1', {
+        content: `hi <:owl:${OWL.id}> and :cat:`,
+        attachments: [],
+      })
+      expect(input(wrapper).element.value).toBe('')
+    })
+
+    it('a message that fails goes back to the input as it was written', async () => {
+      await openChannel()
+      const ack = mockSend()
+      const wrapper = mountBar()
+      await flushPromises()
+
+      await write(wrapper, 'hi :owl:')
+      await pressEnter(wrapper)
+      ack.reject(new Error('timeout'))
+      await flushPromises()
+
+      expect(input(wrapper).element.value).toBe('hi :owl:')
+    })
+
+    it('in a direct conversation ":name:" is sent as text and no emojis are loaded', async () => {
+      await openConversation('dm-1')
+      mockSend()
+      const wrapper = mountBar()
+      await flushPromises()
+
+      await write(wrapper, 'hi :owl:')
+      await pressEnter(wrapper)
+
+      expect(serverEmojiMocks.getServerEmojis).not.toHaveBeenCalled()
+      expect(ws.sendMessage).toHaveBeenCalledExactlyOnceWith('dm-1', {
+        content: 'hi :owl:',
+        attachments: [],
+      })
+    })
+
+    it('the picker has a tab with the emojis of the server, and picking one writes ":name:"', async () => {
+      await openChannel()
+      const wrapper = mountBar()
+      await flushPromises()
+
+      await emojiButton(wrapper).trigger('click')
+      await flushPromises()
+
+      const tab = wrapper.find('.server-emoji-tab')
+      expect(tab.attributes('aria-label')).toBe('Owls')
+      expect(tab.attributes('aria-selected')).toBe('true')
+      const options = wrapper.findAll('.custom-emoji-option')
+      expect(options.map((x) => x.find('img').attributes('alt'))).toEqual([
+        ':owl:',
+        ':grinning_face:',
+      ])
+
+      await options[0]!.trigger('click')
+      expect(input(wrapper).element.value).toBe(':owl:')
+      // Custom emojis are not saved as recent: they belong to one server
+      expect(localStorage.getItem('hootout.recentEmojis')).toBeNull()
+    })
+
+    it('suggests the emojis of the server first while ":name" is written', async () => {
+      await openChannel()
+      const wrapper = mountBar()
+      await flushPromises()
+
+      await typeAt(wrapper, 'hi :gri')
+
+      const texts = suggestions(wrapper).map((x) => x.text())
+      expect(texts[0]).toBe(':grinning_face:')
+      expect(suggestions(wrapper)[0]!.classes()).toContain('custom-emoji-suggestion')
+      expect(texts.slice(1)).toContain(':grinning_face:')
+    })
+
+    it('choosing a suggested emoji of the server writes ":name:"', async () => {
+      await openChannel()
+      const wrapper = mountBar()
+      await flushPromises()
+
+      await typeAt(wrapper, 'hi :ow')
+      await input(wrapper).trigger('keydown', { key: 'Enter' })
+      await flushPromises()
+
+      expect(input(wrapper).element.value).toBe('hi :owl:')
+      expect(ws.sendMessage).not.toHaveBeenCalled()
+    })
+
+    it('a complete ":name:" of an emoji of the server stays as text, even if a Unicode emoji has that name', async () => {
+      await openChannel()
+      const wrapper = mountBar()
+      await flushPromises()
+
+      await typeAt(wrapper, 'hi :grinning_face:')
+
+      expect(input(wrapper).element.value).toBe('hi :grinning_face:')
+      expect(suggestions(wrapper)).toHaveLength(0)
+    })
+
+    it('without the emojis of the server (the request failed) the message is sent as text', async () => {
+      serverEmojiMocks.getServerEmojis.mockRejectedValue(new Error('500'))
+      await openChannel()
+      mockSend()
+      const wrapper = mountBar()
+      await flushPromises()
+
+      await write(wrapper, 'hi :owl:')
+      await pressEnter(wrapper)
+
+      expect(ws.sendMessage).toHaveBeenCalledExactlyOnceWith('conv-1', {
+        content: 'hi :owl:',
+        attachments: [],
+      })
     })
   })
 })

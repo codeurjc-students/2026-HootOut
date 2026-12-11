@@ -1,11 +1,21 @@
 <script setup lang="ts">
+  import AnyEmojiImage from '@/components/shared/emoji/AnyEmojiImage.vue'
   import EmojiImage from '@/components/shared/emoji/EmojiImage.vue'
+  import CustomEmojiImage from '@/components/shared/emoji/CustomEmojiImage.vue'
+  import { searchCustomEmojis, toEmojiItem } from '@/services/emoji/customEmojis'
   import EmojiService, { searchEmojis } from '@/services/emoji/EmojiService'
   import { addRecentEmoji, getRecentEmojis } from '@/services/emoji/recentEmojis'
-  import type { EmojiGroup, EmojiItem } from '@/types'
+  import type { CustomEmoji, EmojiGroup, EmojiItem } from '@/types'
   import { computed, onMounted, ref, watch } from 'vue'
 
   const RECENT_TAB = 'recent'
+  const SERVER_TAB = 'server'
+
+  const { customEmojis = [], serverName = 'Server' } = defineProps<{
+    /** Custom emojis of the server of the conversation. Empty in a direct conversation */
+    customEmojis?: CustomEmoji[]
+    serverName?: string
+  }>()
 
   const emit = defineEmits<{
     select: [emoji: EmojiItem]
@@ -32,17 +42,25 @@
     recent.value.map((x) => itemsByEmoji.value.get(x)).filter((x): x is EmojiItem => !!x)
   )
 
+  const customItems = computed(() => customEmojis.map(toEmojiItem))
+
   const searching = computed(() => search.value.trim() !== '')
 
   const visibleEmojis = computed<EmojiItem[]>(() => {
-    if (searching.value) return searchEmojis(groups.value, search.value)
+    if (searching.value)
+      return [
+        ...searchCustomEmojis(customEmojis, search.value).map(toEmojiItem),
+        ...searchEmojis(groups.value, search.value),
+      ]
     if (selectedTab.value === RECENT_TAB) return recentItems.value
+    if (selectedTab.value === SERVER_TAB) return customItems.value
     return groups.value.find((x) => x.id === selectedTab.value)?.emojis ?? []
   })
 
   const visibleTitle = computed(() => {
     if (searching.value) return 'Search results'
     if (selectedTab.value === RECENT_TAB) return 'Recently used'
+    if (selectedTab.value === SERVER_TAB) return serverName
     return groups.value.find((x) => x.id === selectedTab.value)?.name ?? ''
   })
 
@@ -56,8 +74,10 @@
     loadError.value = false
     try {
       groups.value = await EmojiService.getEmojiGroups()
-      // With nothing used yet, the first group is shown
-      if (recentItems.value.length === 0) selectedTab.value = groups.value[0]?.id ?? RECENT_TAB
+      // With nothing used yet, the emojis of the server or the first group are shown
+      if (recentItems.value.length === 0)
+        selectedTab.value =
+          customItems.value.length > 0 ? SERVER_TAB : (groups.value[0]?.id ?? RECENT_TAB)
     } catch {
       loadError.value = true
     } finally {
@@ -70,8 +90,16 @@
     search.value = ''
   }
 
+  // The server tab disappears if its emojis go (e.g. the last one is deleted)
+  watch(customItems, (items) => {
+    if (items.length === 0 && selectedTab.value === SERVER_TAB)
+      selectedTab.value =
+        recentItems.value.length > 0 ? RECENT_TAB : (groups.value[0]?.id ?? RECENT_TAB)
+  })
+
   function pick(item: EmojiItem) {
-    recent.value = addRecentEmoji(item.emoji)
+    // Recent emojis are Unicode only: a custom one belongs to a single server
+    if (!item.custom) recent.value = addRecentEmoji(item.emoji)
     emit('select', item)
   }
 
@@ -126,6 +154,23 @@
           schedule
         </button>
         <button
+          v-if="customItems.length > 0"
+          type="button"
+          role="tab"
+          class="emoji-tab server-emoji-tab pointer"
+          :class="{ 'background-light': !searching && selectedTab === SERVER_TAB }"
+          :aria-selected="!searching && selectedTab === SERVER_TAB"
+          :aria-label="serverName"
+          :title="serverName"
+          @click="selectTab(SERVER_TAB)"
+        >
+          <CustomEmojiImage
+            :name="customItems[0]!.name"
+            :url="customItems[0]!.custom!.url"
+            :size="20"
+          />
+        </button>
+        <button
           v-for="group in groups"
           :key="group.id"
           type="button"
@@ -147,14 +192,15 @@
         <div v-else class="grid grid-cols-8">
           <button
             v-for="item in visibleEmojis"
-            :key="item.emoji"
+            :key="item.custom?.id ?? item.emoji"
             type="button"
             class="emoji-option pointer rounded-sm hover:background-light"
+            :class="{ 'custom-emoji-option': !!item.custom }"
             :aria-label="item.name"
             :title="`:${item.shortcode}:`"
             @click="pick(item)"
           >
-            <EmojiImage :emoji="item.emoji" :size="26" />
+            <AnyEmojiImage :item="item" :size="26" />
           </button>
         </div>
       </div>

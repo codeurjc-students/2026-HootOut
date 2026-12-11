@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import EmojiImage from '@/components/shared/emoji/EmojiImage.vue'
+  import AnyEmojiImage from '@/components/shared/emoji/AnyEmojiImage.vue'
   import type { EmojiItem } from '@/types'
 
   const { suggestions, activeIndex } = defineProps<{
@@ -24,11 +24,14 @@
       :key="item.emoji"
       role="option"
       class="emoji-suggestion pointer flex items-center gap-2 px-3 py-1"
-      :class="{ 'background-light': index === activeIndex }"
+      :class="{
+        'background-light': index === activeIndex,
+        'custom-emoji-suggestion': !!item.custom,
+      }"
       :aria-selected="index === activeIndex"
       @mousedown.prevent="emit('select', item)"
     >
-      <EmojiImage :emoji="item.emoji" :size="22" />
+      <AnyEmojiImage :item="item" :size="22" />
       <span class="truncate text-sm">:{{ item.shortcode }}:</span>
     </li>
   </ul>

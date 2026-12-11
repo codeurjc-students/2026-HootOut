@@ -46,4 +46,38 @@ describe('splitMessage', () => {
   it('leaves symbols in text presentation as text', () => {
     expect(splitMessage('© 2026')).toEqual([{ type: 'text', text: '© 2026' }])
   })
+
+  describe('custom emojis', () => {
+    const ID = '0193a3c4-5b6e-7c8d-9e0f-1a2b3c4d5e6f'
+
+    it('splits a custom emoji token from the text', () => {
+      expect(splitMessage(`hi <:owl:${ID}> all`)).toEqual([
+        { type: 'text', text: 'hi ' },
+        { type: 'custom', name: 'owl', id: ID },
+        { type: 'text', text: ' all' },
+      ])
+    })
+
+    it('mixes custom and Unicode emojis in order', () => {
+      expect(splitMessage(`😀<:owl:${ID}>👍 ok`)).toEqual([
+        { type: 'emoji', emoji: '😀' },
+        { type: 'custom', name: 'owl', id: ID },
+        { type: 'emoji', emoji: '👍' },
+        { type: 'text', text: ' ok' },
+      ])
+    })
+
+    it('keeps the id in lower case', () => {
+      expect(splitMessage(`<:owl:${ID.toUpperCase()}>`)).toEqual([
+        { type: 'custom', name: 'owl', id: ID },
+      ])
+    })
+
+    it.each([':owl:', '<:owl:not-an-id>', `<:o:${ID}>`, `<:with space:${ID}>`, `<owl:${ID}>`])(
+      'leaves "%s" as text',
+      (content) => {
+        expect(splitMessage(content)).toEqual([{ type: 'text', text: content }])
+      }
+    )
+  })
 })

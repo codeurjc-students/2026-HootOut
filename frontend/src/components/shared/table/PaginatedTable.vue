@@ -53,8 +53,6 @@
       sortBy: sortBy.value,
     }
 
-    console.log(nextPageRequest)
-
     const page: PageResult<unknown> = await queryFunction(nextPageRequest)
     if (!page) return
 

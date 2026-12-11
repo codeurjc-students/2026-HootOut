@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { useConversationEmojis } from '@/composables/useConversationEmojis'
   import FilePreviewList from '@/components/shared/filePreview/FilePreviewList.vue'
   import UserTag from '@/components/shared/UserTag.vue'
   import { dateTimeMapper } from '@/services/common/utils'
@@ -14,6 +15,8 @@
   const { currentMessages, pendingMessages, lastPage, currentConversationId } =
     storeToRefs(conversation)
   const { user } = storeToRefs(userInfoStore())
+  // A pending message has no emojis from the API yet: the ones of the server are used
+  const { emojis: serverEmojis } = useConversationEmojis()
 
   // Pending messages of the open conversation, by the id of the message that sent them
   const pendingMessagesList = computed<Record<string, ChatMessage>>(() => {
@@ -48,7 +51,7 @@
     >
       <div class="font-semibold">{{ user.username }} {{ dateTimeMapper(message.createdAt) }}</div>
       <div>
-        <MessageContent :content="message.content" />
+        <MessageContent :content="message.content" :custom-emojis="serverEmojis" />
       </div>
     </div>
 
@@ -69,7 +72,7 @@
         :can-download="true"
       />
       <div class="pl-4">
-        <MessageContent :content="message.content" />
+        <MessageContent :content="message.content" :custom-emojis="message.customEmojis" />
       </div>
     </div>
     <button

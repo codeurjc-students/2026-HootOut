@@ -175,4 +175,98 @@ describe('EmojiPicker.vue', () => {
     expect(mocks.getEmojiGroups).toHaveBeenCalledTimes(2)
     expect(optionTexts(wrapper)).toEqual(['😀', '😄', '😂', '🙂'])
   })
+
+  describe('custom emojis of the server', () => {
+    const OWL = { id: 'e1', name: 'owl', url: 'https://media.test/owl.png' }
+    const PARTY = { id: 'e2', name: 'party_owl', url: 'https://media.test/party.png' }
+
+    async function mountWithServer(customEmojis = [OWL, PARTY]) {
+      const wrapper = mount(EmojiPicker, {
+        props: { customEmojis, serverName: 'Owls' },
+        attachTo: document.body,
+      })
+      await flushPromises()
+      return wrapper
+    }
+
+    const customOptions = (wrapper: VueWrapper) => wrapper.findAll('.custom-emoji-option')
+
+    it('has a tab with the name of the server before the groups, open when nothing was used', async () => {
+      const wrapper = await mountWithServer()
+
+      const first = tabs(wrapper)[0]!
+      expect(first.classes()).toContain('server-emoji-tab')
+      expect(first.attributes('aria-label')).toBe('Owls')
+      expect(first.attributes('aria-selected')).toBe('true')
+      expect(first.find('img').attributes('src')).toBe('https://media.test/owl.png')
+      expect(wrapper.text()).toContain('Owls')
+      expect(customOptions(wrapper).map((x) => x.find('img').attributes('alt'))).toEqual([
+        ':owl:',
+        ':party_owl:',
+      ])
+    })
+
+    it('labels each custom emoji with ":name:"', async () => {
+      const wrapper = await mountWithServer()
+
+      expect(customOptions(wrapper)[0]!.attributes('aria-label')).toBe('owl')
+      expect(customOptions(wrapper)[0]!.attributes('title')).toBe(':owl:')
+    })
+
+    it('emits the custom emoji as ":name:" and does not save it as recent', async () => {
+      const wrapper = await mountWithServer()
+
+      await customOptions(wrapper)[1]!.trigger('click')
+
+      expect(wrapper.emitted('select')).toEqual([
+        [
+          {
+            emoji: ':party_owl:',
+            name: 'party_owl',
+            shortcode: 'party_owl',
+            custom: { id: 'e2', url: 'https://media.test/party.png' },
+          },
+        ],
+      ])
+      expect(localStorage.getItem(KEY)).toBeNull()
+    })
+
+    it('opens the recent emojis first when there are some', async () => {
+      localStorage.setItem(KEY, JSON.stringify(['😂']))
+
+      const wrapper = await mountWithServer()
+
+      expect(tabs(wrapper)[0]!.attributes('aria-label')).toBe('Recently used')
+      expect(tabs(wrapper)[0]!.attributes('aria-selected')).toBe('true')
+      expect(tabs(wrapper)[1]!.attributes('aria-label')).toBe('Owls')
+    })
+
+    it('finds the custom emojis first when searching', async () => {
+      const wrapper = await mountWithServer([
+        { id: 'e3', name: 'grinning_owl', url: 'https://media.test/g.png' },
+      ])
+
+      await search(wrapper).setValue('grin')
+
+      const alts = options(wrapper).map((x) => x.find('img').attributes('alt'))
+      expect(alts[0]).toBe(':grinning_owl:')
+      expect(alts.slice(1)).toContain('😀')
+    })
+
+    it('has no server tab without custom emojis (a direct conversation)', async () => {
+      const wrapper = await mountWithServer([])
+
+      expect(wrapper.find('.server-emoji-tab').exists()).toBe(false)
+    })
+
+    it('leaves the server tab when its last emoji is deleted', async () => {
+      const wrapper = await mountWithServer([OWL])
+
+      await wrapper.setProps({ customEmojis: [] })
+
+      expect(wrapper.find('.server-emoji-tab').exists()).toBe(false)
+      expect(tabs(wrapper)[0]!.attributes('aria-selected')).toBe('true')
+      expect(optionTexts(wrapper)).toEqual(['😀', '😄', '😂', '🙂'])
+    })
+  })
 })

@@ -22,6 +22,7 @@ export const Permission = {
   ModifyRoles: 90,
   AssignRoles: 100,
   DeleteRoles: 110,
+  ManageEmojis: 120,
 } as const
 
 export type PermissionName = keyof typeof Permission
@@ -215,6 +216,7 @@ export type VisibleActions = {
   createChannel: boolean
   editChannel: boolean
   roles: boolean
+  emojis: boolean
   invitations: boolean
 }
 
@@ -224,6 +226,7 @@ export const NO_ACTIONS: VisibleActions = {
   createChannel: false,
   editChannel: false,
   roles: false,
+  emojis: false,
   invitations: false,
 }
 
@@ -233,6 +236,7 @@ export const ALL_ACTIONS: VisibleActions = {
   createChannel: true,
   editChannel: true,
   roles: true,
+  emojis: true,
   invitations: true,
 }
 
@@ -272,6 +276,11 @@ export async function expectVisibleActions(
     page.getByRole('link', { name: 'Roles', exact: true }),
     expected.roles,
     'roles link'
+  )
+  await visible(
+    page.getByRole('link', { name: 'Emojis', exact: true }),
+    expected.emojis,
+    'emojis link'
   )
 
   await gotoAndWaitForData(page, `${settingsUrl(server)}/members`)

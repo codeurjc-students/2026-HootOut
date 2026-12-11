@@ -3,7 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { nextTick, ref } from 'vue'
 import { MAX_EMOJI_SUGGESTIONS, useEmojiAutocomplete } from '@/composables/useEmojiAutocomplete'
 import { emojiGroups } from '@/test-utils/emojis'
-import type { EmojiGroup } from '@/types'
+import type { CustomEmoji, EmojiGroup } from '@/types'
 
 const mocks = vi.hoisted(() => ({ getEmojiGroups: vi.fn() }))
 vi.mock('@/services/emoji/EmojiService', async (importOriginal) => {
@@ -11,12 +11,12 @@ vi.mock('@/services/emoji/EmojiService', async (importOriginal) => {
   return { ...original, default: { getEmojiGroups: mocks.getEmojiGroups } }
 })
 
-function setup() {
+function setup(customEmojis: CustomEmoji[] = []) {
   const message = ref('')
   const el = document.createElement('input')
   document.body.appendChild(el)
   const input = ref<HTMLInputElement | undefined>(el)
-  const autocomplete = useEmojiAutocomplete(message, input)
+  const autocomplete = useEmojiAutocomplete(message, input, customEmojis)
 
   // What v-model and the input event do when the user writes
   async function type(value: string, caret = value.length) {
@@ -188,5 +188,73 @@ describe('useEmojiAutocomplete', () => {
     await type(':thum')
     expect(mocks.getEmojiGroups).toHaveBeenCalledTimes(2)
     expect(autocomplete.isOpen.value).toBe(true)
+  })
+
+  describe('custom emojis of the server', () => {
+    const OWL = { id: 'e1', name: 'owl', url: 'https://media.test/owl.png' }
+    const GRIN = { id: 'e2', name: 'Grinning_Face', url: 'https://media.test/grin.png' }
+
+    it('suggests the custom emojis first, ignoring case', async () => {
+      const { type, autocomplete } = setup([OWL, GRIN])
+
+      await type('hi :grin')
+
+      const items = autocomplete.suggestions.value
+      expect(items[0]).toEqual({
+        emoji: ':Grinning_Face:',
+        name: 'Grinning_Face',
+        shortcode: 'Grinning_Face',
+        custom: { id: 'e2', url: 'https://media.test/grin.png' },
+      })
+      expect(items.slice(1).map((x) => x.emoji)).toContain('😀')
+      expect(items.length).toBeLessThanOrEqual(MAX_EMOJI_SUGGESTIONS)
+    })
+
+    it('selecting a custom emoji writes ":name:" and does not save it as recent', async () => {
+      const { type, autocomplete, message, key } = setup([OWL])
+
+      await type('hi :ow')
+      key('Enter')
+      await nextTick()
+
+      expect(message.value).toBe('hi :owl:')
+      expect(autocomplete.isOpen.value).toBe(false)
+      expect(localStorage.getItem('hootout.recentEmojis')).toBeNull()
+    })
+
+    it('a complete ":name:" of a custom emoji stays as text, even if a Unicode emoji has that name', async () => {
+      const { type, message, autocomplete } = setup([GRIN])
+
+      await type('hi :grinning_face:')
+
+      expect(message.value).toBe('hi :grinning_face:')
+      expect(autocomplete.isOpen.value).toBe(false)
+    })
+
+    it('suggests the custom emojis even if the Unicode ones cannot be loaded', async () => {
+      mocks.getEmojiGroups.mockRejectedValue(new Error('offline'))
+      const { type, autocomplete } = setup([OWL])
+
+      await type('hi :ow')
+
+      expect(autocomplete.suggestions.value.map((x) => x.emoji)).toEqual([':owl:'])
+    })
+
+    it('follows the emojis of a ref when they change', async () => {
+      const emojis = ref<CustomEmoji[]>([])
+      const message = ref('')
+      const el = document.createElement('input')
+      const autocomplete = useEmojiAutocomplete(message, ref(el), emojis)
+      el.value = 'hi :ow'
+      el.setSelectionRange(6, 6)
+      message.value = 'hi :ow'
+      await autocomplete.onInput()
+      await flushPromises()
+      expect(autocomplete.suggestions.value).toEqual([])
+
+      emojis.value = [OWL]
+
+      expect(autocomplete.suggestions.value.map((x) => x.emoji)).toEqual([':owl:'])
+    })
   })
 })

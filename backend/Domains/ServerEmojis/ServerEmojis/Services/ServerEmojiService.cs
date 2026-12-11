@@ -124,6 +124,23 @@ namespace HootOut.ServerEmojis.Services
             await serverEmojiSaver.DeleteAsync(emoji, ct);
         }
 
+        public async Task<IReadOnlyList<CustomEmojiDto>> GetConversationEmojisAsync(Guid conversationId, IEnumerable<Guid> emojiIds, CancellationToken ct)
+        {
+            var ids = emojiIds.Distinct().ToList();
+            if (ids.Count == 0)
+            {
+                return [];
+            }
+
+            var result = new List<CustomEmojiDto>();
+            foreach (var emoji in await serverEmojiRepository.GetConversationEmojisAsync(conversationId, ids, ct))
+            {
+                await SetUrlAsync(emoji);
+                result.Add(new CustomEmojiDto { Id = emoji.Id, Name = emoji.Name, Url = emoji.Url });
+            }
+            return result;
+        }
+
         private async Task ValidateNameIsFreeAsync(Guid serverId, string name, Guid? excludeEmojiId, CancellationToken ct)
         {
             if (await serverEmojiRepository.ExistsServerEmojiWithNameAsync(serverId, name, excludeEmojiId, ct))
