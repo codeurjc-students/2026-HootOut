@@ -68,11 +68,13 @@
     <GoBackLink class="p-2 text-sm font-semibold" :to="{ name: 'serverSettings' }">
       Roles:
     </GoBackLink>
-    <h2 class="px-4 pt-0 pb-2 text-sm font-semibold md:hidden">Roles:</h2>
 
-    <h1 class="py- mb-4 hidden text-2xl md:block">Roles:</h1>
-    <div class="h-[70%] max-h-[70%]">
+    <h2 class="px-4 pt-0 text-sm font-semibold md:hidden">Server: {{ currentServer?.name }}</h2>
+
+    <h1 class="mb-4 hidden text-2xl md:block">Roles:</h1>
+    <div class="h-[60%] max-h-[70%] md:h-[70%]">
       <SearchInput
+        class="p-2"
         label="Search Roles:"
         :value="roleName"
         @input="searchByRoleName"

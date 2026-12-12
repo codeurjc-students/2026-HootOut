@@ -37,7 +37,7 @@ export async function sendFriendRequest(page: Page, username: string): Promise<v
 export async function expectFriendRequestError(page: Page, message: string): Promise<void> {
   const form = page.locator('#send-friend-request-form')
   await expect(form.getByRole('alert')).toHaveText('Please review the form.')
-  await expect(form.locator('.custom-form-field-error')).toHaveText(message)
+  await expect(form.locator('.custom-form-error')).toHaveText(message)
   await expect(page.locator('.modal')).toBeVisible()
 }
 

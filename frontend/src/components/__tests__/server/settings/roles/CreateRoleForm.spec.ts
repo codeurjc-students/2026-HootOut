@@ -97,7 +97,7 @@ describe('CreateRoleForm.vue', () => {
     await submit(wrapper, 'Admin')
 
     expect(alert(wrapper).text()).toBe('Please review the form.')
-    expect(wrapper.findAll('.custom-form-field-error').map((p) => p.text())).toEqual([
+    expect(wrapper.findAll('.custom-form-error').map((p) => p.text())).toEqual([
       'The role already exists',
     ])
   })

@@ -66,7 +66,7 @@
 <template>
   <form class="custom-form" id="create-role-form" novalidate @submit.prevent="onSubmit">
     <p class="custom-form-row" :aria-label="props.server?.name">Server: {{ props.server?.name }}</p>
-    <p v-if="error" class="auth-error" role="alert">{{ error }}</p>
+    <p v-if="error" class="custom-form-error" role="alert">{{ error }}</p>
 
     <div class="custom-form-row">
       <div class="custom-form-label-wrapper">
@@ -86,7 +86,7 @@
         />
       </div>
 
-      <p v-for="err in formErrors.get('Name')?.values()" :key="err" class="custom-form-field-error">
+      <p v-for="err in formErrors.get('Name')?.values()" :key="err" class="custom-form-error">
         {{ err }}
       </p>
     </div>

@@ -60,15 +60,13 @@
     <GoBackLink class="p-2 text-sm font-semibold" :to="{ name: 'serverMembers' }">
       Server Invitations:
     </GoBackLink>
-    <h2 class="px-4 pt-0 pb-2 text-sm font-semibold md:hidden">
-      Server: {{ currentServer?.name }}
-    </h2>
+    <h2 class="px-4 pt-0 text-sm font-semibold md:hidden">Server: {{ currentServer?.name }}</h2>
 
     <h1 class="mb-4 hidden text-2xl md:block">Server Invitations:</h1>
 
     <SearchInput
-      class="px-4 md:py-2!"
-      label="Search Members:"
+      class="px-2 md:py-2!"
+      label="Search Invitations:"
       :value="username"
       @input="searchByUsername"
       placeholder="User Name"

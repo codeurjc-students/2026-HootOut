@@ -55,7 +55,7 @@ const submitButton = (wrapper: VueWrapper) =>
   wrapper.find<HTMLButtonElement>('button[type="submit"]')
 const alert = (wrapper: VueWrapper) => wrapper.find('[role="alert"]')
 const fieldErrors = (wrapper: VueWrapper) =>
-  wrapper.findAll('.custom-form-field-error').map((p) => p.text())
+  wrapper.findAll('.custom-form-error').map((p) => p.text())
 
 async function submit(wrapper: VueWrapper, name: string) {
   await input(wrapper).setValue(name)

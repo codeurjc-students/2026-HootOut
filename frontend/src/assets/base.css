@@ -25,7 +25,7 @@
 
   --c-red: 184, 0, 31;
   --c-red-soft: 212, 24, 55;
-  --c-red-light: 255 90 90;
+  --c-red-light: 255, 90, 90;
 
   --c-green: 34, 197, 94;
 
@@ -229,6 +229,11 @@
   text-decoration: underline;
 }
 
+.custom-form-error {
+  font-weight: bold;
+  color: rgb(var(--color-warning-light))
+}
+
 .color-text {
   color: rgb(var(--color-text));
 }
@@ -324,3 +329,4 @@
 .switch input:checked + .slider:before {
   transform: translateX(1.5em);
 }
+

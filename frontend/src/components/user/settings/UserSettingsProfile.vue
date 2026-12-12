@@ -139,7 +139,7 @@
         <p
           v-for="err in formErrors.get('Description')?.values()"
           :key="err"
-          class="custom-form-field-error"
+          class="custom-form-error"
         >
           {{ err }}
         </p>

@@ -74,7 +74,7 @@
     <GoBackLink class="p-2 text-sm font-semibold" :to="{ name: 'serverSettings' }">
       Role Members:
     </GoBackLink>
-    <h2 class="px-4 pt-0 text-sm font-semibold md:hidden">Role Members:</h2>
+    <h2 class="px-4 pt-0 text-sm font-semibold md:hidden">Server: {{ currentServer?.name }}</h2>
 
     <h1 class="hidden text-2xl md:block">Role Members:</h1>
     <div class="flex grow-1 flex-col px-4">

@@ -76,7 +76,7 @@ const deleteButton = (wrapper: VueWrapper) =>
   wrapper.find<HTMLButtonElement>('button.button-action-danger')
 const alert = (wrapper: VueWrapper) => wrapper.find('[role="alert"]')
 const fieldErrors = (wrapper: VueWrapper) =>
-  wrapper.findAll('.custom-form-field-error').map((p) => p.text())
+  wrapper.findAll('.custom-form-error').map((p) => p.text())
 
 async function submit(wrapper: VueWrapper, name?: string) {
   if (name !== undefined) await input(wrapper).setValue(name)

@@ -112,7 +112,7 @@
 
 <template>
   <form class="custom-form" id="update-channel-form" novalidate @submit.prevent="onSubmit">
-    <p v-if="error" class="auth-error" role="alert">{{ error }}</p>
+    <p v-if="error" class="custom-form-error" role="alert">{{ error }}</p>
     <p class="custom-form-row text-xl font-semibold" :aria-label="props.server?.name">
       Server: {{ props.server?.name }}
     </p>
@@ -135,7 +135,7 @@
         />
       </div>
 
-      <p v-for="err in formErrors.get('Name')?.values()" :key="err" class="custom-form-field-error">
+      <p v-for="err in formErrors.get('Name')?.values()" :key="err" class="custom-form-error">
         {{ err }}
       </p>
     </div>

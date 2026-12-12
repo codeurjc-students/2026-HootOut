@@ -40,9 +40,7 @@
     <GoBackLink class="p-2 text-sm font-semibold" :to="{ name: 'serverMembers' }">
       Active Members:
     </GoBackLink>
-    <h2 class="px-4 pt-0 pb-2 text-sm font-semibold md:hidden">
-      Server: {{ currentServer?.name }}
-    </h2>
+    <h2 class="px-4 pt-0 text-sm font-semibold md:hidden">Server: {{ currentServer?.name }}</h2>
     <h1 class="mb-4 hidden text-2xl md:block">Active Members:</h1>
 
     <SearchInput

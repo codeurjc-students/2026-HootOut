@@ -64,7 +64,7 @@
     <p class="custom-form-row text-xl font-semibold" :aria-label="props.server?.name">
       Server: {{ props.server?.name }}
     </p>
-    <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+    <p v-if="error" class="custom-form-error" role="alert">{{ error }}</p>
     <ValidationErrors :errors="formErrors" />
     <div class="custom-form-row">
       <div class="custom-form-label-wrapper">

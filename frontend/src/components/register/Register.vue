@@ -49,7 +49,7 @@
     <div class="custom-form-wrapper">
       <h1 class="text-3xl">Create Account</h1>
       <form class="custom-form" id="register-form" novalidate @submit.prevent="onSubmit">
-        <p v-if="error" class="auth-error" role="alert">{{ error }}</p>
+        <p v-if="error" class="custom-form-error" role="alert">{{ error }}</p>
 
         <div class="custom-form-row">
           <div class="custom-form-label-wrapper">
@@ -116,7 +116,7 @@
               required
             />
           </div>
-          <p v-if="form.confirmPassword !== '' && !passwordsMatch" class="custom-form-field-error">
+          <p v-if="form.confirmPassword !== '' && !passwordsMatch" class="custom-form-error">
             The passwords don't match.
           </p>
         </div>

@@ -1,37 +1,56 @@
 <script setup lang="ts">
   import GoBackLink from '@/components/shared/GoBackLink.vue'
+  import PaginatedTable from '@/components/shared/table/PaginatedTable.vue'
   import { usePermissions } from '@/composables/usePermissions'
-  import MediaFileService from '@/services/mediaFile/MediaFileService'
   import {
-    EMOJI_FILE_ACCEPT,
     MAX_EMOJI_BYTES,
     MAX_EMOJI_NAME_LENGTH,
     MAX_SERVER_EMOJIS,
-    emojiFileError,
-    emojiNameError,
-    suggestEmojiName,
   } from '@/services/serverEmoji/serverEmojiRules'
   import { serverEmojisStore } from '@/stores/serverEmojis'
   import { serverInfoStore } from '@/stores/serverInfo'
-  import { ApiError, ServerPermissionType, ValidationError, type ServerEmoji } from '@/types'
+  import {
+    ApiError,
+    ServerPermissionType,
+    ValidationError,
+    type PageRequest,
+    type PageResult,
+    type ServerEmoji,
+  } from '@/types'
   import { storeToRefs } from 'pinia'
-  import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+  import { computed, ref, useTemplateRef, watch } from 'vue'
+  import UpdateServerEmojiForm from './UpdateServerEmojiForm.vue'
+  import Modal from '@/components/shared/modal/Modal.vue'
+  import CreateServerEmojiForm from './CreateServerEmojiForm.vue'
+
+  const table = ref<InstanceType<typeof PaginatedTable> | null>(null)
+  const createEmojiModal = useTemplateRef('create-emoji-form-modal')
+  const updateEmojiModal = useTemplateRef('update-emoji-form-modal')
+  const emojiToUpdate = ref<any | undefined>()
 
   const { currentServer } = storeToRefs(serverInfoStore())
   const emojisStore = serverEmojisStore()
   const { hasPermissions } = usePermissions()
 
-  const fileInput = useTemplateRef<HTMLInputElement>('file-input')
   const loading = ref(false)
-  const uploading = ref(false)
   const errors = ref<string[]>([])
 
-  // Emoji being renamed
-  const editingId = ref<string>()
-  const editingName = ref('')
-  const renameError = ref<string>()
-  const savingRename = ref(false)
-  const renameInput = useTemplateRef<HTMLInputElement[]>('rename-input')
+  async function getEmojiPage(request: PageRequest): Promise<PageResult<ServerEmoji>> {
+    const index = (request.next as number | undefined) ?? 0
+    const pageSize = 10
+    return new Promise((resolve) => {
+      const items = emojis.value.slice(index * pageSize, (index + 1) * pageSize)
+      const next = emojis.value.length <= (index + 1) * pageSize ? undefined : index + 1 + ''
+
+      const result: PageResult<ServerEmoji> = {
+        items: items,
+        total: emojis.value.length,
+        next: next,
+        pageSize: 10,
+      }
+      resolve(result)
+    })
+  }
 
   const deletingId = ref<string>()
 
@@ -39,17 +58,22 @@
   const emojis = computed(() =>
     currentServer.value ? emojisStore.getEmojis(currentServer.value.id) : []
   )
+
   const limitReached = computed(() => emojis.value.length >= MAX_SERVER_EMOJIS)
+
+  async function refreshTable(serverId: string) {
+    await emojisStore.loadEmojis(serverId, true)
+    await table.value?.getFirstPage()
+  }
 
   watch(
     () => currentServer.value?.id,
     async (serverId) => {
-      cancelRename()
       errors.value = []
       if (!serverId) return
       loading.value = true
       try {
-        await emojisStore.loadEmojis(serverId, true)
+        refreshTable(serverId)
       } catch (err) {
         errors.value = [errorMessage(err)]
       } finally {
@@ -70,87 +94,6 @@
     return 'Something went wrong. Please try again.'
   }
 
-  function selectFiles() {
-    fileInput.value?.click()
-  }
-
-  async function uploadFiles() {
-    const input = fileInput.value
-    const serverId = currentServer.value?.id
-    const files = [...(input?.files ?? [])]
-    if (!input || !serverId || files.length == 0) return
-
-    errors.value = []
-    uploading.value = true
-    try {
-      for (const file of files) {
-        if (emojisStore.getEmojis(serverId).length >= MAX_SERVER_EMOJIS) {
-          errors.value.push(`The server already has ${MAX_SERVER_EMOJIS} emojis.`)
-          break
-        }
-        const fileError = emojiFileError(file)
-        if (fileError) {
-          errors.value.push(`${file.name}: ${fileError}`)
-          continue
-        }
-        try {
-          const uploaded = await MediaFileService.uploadFile(file)
-          if (!uploaded) continue
-          const takenNames = emojisStore.getEmojis(serverId).map((x) => x.name)
-          await emojisStore.createEmoji(
-            serverId,
-            suggestEmojiName(file.name, takenNames),
-            uploaded.id
-          )
-        } catch (err) {
-          errors.value.push(`${file.name}: ${errorMessage(err)}`)
-        }
-      }
-    } finally {
-      uploading.value = false
-      // Lets the same file be selected again
-      input.value = ''
-    }
-  }
-
-  async function startRename(emoji: ServerEmoji) {
-    editingId.value = emoji.id
-    editingName.value = emoji.name
-    renameError.value = undefined
-    await nextTick()
-    renameInput.value?.[0]?.select()
-  }
-
-  function cancelRename() {
-    editingId.value = undefined
-    editingName.value = ''
-    renameError.value = undefined
-  }
-
-  async function saveRename(emoji: ServerEmoji) {
-    const serverId = currentServer.value?.id
-    if (!serverId || savingRename.value) return
-    const name = editingName.value.trim()
-    if (name === emoji.name) {
-      cancelRename()
-      return
-    }
-
-    const takenNames = emojis.value.filter((x) => x.id !== emoji.id).map((x) => x.name)
-    renameError.value = emojiNameError(name, takenNames)
-    if (renameError.value) return
-
-    savingRename.value = true
-    try {
-      await emojisStore.renameEmoji(serverId, emoji.id, name)
-      cancelRename()
-    } catch (err) {
-      renameError.value = errorMessage(err)
-    } finally {
-      savingRename.value = false
-    }
-  }
-
   async function deleteEmoji(emoji: ServerEmoji) {
     const serverId = currentServer.value?.id
     if (!serverId || deletingId.value) return
@@ -158,12 +101,40 @@
     deletingId.value = emoji.id
     try {
       await emojisStore.deleteEmoji(serverId, emoji.id)
-      if (editingId.value === emoji.id) cancelRename()
+      await refreshTable(serverId)
     } catch (err) {
       errors.value = [errorMessage(err)]
     } finally {
       deletingId.value = undefined
     }
+  }
+
+  function openUpdateEmojiModal(row: any) {
+    emojiToUpdate.value = row
+    updateEmojiModal.value?.open()
+  }
+
+  function updateEmojiModalClosed() {
+    emojiToUpdate.value = undefined
+    updateEmojiModal.value?.close()
+  }
+
+  function onUpdatedEmojiSuccess(emoji: ServerEmoji) {
+    emojiToUpdate.value!.name.display = emoji.name
+    updateEmojiModalClosed()
+  }
+
+  function openCreateEmojiModal() {
+    createEmojiModal.value?.open()
+  }
+
+  async function onCreateEmojiSuccess(emoji: ServerEmoji) {
+    await refreshTable(currentServer.value!.id)
+    createEmojiModalClose()
+  }
+
+  function createEmojiModalClose() {
+    createEmojiModal.value?.close()
   }
 </script>
 
@@ -184,34 +155,9 @@
           {{ MAX_EMOJI_NAME_LENGTH }} letters, numbers or underscores.
         </p>
       </div>
-      <div class="flex items-center gap-4">
-        <span id="emoji-count" class="text-sm font-semibold" aria-live="polite">
-          {{ emojis.length }} / {{ MAX_SERVER_EMOJIS }}
-        </span>
-        <button
-          v-if="canManage"
-          id="upload-emoji-btn"
-          class="button-action"
-          type="button"
-          :disabled="uploading || loading || limitReached"
-          @click="selectFiles"
-        >
-          {{ uploading ? 'Uploading...' : 'Upload Emoji' }}
-        </button>
-        <input
-          v-if="canManage"
-          id="emoji-file-input"
-          ref="file-input"
-          type="file"
-          multiple
-          hidden
-          :accept="EMOJI_FILE_ACCEPT"
-          @change="uploadFiles"
-        />
-      </div>
     </div>
 
-    <div v-if="errors.length" class="auth-error mx-4 mb-4 md:mx-0" role="alert">
+    <div v-if="errors.length" class="custom-form-error mx-4 mb-4 md:mx-0" role="alert">
       <p v-for="error in errors" :key="error">{{ error }}</p>
     </div>
 
@@ -220,73 +166,65 @@
       This server has no custom emojis yet.
     </p>
 
-    <ul v-else id="server-emojis-list" class="min-h-0 flex-1 overflow-y-auto">
-      <li
-        v-for="emoji in emojis"
-        :key="emoji.id"
-        class="server-emoji-row flex flex-wrap items-center gap-4 px-4 py-2 border-bottom-1"
-        :data-emoji-id="emoji.id"
+    <div class="h-[70%] max-h-[80%] md:h-[80%]">
+      <PaginatedTable
+        :headers="[
+          { key: 'emoji', name: 'Emoji', canSort: false },
+          { key: 'name', name: 'Name', canSort: false },
+        ]"
+        :query-function="getEmojiPage"
+        :has-actions="true"
+        ref="table"
       >
-        <img
-          class="server-emoji-image h-8 w-8 object-contain"
-          :src="emoji.url"
-          :alt="`:${emoji.name}:`"
-          width="32"
-          height="32"
-          loading="lazy"
-        />
-
-        <template v-if="editingId === emoji.id">
-          <input
-            ref="rename-input"
-            v-model="editingName"
-            class="emoji-name-input custom-form-text-input max-w-60"
-            type="text"
-            aria-label="Emoji name"
-            :maxlength="MAX_EMOJI_NAME_LENGTH"
-            autocomplete="off"
-            @keydown.enter.prevent="saveRename(emoji)"
-            @keydown.esc.prevent="cancelRename"
-          />
-          <div class="ml-auto flex gap-2">
-            <button
-              class="button-action py-1!"
-              type="button"
-              :disabled="savingRename"
-              @click="saveRename(emoji)"
-            >
-              Save
-            </button>
-            <button class="button-action py-1!" type="button" @click="cancelRename">Cancel</button>
-          </div>
-          <p v-if="renameError" class="custom-form-field-error w-full" role="alert">
-            {{ renameError }}
-          </p>
+        <template v-slot:cell-emoji="{ row }">
+          <span class="inline-flex items-center gap-2" v-tooltip:bottom="`:${row.data.name}:`"
+            ><img
+              class="server-emoji-image h-12 w-12 object-contain"
+              :src="row.data.url"
+              :alt="`:${row.data.name}:`"
+              width="64"
+              height="64"
+              loading="lazy"
+            />
+          </span>
         </template>
-
-        <template v-else>
-          <span class="server-emoji-name font-semibold">:{{ emoji.name }}:</span>
-          <div v-if="canManage" class="ml-auto flex gap-2">
-            <button
-              class="button-action py-1!"
-              type="button"
-              :aria-label="`Rename ${emoji.name}`"
-              @click="startRename(emoji)"
-            >
-              Rename
+        <template v-slot:actions="{ row }">
+          <div class="flex justify-center gap-2">
+            <button v-if="canManage" class="button-action py-1!" @click="openUpdateEmojiModal(row)">
+              Edit
             </button>
             <button
+              v-if="canManage"
               class="button-action py-1!"
-              type="button"
-              :aria-label="`Delete ${emoji.name}`"
-              :disabled="deletingId === emoji.id"
-              @click="deleteEmoji(emoji)"
+              @click="async () => await deleteEmoji(row.data)"
             >
               Delete
             </button>
           </div>
         </template>
-      </li>
-    </ul>
+      </PaginatedTable>
+      <Modal title="Edit Emoji" ref="update-emoji-form-modal" @close="updateEmojiModalClosed">
+        <template v-slot:body>
+          <UpdateServerEmojiForm
+            :server="currentServer"
+            :emoji="emojiToUpdate.data"
+            @success="onUpdatedEmojiSuccess"
+          />
+        </template>
+      </Modal>
+      <div class="m-4 flex justify-end" v-if="canManage && !limitReached">
+        <button class="button-action" @click="openCreateEmojiModal">
+          <span>Upload Emoji: </span>
+          <span id="emoji-count" class="text-sm font-semibold" aria-live="polite">
+            {{ emojis.length }} / {{ MAX_SERVER_EMOJIS }}
+          </span>
+        </button>
+        <Modal title="Upload Emoji" ref="create-emoji-form-modal">
+          <template v-slot:body>
+            <CreateServerEmojiForm :server="currentServer" @success="onCreateEmojiSuccess" />
+          </template>
+        </Modal>
+      </div>
+    </div>
   </div>
 </template>

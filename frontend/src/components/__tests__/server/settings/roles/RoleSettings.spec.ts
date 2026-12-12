@@ -169,7 +169,7 @@ describe('RoleSettings.vue', () => {
       await submit(wrapper, 'Admin')
 
       expect(alert(wrapper).text()).toBe('Please review the form.')
-      expect(wrapper.find('.custom-form-field-error').text()).toBe('Name already used')
+      expect(wrapper.find('.custom-form-error').text()).toBe('Name already used')
     })
 
     it('does not send an empty name', async () => {
