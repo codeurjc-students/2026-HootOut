@@ -4,7 +4,7 @@
   const {
     name,
     url,
-    size = 22,
+    size = 32,
   } = defineProps<{
     name: string
     /** Signed URL of the image. Without it (deleted emoji) the name is shown as text */
