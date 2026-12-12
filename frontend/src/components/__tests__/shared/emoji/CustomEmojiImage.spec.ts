@@ -12,7 +12,7 @@ describe('CustomEmojiImage.vue', () => {
     expect(img.attributes('src')).toBe('https://media.test/owl.png')
     expect(img.attributes('alt')).toBe(':owl:')
     expect(img.attributes('title')).toBe(':owl:')
-    expect(img.attributes('width')).toBe('22')
+    expect(img.attributes('width')).toBe('32')
     expect(img.attributes('loading')).toBe('lazy')
   })
 

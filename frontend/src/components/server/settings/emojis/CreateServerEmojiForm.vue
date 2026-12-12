@@ -1,8 +1,11 @@
 <script setup lang="ts">
-  import { getValidationErrors, isValidPicture } from '@/services/common/utils'
-  import { emojiImageFile } from '@/services/emoji/EmojiAssets'
+  import { getValidationErrors } from '@/services/common/utils'
   import MediaFileService from '@/services/mediaFile/MediaFileService'
-  import { emojiFileError, MAX_EMOJI_BYTES } from '@/services/serverEmoji/serverEmojiRules'
+  import {
+    EMOJI_FILE_ACCEPT,
+    emojiFileError,
+    suggestEmojiName,
+  } from '@/services/serverEmoji/serverEmojiRules'
   import { serverEmojisStore } from '@/stores/serverEmojis'
   import {
     ApiError,
@@ -11,7 +14,7 @@
     type ServerEmoji,
     type UploadFileResponse,
   } from '@/types'
-  import { computed, reactive, ref, watch } from 'vue'
+  import { computed, reactive, ref } from 'vue'
 
   defineExpose({
     cleanForm,
@@ -39,6 +42,7 @@
   const canSubmit = computed(
     () =>
       !submitting.value &&
+      !uploading.value &&
       form.name.trim() !== '' &&
       form.mediaFileId.trim() !== '' &&
       !!props.server?.id?.trim()
@@ -82,8 +86,15 @@
     error.value = ''
     formErrors.value = new Map()
     form.name = ''
+    form.mediaFileId = ''
     submitting.value = false
     emojiPicture.value = undefined
+  }
+
+  function setFileError(message: string) {
+    formErrors.value.set('MediaFileId', new Map([['error', message]]))
+    emojiPicture.value = undefined
+    form.mediaFileId = ''
   }
 
   async function uploadFile() {
@@ -91,26 +102,29 @@
     const file = input?.files?.item(0)
     if (!input || !file) return
     formErrors.value.delete('MediaFileId')
-    uploading.value = true
 
     const fileError = emojiFileError(file)
     if (fileError) {
-      const err = new Map<string, string>()
-      err.set('error', fileError)
-      formErrors.value.set('MediaFileId', err)
-      emojiPicture.value = undefined
-      form.mediaFileId = ''
+      setFileError(fileError)
+      input.value = ''
       return
     }
 
+    uploading.value = true
     try {
       const response = await MediaFileService.uploadFile(file)
       if (response) {
         emojiPicture.value = response
         form.mediaFileId = response.id
+        // Without a name yet, the one of the file (e.g. "party owl.png" -> party_owl)
+        if (!form.name.trim())
+          form.name = suggestEmojiName(
+            file.name,
+            emojis.value.map((x) => x.name)
+          )
       }
     } catch (err) {
-      // TODO: show the error to the user
+      setFileError(errorMessage(err))
     } finally {
       uploading.value = false
       // Lets the same file be selected again
@@ -148,7 +162,14 @@
           </span>
         </div>
       </div>
-      <input id="file-input" ref="fileInput" type="file" hidden @change="uploadFile" />
+      <input
+        id="file-input"
+        ref="fileInput"
+        type="file"
+        :accept="EMOJI_FILE_ACCEPT"
+        hidden
+        @change="uploadFile"
+      />
 
       <p
         v-for="err in formErrors.get('MediaFileId')?.values()"

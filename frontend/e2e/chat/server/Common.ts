@@ -175,7 +175,9 @@ export async function submitInvitation(
     page.locator('#invite-member-form').locator(`[aria-label="${server.name}"]`)
   ).toContainText(server.name)
 
-  const submitInvitationBtn = page.locator('.modal').getByRole('button', { name: 'Invite Member', exact: true })
+  const submitInvitationBtn = page
+    .locator('.modal')
+    .getByRole('button', { name: 'Invite Member', exact: true })
   await expect(submitInvitationBtn).toBeDisabled()
 
   const sendInvitationPromise = page.waitForResponse(
@@ -286,7 +288,11 @@ export async function sendMessage(page: Page, text: string): Promise<void> {
  * By default it waits until the upload finishes. Pass waitForUpload = false when the test
  * holds the upload with page.route
  */
-export async function attachFile(page: Page, fileName: string, waitForUpload = true): Promise<void> {
+export async function attachFile(
+  page: Page,
+  fileName: string,
+  waitForUpload = true
+): Promise<void> {
   const uploadResponse = waitForUpload
     ? page.waitForResponse(
         (res) => res.url().includes('/api/v1/files') && res.request().method() === 'POST'
@@ -310,4 +316,26 @@ export async function attachFile(page: Page, fileName: string, waitForUpload = t
 export async function gotoAndWaitForData(page: Page, url: string): Promise<void> {
   await page.goto(url)
   await page.waitForLoadState('networkidle')
+}
+
+/**
+ * Text of the message editor as it is sent: the text, each Unicode emoji (an image) as the emoji
+ * and each custom emoji as <:name:id>. Use it with expect.poll
+ */
+export function editorText(page: Page): Promise<string> {
+  type EditorNode = {
+    nodeType: number
+    textContent: string | null
+    childNodes: ArrayLike<EditorNode>
+    dataset?: { emoji?: string; customId?: string; name?: string }
+  }
+  return page.locator('#message-input').evaluate((root) => {
+    const text = (node: EditorNode): string => {
+      if (node.nodeType === 3) return node.textContent ?? ''
+      if (node.dataset?.emoji) return node.dataset.emoji
+      if (node.dataset?.customId) return `<:${node.dataset.name}:${node.dataset.customId}>`
+      return Array.from(node.childNodes).map(text).join('')
+    }
+    return text(root as unknown as EditorNode)
+  })
 }

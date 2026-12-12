@@ -23,10 +23,13 @@
   import Modal from '@/components/shared/modal/Modal.vue'
   import CreateServerEmojiForm from './CreateServerEmojiForm.vue'
 
+  // A row of the table: the emoji is in data
+  type EmojiRow = { data: ServerEmoji }
+
   const table = ref<InstanceType<typeof PaginatedTable> | null>(null)
   const createEmojiModal = useTemplateRef('create-emoji-form-modal')
   const updateEmojiModal = useTemplateRef('update-emoji-form-modal')
-  const emojiToUpdate = ref<any | undefined>()
+  const emojiToUpdate = ref<EmojiRow | undefined>()
 
   const { currentServer } = storeToRefs(serverInfoStore())
   const emojisStore = serverEmojisStore()
@@ -36,11 +39,12 @@
   const errors = ref<string[]>([])
 
   async function getEmojiPage(request: PageRequest): Promise<PageResult<ServerEmoji>> {
-    const index = (request.next as number | undefined) ?? 0
+    // The cursor is the number of the page, as text (PaginatedTable keeps cursors as strings)
+    const index = Number(request.next ?? 0)
     const pageSize = 10
     return new Promise((resolve) => {
       const items = emojis.value.slice(index * pageSize, (index + 1) * pageSize)
-      const next = emojis.value.length <= (index + 1) * pageSize ? undefined : index + 1 + ''
+      const next = emojis.value.length <= (index + 1) * pageSize ? undefined : `${index + 1}`
 
       const result: PageResult<ServerEmoji> = {
         items: items,
@@ -73,7 +77,7 @@
       if (!serverId) return
       loading.value = true
       try {
-        refreshTable(serverId)
+        await refreshTable(serverId)
       } catch (err) {
         errors.value = [errorMessage(err)]
       } finally {
@@ -109,7 +113,7 @@
     }
   }
 
-  function openUpdateEmojiModal(row: any) {
+  function openUpdateEmojiModal(row: EmojiRow) {
     emojiToUpdate.value = row
     updateEmojiModal.value?.open()
   }
@@ -119,16 +123,17 @@
     updateEmojiModal.value?.close()
   }
 
-  function onUpdatedEmojiSuccess(emoji: ServerEmoji) {
-    emojiToUpdate.value!.name.display = emoji.name
+  // The store already has the new name: the page is drawn again from it (name, alt and tooltip)
+  async function onUpdatedEmojiSuccess() {
     updateEmojiModalClosed()
+    await table.value?.refresh()
   }
 
   function openCreateEmojiModal() {
     createEmojiModal.value?.open()
   }
 
-  async function onCreateEmojiSuccess(emoji: ServerEmoji) {
+  async function onCreateEmojiSuccess() {
     await refreshTable(currentServer.value!.id)
     createEmojiModalClose()
   }
@@ -190,12 +195,19 @@
         </template>
         <template v-slot:actions="{ row }">
           <div class="flex justify-center gap-2">
-            <button v-if="canManage" class="button-action py-1!" @click="openUpdateEmojiModal(row)">
+            <button
+              v-if="canManage"
+              class="button-action py-1!"
+              :aria-label="`Edit ${row.data.name}`"
+              @click="openUpdateEmojiModal(row)"
+            >
               Edit
             </button>
             <button
               v-if="canManage"
               class="button-action py-1!"
+              :aria-label="`Delete ${row.data.name}`"
+              :disabled="deletingId === row.data.id"
               @click="async () => await deleteEmoji(row.data)"
             >
               Delete
@@ -207,7 +219,7 @@
         <template v-slot:body>
           <UpdateServerEmojiForm
             :server="currentServer"
-            :emoji="emojiToUpdate.data"
+            :emoji="emojiToUpdate?.data"
             @success="onUpdatedEmojiSuccess"
           />
         </template>

@@ -29,8 +29,6 @@
 
   const formErrors = ref(new Map<string, Map<string, string>>())
 
-  const emojis = computed(() => (props.server ? emojisStore.getEmojis(props.server.id) : []))
-
   watch(
     () => props.emoji,
     () => cleanForm(),

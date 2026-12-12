@@ -1,28 +1,44 @@
-import { findCustomEmoji, searchCustomEmojis, toEmojiItem } from '@/services/emoji/customEmojis'
+import {
+  customEmojiToken,
+  findCustomEmoji,
+  searchCustomEmojis,
+  toEmojiItem,
+} from '@/services/emoji/customEmojis'
 import EmojiService, { findByShortcode, searchEmojis } from '@/services/emoji/EmojiService'
 import { addRecentEmoji } from '@/services/emoji/recentEmojis'
 import {
   getClosedShortcode,
   getShortcodeQuery,
-  replaceRange,
   type ShortcodeQuery,
-  type TextEdit,
 } from '@/services/emoji/textInsertion'
 import type { CustomEmoji, EmojiGroup, EmojiItem } from '@/types'
-import { computed, nextTick, ref, toValue, type MaybeRefOrGetter, type Ref } from 'vue'
+import { computed, ref, toValue, type MaybeRefOrGetter, type Ref } from 'vue'
 
 export const MAX_EMOJI_SUGGESTIONS = 8
 
+/** Where the user writes (the message editor): the caret and how to change its text */
+export interface EmojiTextField {
+  /** Offset of the caret in the text */
+  caret(): number
+  /** Replaces text[start, end) and leaves the caret after it */
+  replace(start: number, end: number, text: string): void
+}
+
+/** What is written for an emoji: the emoji, or "<:name:id>" for a custom one */
+export function emojiText(item: EmojiItem): string {
+  return item.custom ? customEmojiToken({ id: item.custom.id, name: item.name }) : item.emoji
+}
+
 /**
- * Suggests emojis while ":shortcode" is written in the input, and turns a complete
- * ":shortcode:" into its emoji. The emoji data is loaded the first time a ":" is written.
+ * Suggests emojis while ":shortcode" is written, and turns a complete ":shortcode:" into its
+ * emoji. The emoji data is loaded the first time a ":" is written.
  *
- * The custom emojis of the server go first. They stay as ":name:" in the input and become
- * "<:name:id>" when the message is sent; a custom emoji wins over a Unicode one with the same name.
+ * The custom emojis of the server go first and are written as "<:name:id>", which the editor
+ * shows as their image; a custom emoji wins over a Unicode one with the same name.
  */
 export function useEmojiAutocomplete(
   message: Ref<string>,
-  input: Ref<HTMLInputElement | undefined>,
+  field: Ref<EmojiTextField | undefined>,
   customEmojis: MaybeRefOrGetter<CustomEmoji[]> = []
 ) {
   const groups = ref<EmojiGroup[] | null>(null)
@@ -60,23 +76,21 @@ export function useEmojiAutocomplete(
     return loading
   }
 
-  function applyEdit(edit: TextEdit) {
-    message.value = edit.value
-    nextTick(() => {
-      const el = input.value
-      if (!el) return
-      el.value = edit.value
-      el.setSelectionRange(edit.caret, edit.caret)
-    })
+  function replace(start: number, end: number, text: string) {
+    if (field.value) {
+      field.value.replace(start, end, text)
+    } else {
+      message.value = message.value.slice(0, start) + text + message.value.slice(end)
+    }
   }
 
   function caret(): number {
-    return input.value?.selectionStart ?? message.value.length
+    return field.value?.caret() ?? message.value.length
   }
 
-  /** Call on every input event of the message input */
+  /** Call on every input event of the editor, once its text is in message */
   async function onInput() {
-    const value = input.value?.value ?? message.value
+    const value = message.value
     const position = caret()
 
     if (!value.includes(':')) {
@@ -84,20 +98,24 @@ export function useEmojiAutocomplete(
       return
     }
 
-    // ":name:" of a custom emoji just written: it stays as it is until the message is sent
+    // ":name:" of a custom emoji just written: it becomes the emoji
     const closed = getClosedShortcode(value, position)
-    if (closed && findCustomEmoji(toValue(customEmojis), closed.query)) {
+    const custom = closed && findCustomEmoji(toValue(customEmojis), closed.query)
+    if (closed && custom) {
+      replace(closed.start, position, customEmojiToken(custom))
       close()
       return
     }
 
     await ensureLoaded()
+    // The text changed while the data was loading: the next input event handles it
+    if (message.value !== value) return
 
     // ":shortcode:" just written: it becomes its emoji
     if (closed && groups.value) {
       const item = findByShortcode(groups.value, closed.query)
       if (item) {
-        applyEdit(replaceRange(value, closed.start, position, item.emoji))
+        replace(closed.start, position, item.emoji)
         addRecentEmoji(item.emoji)
         close()
         return
@@ -112,7 +130,7 @@ export function useEmojiAutocomplete(
     const current = query.value
     if (!current) return
     const end = current.start + current.query.length + 1
-    applyEdit(replaceRange(message.value, current.start, end, item.emoji))
+    replace(current.start, end, emojiText(item))
     if (!item.custom) addRecentEmoji(item.emoji)
     close()
   }

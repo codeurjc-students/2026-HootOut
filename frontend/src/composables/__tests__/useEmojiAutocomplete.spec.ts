@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { nextTick, ref } from 'vue'
-import { MAX_EMOJI_SUGGESTIONS, useEmojiAutocomplete } from '@/composables/useEmojiAutocomplete'
+import { nextTick, ref, type MaybeRefOrGetter, type Ref } from 'vue'
+import {
+  MAX_EMOJI_SUGGESTIONS,
+  useEmojiAutocomplete,
+  type EmojiTextField,
+} from '@/composables/useEmojiAutocomplete'
 import { emojiGroups } from '@/test-utils/emojis'
 import type { CustomEmoji, EmojiGroup } from '@/types'
 
@@ -11,18 +15,28 @@ vi.mock('@/services/emoji/EmojiService', async (importOriginal) => {
   return { ...original, default: { getEmojiGroups: mocks.getEmojiGroups } }
 })
 
-function setup(customEmojis: CustomEmoji[] = []) {
+// The editor, reduced to its text (message) and its caret
+function textField(message: Ref<string>) {
+  const state = { caret: 0 }
+  const field: EmojiTextField = {
+    caret: () => state.caret,
+    replace(start, end, text) {
+      message.value = message.value.slice(0, start) + text + message.value.slice(end)
+      state.caret = start + text.length
+    },
+  }
+  return { field, state }
+}
+
+function setup(customEmojis: MaybeRefOrGetter<CustomEmoji[]> = []) {
   const message = ref('')
-  const el = document.createElement('input')
-  document.body.appendChild(el)
-  const input = ref<HTMLInputElement | undefined>(el)
-  const autocomplete = useEmojiAutocomplete(message, input, customEmojis)
+  const { field, state } = textField(message)
+  const autocomplete = useEmojiAutocomplete(message, ref(field), customEmojis)
 
   // What v-model and the input event do when the user writes
   async function type(value: string, caret = value.length) {
-    el.value = value
-    el.setSelectionRange(caret, caret)
     message.value = value
+    state.caret = caret
     await autocomplete.onInput()
     await flushPromises()
   }
@@ -33,7 +47,7 @@ function setup(customEmojis: CustomEmoji[] = []) {
     return { handled, prevented: event.defaultPrevented }
   }
 
-  return { message, el, autocomplete, type, key }
+  return { message, state, autocomplete, type, key }
 }
 
 describe('useEmojiAutocomplete', () => {
@@ -103,14 +117,14 @@ describe('useEmojiAutocomplete', () => {
   })
 
   it('replaces the shortcode with the selected emoji and puts the caret after it', async () => {
-    const { type, autocomplete, message, el } = setup()
+    const { type, autocomplete, message, state } = setup()
     await type('hi :thu and more', 7)
 
     autocomplete.select(autocomplete.suggestions.value[0]!)
     await nextTick()
 
     expect(message.value).toBe('hi 👍 and more')
-    expect(el.selectionStart).toBe(5)
+    expect(state.caret).toBe(5)
     expect(autocomplete.isOpen.value).toBe(false)
     expect(JSON.parse(localStorage.getItem('hootout.recentEmojis')!)).toEqual(['👍'])
   })
@@ -210,24 +224,36 @@ describe('useEmojiAutocomplete', () => {
       expect(items.length).toBeLessThanOrEqual(MAX_EMOJI_SUGGESTIONS)
     })
 
-    it('selecting a custom emoji writes ":name:" and does not save it as recent', async () => {
-      const { type, autocomplete, message, key } = setup([OWL])
+    it('selecting a custom emoji writes its token and does not save it as recent', async () => {
+      const { type, autocomplete, message, key, state } = setup([OWL])
 
-      await type('hi :ow')
+      await type('hi :ow and more', 6)
       key('Enter')
       await nextTick()
 
-      expect(message.value).toBe('hi :owl:')
+      expect(message.value).toBe('hi <:owl:e1> and more')
+      expect(state.caret).toBe('hi <:owl:e1>'.length)
       expect(autocomplete.isOpen.value).toBe(false)
       expect(localStorage.getItem('hootout.recentEmojis')).toBeNull()
     })
 
-    it('a complete ":name:" of a custom emoji stays as text, even if a Unicode emoji has that name', async () => {
+    it('a complete ":name:" of a custom emoji becomes the emoji, even if a Unicode emoji has that name', async () => {
       const { type, message, autocomplete } = setup([GRIN])
 
       await type('hi :grinning_face:')
 
-      expect(message.value).toBe('hi :grinning_face:')
+      // The name of the emoji, not as it was typed
+      expect(message.value).toBe('hi <:Grinning_Face:e2>')
+      expect(autocomplete.isOpen.value).toBe(false)
+      expect(localStorage.getItem('hootout.recentEmojis')).toBeNull()
+    })
+
+    it('a ":name:" inside a token is not taken as a shortcode', async () => {
+      const { type, message, autocomplete } = setup([OWL])
+
+      await type('<:owl:')
+
+      expect(message.value).toBe('<:owl:')
       expect(autocomplete.isOpen.value).toBe(false)
     })
 
@@ -242,14 +268,8 @@ describe('useEmojiAutocomplete', () => {
 
     it('follows the emojis of a ref when they change', async () => {
       const emojis = ref<CustomEmoji[]>([])
-      const message = ref('')
-      const el = document.createElement('input')
-      const autocomplete = useEmojiAutocomplete(message, ref(el), emojis)
-      el.value = 'hi :ow'
-      el.setSelectionRange(6, 6)
-      message.value = 'hi :ow'
-      await autocomplete.onInput()
-      await flushPromises()
+      const { type, autocomplete } = setup(emojis)
+      await type('hi :ow')
       expect(autocomplete.suggestions.value).toEqual([])
 
       emojis.value = [OWL]

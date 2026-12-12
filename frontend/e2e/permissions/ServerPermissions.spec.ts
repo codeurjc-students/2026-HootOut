@@ -32,6 +32,13 @@ import {
   rolesUrl,
   setRolePermissions,
 } from './Common.js'
+import {
+  emojiNames,
+  openServerEmojis,
+  openUploadButton,
+  renameEmoji,
+  uploadEmoji,
+} from '../emojis/Common.js'
 
 // Each test creates its own server: user1 (page) is the owner and user2 (secondPage) a member.
 // The setup goes through the UI of the owner, so these tests also cover the roles pages
@@ -420,6 +427,50 @@ test.describe('each permission alone', () => {
 
     await gotoAndWaitForData(owner, rolesUrl(server))
     await expect(tableRow(owner, role.name)).toHaveCount(1)
+  })
+
+  test('ManageEmojis: sees the emojis section and can upload, rename and delete emojis', async ({
+    page: owner,
+    secondPage: member,
+    secondAccount,
+  }) => {
+    const { server, channel } = await setupChannelWithTwoUsers(
+      owner,
+      member,
+      secondAccount.username
+    )
+    await giveOnlyPermissions(owner, server, secondAccount.username, ['ManageEmojis'])
+
+    await expectVisibleActions(member, server, channel, { ...NO_ACTIONS, emojis: true })
+
+    await openServerEmojis(member, server)
+    const emoji = await uploadEmoji(member, server)
+    expect(await renameEmoji(member, emoji.name, 'member_emoji')).toBe(200)
+    await expect(emojiNames(member)).toHaveText(['member_emoji'])
+
+    // The owner sees the emoji of the member
+    await openServerEmojis(owner, server)
+    await expect(emojiNames(owner)).toHaveText(['member_emoji'])
+
+    await member.getByRole('button', { name: 'Delete member_emoji', exact: true }).click()
+    await expect(member.locator('#no-emojis')).toBeVisible()
+  })
+
+  test('without ManageEmojis the emojis page only shows the emojis', async ({
+    page: owner,
+    secondPage: member,
+    secondAccount,
+  }) => {
+    const { server } = await setupChannelWithTwoUsers(owner, member, secondAccount.username)
+    await openServerEmojis(owner, server)
+    const emoji = await uploadEmoji(owner, server)
+
+    // A default member (SendMessages) opens the page by its URL
+    await openServerEmojis(member, server)
+    await expect(emojiNames(member)).toHaveText([emoji.name])
+    await expect(openUploadButton(member)).toHaveCount(0)
+    await expect(member.getByRole('button', { name: `Edit ${emoji.name}` })).toHaveCount(0)
+    await expect(member.getByRole('button', { name: `Delete ${emoji.name}` })).toHaveCount(0)
   })
 
   test('DeleteRoles (with ModifyRoles): can delete custom roles, not the system ones', async ({

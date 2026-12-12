@@ -6,6 +6,7 @@ import {
   conversationIdOf,
   createChannel,
   createTestServer,
+  editorText,
   gotoConversation,
   setupChannelWithTwoUsers,
   type Channel,
@@ -48,7 +49,7 @@ test('send an emoji picked in the emoji picker', async ({
 
   await picker(user1).getByRole('textbox', { name: 'Search emojis' }).fill('waving')
   await picker(user1).getByRole('button', { name: 'waving hand', exact: true }).click()
-  await expect(messageInput(user1)).toHaveValue('hello 👋')
+  await expect.poll(() => editorText(user1)).toBe('hello 👋')
 
   await user1.getByRole('button', { name: 'Send message', exact: true }).click()
 
@@ -93,7 +94,7 @@ test('write an emoji with the :shortcode autocomplete', async ({ page }) => {
 
   // Enter picks the suggestion; it does not send the message
   await messageInput(page).press('Enter')
-  await expect(messageInput(page)).toHaveValue('nice 👍')
+  await expect.poll(() => editorText(page)).toBe('nice 👍')
   await expect(page.locator('.chat-message')).toHaveCount(0)
 
   await messageInput(page).press('Enter')
@@ -105,7 +106,7 @@ test('a complete :shortcode: becomes its emoji', async ({ page }) => {
 
   await messageInput(page).pressSequentially('good :dog_face:')
 
-  await expect(messageInput(page)).toHaveValue('good 🐶')
+  await expect.poll(() => editorText(page)).toBe('good 🐶')
 })
 
 test('emojis are kept after reloading the conversation', async ({ page }) => {

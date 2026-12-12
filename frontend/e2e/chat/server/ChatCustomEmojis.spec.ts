@@ -5,6 +5,7 @@ import {
   ACK_TIMEOUT,
   channelUrl,
   conversationIdOf,
+  editorText,
   gotoConversation,
   setupChannelWithTwoUsers,
   type Channel,
@@ -104,7 +105,7 @@ test('send a custom emoji chosen in the suggestions', async ({
   const { server, channel } = await setupChannelWithTwoUsers(user1, user2, secondAccount.username)
   const session = await apiSession(playwright, workerAccount, baseURL!)
   // "owl" is also a Unicode emoji: the one of the server comes first
-  await createEmoji(session, server, 'owl')
+  const owl = await createEmoji(session, server, 'owl')
   await reopen(user1, channel)
 
   await messageInput(user1).fill('hoot ')
@@ -113,7 +114,9 @@ test('send a custom emoji chosen in the suggestions', async ({
   await expect(suggestions.locator('.custom-emoji-suggestion')).toHaveCount(1)
   await expect(suggestions.getByRole('option').first()).toHaveClass(/custom-emoji-suggestion/)
   await messageInput(user1).press('Enter')
-  await expect(messageInput(user1)).toHaveValue('hoot :owl:')
+  // In the editor it is its image, already as the token that is sent
+  await expect.poll(() => editorText(user1)).toBe(`hoot <:owl:${owl.id}>`)
+  await expect(messageInput(user1).locator('img.custom-emoji')).toHaveAttribute('alt', ':owl:')
 
   await sendButton(user1).click()
 
@@ -136,7 +139,7 @@ test('send a custom emoji chosen in the server tab of the picker', async ({
 }) => {
   const { server, channel } = await setupChannelWithTwoUsers(user1, user2, secondAccount.username)
   const session = await apiSession(playwright, workerAccount, baseURL!)
-  await createEmoji(session, server, 'party_owl')
+  const partyOwl = await createEmoji(session, server, 'party_owl')
   await reopen(user2, channel)
 
   // Any member can use them, not only the ones that manage emojis: the second user sends it
@@ -147,7 +150,7 @@ test('send a custom emoji chosen in the server tab of the picker', async ({
   const option = picker(user2).locator('.custom-emoji-option')
   await expect(option).toHaveCount(1)
   await option.click()
-  await expect(messageInput(user2)).toHaveValue('look :party_owl:')
+  await expect.poll(() => editorText(user2)).toBe(`look <:party_owl:${partyOwl.id}>`)
 
   await sendButton(user2).click()
 

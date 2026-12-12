@@ -26,14 +26,19 @@ describe('textInsertion', () => {
       [':sm', { query: 'sm', start: 0 }],
       ['hello :thumbs_u', { query: 'thumbs_u', start: 6 }],
       ['a\t:+1', { query: '+1', start: 2 }],
+      // Right after a word or an emoji, as in "abc:smile" or "😀:dog"
+      ['hello:smile', { query: 'smile', start: 5 }],
+      ['😀:dog', { query: 'dog', start: 2 }],
+      [`<:owl:${'0'.repeat(8)}>:dog`, { query: 'dog', start: 15 }],
     ])('finds the shortcode being written in "%s"', (value, expected) => {
       expect(getShortcodeQuery(value, value.length)).toEqual(expected)
     })
 
     it.each([
       ['only one character', ':s'],
-      ['colon inside a word', 'hello:smile'],
       ['a time', 'at 10:30'],
+      ['the name inside a custom emoji token', '<:owl'],
+      ['the id inside a custom emoji token', 'hi <:owl:0193a3c4-5b6e'],
       ['a space after it', ':smile '],
       ['a closed shortcode', ':smile:'],
     ])('finds nothing with %s', (_, value) => {
@@ -50,10 +55,15 @@ describe('textInsertion', () => {
       expect(getClosedShortcode('hi :dog_face:', 13)).toEqual({ query: 'dog_face', start: 3 })
     })
 
+    it('finds it after a word or an emoji too', () => {
+      expect(getClosedShortcode('a:dog:', 6)).toEqual({ query: 'dog', start: 1 })
+      expect(getClosedShortcode('🐱:dog:', 7)).toEqual({ query: 'dog', start: 2 })
+    })
+
     it.each([
       ['no closing colon', ':dog_face'],
       ['a time', 'at 10:30:'],
-      ['colon inside a word', 'a:dog:'],
+      ['the name inside a custom emoji token', '<:owl:'],
     ])('finds nothing with %s', (_, value) => {
       expect(getClosedShortcode(value, value.length)).toBeNull()
     })

@@ -23,8 +23,10 @@ export interface ShortcodeQuery {
   start: number
 }
 
-// ":" at the start or after a space, then 2 or more shortcode characters, ending at the caret
-const OPEN_SHORTCODE = /(?:^|\s):([a-z0-9_+-]{2,})$/i
+// ":" then 2 or more shortcode characters, ending at the caret. The ":" can follow text or an
+// emoji ("abc:dog", "😀:dog"), but not a digit (a time, "10:30") nor be one of the colons of a
+// custom emoji token ("<:owl:id>")
+const OPEN_SHORTCODE = /(?<![<0-9]|<:[a-z0-9_]+):([a-z0-9_+-]{2,})$/i
 
 /** The shortcode being written just before the caret, if any */
 export function getShortcodeQuery(value: string, caret: number): ShortcodeQuery | null {
@@ -34,8 +36,8 @@ export function getShortcodeQuery(value: string, caret: number): ShortcodeQuery 
   return { query, start: caret - query.length - 1 }
 }
 
-// ":" at the start or after a space, a shortcode and ":" just before the caret
-const CLOSED_SHORTCODE = /(?:^|\s):([a-z0-9_+-]{2,}):$/i
+// The same, with the closing ":" just before the caret
+const CLOSED_SHORTCODE = /(?<![<0-9]|<:[a-z0-9_]+):([a-z0-9_+-]{2,}):$/i
 
 /** A complete ":shortcode:" just before the caret, if any */
 export function getClosedShortcode(value: string, caret: number): ShortcodeQuery | null {
