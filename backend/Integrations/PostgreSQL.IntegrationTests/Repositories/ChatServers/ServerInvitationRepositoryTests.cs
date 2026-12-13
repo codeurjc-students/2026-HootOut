@@ -256,7 +256,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
             // Created between "b" (minute 1) and "c" (minute 2)
             var foreign = await CreateInvitationAsync(otherServer.Id, outsider.Id, invitee.Id, InvitationStatus.Pending, BaseDate.AddMinutes(1).AddSeconds(30), ct);
 
-            var request = new PageRequest { Next = foreign.Id, Descending = true};
+            var request = new PageRequest { Next = foreign.Id, Descending = true };
             var result = await repository.GetServerInvitationDtosAsync(server.Id, request, ct);
 
             // The cursor subquery is not filtered by server, so the foreign row only sets the position

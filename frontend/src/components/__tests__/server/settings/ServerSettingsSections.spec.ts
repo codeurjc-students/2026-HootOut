@@ -24,6 +24,7 @@ function createTestRouter(): Router {
         children: [
           { path: 'profile', name: 'serverProfile', component: placeholder },
           { path: 'emojis', name: 'serverEmojis', component: placeholder },
+          { path: 'stickers', name: 'serverStickers', component: placeholder },
           {
             path: 'members',
             name: 'serverMembers',
@@ -148,6 +149,8 @@ describe('ServerSettingsMenu.vue', () => {
       wrapper.findAll('a').find((a) => a.text() === 'Roles')
     const emojisLink = (wrapper: VueWrapper) =>
       wrapper.findAll('a').find((a) => a.text() === 'Emojis')
+    const stickersLink = (wrapper: VueWrapper) =>
+      wrapper.findAll('a').find((a) => a.text() === 'Stickers')
 
     it('a user without permissions sees the profile and the members, but not the roles', async () => {
       const wrapper = await mountAt(SETTINGS)
@@ -245,6 +248,55 @@ describe('ServerSettingsMenu.vue', () => {
       await flushPromises()
 
       expect(emojisLink(wrapper)).toBeUndefined()
+    })
+
+    it('a user with ManageStickers sees the stickers link', async () => {
+      setPermissions(ServerPermissionType.ManageStickers)
+
+      const wrapper = await mountAt(SETTINGS)
+
+      expect(stickersLink(wrapper)!.attributes('href')).toBe(`${SETTINGS}/stickers`)
+    })
+
+    it.each(
+      ALL_PERMISSIONS.filter((p) => p != ServerPermissionType.ManageStickers).map((p) => [
+        permissionName(p),
+        p,
+      ])
+    )('a user with only %s does not see the stickers link', async (_, permission) => {
+      setPermissions(permission as ServerPermissionType)
+
+      const wrapper = await mountAt(SETTINGS)
+
+      expect(stickersLink(wrapper)).toBeUndefined()
+    })
+
+    it('an admin (all the permissions) sees the stickers link', async () => {
+      setPermissions(...ALL_PERMISSIONS)
+
+      const wrapper = await mountAt(SETTINGS)
+
+      expect(stickersLink(wrapper)).toBeDefined()
+    })
+
+    it('highlights only the stickers link on the stickers page', async () => {
+      setPermissions(ServerPermissionType.ManageStickers, ServerPermissionType.ManageEmojis)
+
+      const wrapper = await mountAt(`${SETTINGS}/stickers`)
+
+      expect(isHighlighted(wrapper, 'Stickers')).toBe(true)
+      expect(isHighlighted(wrapper, 'Emojis')).toBe(false)
+      expect(isHighlighted(wrapper, 'Server Profile')).toBe(false)
+    })
+
+    it('hides the stickers link when ManageStickers is lost', async () => {
+      setPermissions(ServerPermissionType.ManageStickers)
+      const wrapper = await mountAt(SETTINGS)
+
+      setPermissions(ServerPermissionType.SendMessages)
+      await flushPromises()
+
+      expect(stickersLink(wrapper)).toBeUndefined()
     })
 
     it('hides the roles link when ModifyRoles is lost', async () => {

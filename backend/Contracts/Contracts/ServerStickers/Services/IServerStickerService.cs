@@ -1,8 +1,5 @@
 ﻿using HootOut.Contracts.ServerStickers.Dtos;
 using HootOut.Contracts.ServerStickers.Requests;
-using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace HootOut.Contracts.ServerStickers.Services
 {

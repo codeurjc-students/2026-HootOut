@@ -1,8 +1,8 @@
-using HootOut.ChatMessages.Repositories;
 using Autofac;
 using Dapper;
 using FluentAssertions;
 using HootOut.Authentication.Services;
+using HootOut.ChatMessages.Repositories;
 using HootOut.CommonDomain.DefaultValues;
 using HootOut.CommonDomain.Persistence;
 using HootOut.CommonIntegrationTests.PostgreSQL;

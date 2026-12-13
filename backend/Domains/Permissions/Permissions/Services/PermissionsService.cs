@@ -1,408 +1,989 @@
-﻿using FluentValidation;
-using FluentValidation.Results;
-using HootOut.CommonDomain.FileStorage;
+﻿using Autofac;
+using Dapper;
+using FluentAssertions;
+using FluentValidation;
+using HootOut.CommonDomain.DefaultValues;
+using HootOut.CommonDomain.Persistence;
+using HootOut.CommonIntegrationTests.Permissions;
+using HootOut.CommonIntegrationTests.PostgreSQL;
+using HootOut.CommonIntegrationTests.S3;
+using HootOut.Contracts.ChatChannels.Requests;
+using HootOut.Contracts.ChatChannels.Services;
+using HootOut.Contracts.ChatMessage.Services;
 using HootOut.Contracts.ChatServers.Dtos;
+using HootOut.Contracts.ChatServers.Requests;
 using HootOut.Contracts.Common;
 using HootOut.Contracts.Common.Exceptions;
 using HootOut.Contracts.Common.Saver;
-using HootOut.Contracts.Permissions.Dtos;
 using HootOut.Contracts.Permissions.Enums;
 using HootOut.Contracts.Permissions.Requests;
 using HootOut.Contracts.Permissions.Services;
-using HootOut.Permissions.Entities;
-using HootOut.Permissions.Mappers;
-using HootOut.Permissions.Repositories;
-using System.Data;
-using System.Data.Common;
+using HootOut.Contracts.ServerEmojis.Requests;
+using HootOut.Contracts.ServerEmojis.Services;
+using HootOut.Contracts.ServerStickers.Requests;
+using HootOut.Contracts.ServerStickers.Services;
+using HootOut.Contracts.Users.Dtos;
+using HootOut.MediaFiles.Entities;
 
-namespace HootOut.Permissions.Services
+namespace HootOut.Permissions.IntegrationTests.Services
 {
-    public class PermissionsService : IPermissionsService
+    /// <summary>
+    /// Integration tests of <see cref="IPermissionsService"/> against a real PostgreSQL:
+    /// roles, role permissions, role members, permission checks and isolation between servers.
+    /// </summary>
+    [Collection("IntegrationTests")]
+    public class PermissionsServiceTests : IClassFixture<PostgresTestContainer>, IClassFixture<TestS3Container>, IAsyncLifetime
     {
-        private readonly ISaver<ServerRole> serverRoleSaver;
-        private readonly ISaver<MemberRole> memberRoleSaver;
-        private readonly ISaver<RolePermission> permissionsSaver;
-        private readonly IPermissionsRepository permissionsRepository;
-        private readonly IMediaUrlService mediaUrlService;
+        private readonly IContainer container;
+        private readonly ClearAllTables clearTables;
+        private readonly IPersistenceProvider provider;
 
-        /// <summary>Every real permission. Undefined (0) is not a permission and cannot be stored in the database.</summary>
-        private static readonly ServerPermissionType[] AllPermissions = Enum.GetValues<ServerPermissionType>()
-            .Where(x => x != ServerPermissionType.Undefined)
-            .ToArray();
+        private readonly IPermissionsService permissionsService;
+        private readonly IChatChannelsService chatChannelsService;
+        private readonly IChatMessageService chatMessageService;
+        private readonly IServerEmojiService serverEmojiService;
+        private readonly IServerStickerService serverStickerService;
+        private readonly ISaver<MediaFile> mediaFileSaver;
+        private readonly ServerPermissionsTestHelper helper;
 
-        public PermissionsService(
-            ISaver<ServerRole> serverRoleSaver,
-            ISaver<MemberRole> memberRoleSaver,
-            ISaver<RolePermission> permissionsSaver,
-            IPermissionsRepository permissionsRepository,
-            IMediaUrlService mediaUrlService)
+        public PermissionsServiceTests(PostgresTestContainer postgresContainer)
         {
-            this.serverRoleSaver = serverRoleSaver ?? throw new ArgumentNullException(nameof(serverRoleSaver));
-            this.memberRoleSaver = memberRoleSaver ?? throw new ArgumentNullException(nameof(memberRoleSaver));
-            this.permissionsSaver = permissionsSaver ?? throw new ArgumentNullException(nameof(permissionsSaver));
-            this.permissionsRepository = permissionsRepository ?? throw new ArgumentNullException(nameof(permissionsRepository));
-            this.mediaUrlService = mediaUrlService ?? throw new ArgumentNullException(nameof(mediaUrlService));
+            var builder = postgresContainer.RegisterTestPersistenceProvider();
+            container = builder.Build();
+
+            provider = container.Resolve<IPersistenceProvider>();
+            Assert.Same(postgresContainer.postgreSQLProvider, provider);
+
+            clearTables = container.Resolve<ClearAllTables>();
+            var defaultValues = container.Resolve<IEnumerable<IDefaultValues>>().OrderBy(x => x.Priority);
+
+            foreach (var value in defaultValues)
+            {
+                value.InitAsync().Wait();
+            }
+
+            permissionsService = container.Resolve<IPermissionsService>();
+            chatChannelsService = container.Resolve<IChatChannelsService>();
+            chatMessageService = container.Resolve<IChatMessageService>();
+            serverEmojiService = container.Resolve<IServerEmojiService>();
+            serverStickerService = container.Resolve<IServerStickerService>();
+            mediaFileSaver = container.Resolve<ISaver<MediaFile>>();
+            helper = new ServerPermissionsTestHelper(container);
         }
 
-        public async Task<IEnumerable<ServerPermissionType>> GetUserPermissionsInServerByIdAsync(Guid serverId, Guid userId, CancellationToken ct)
+        public async ValueTask InitializeAsync()
         {
-            var isAdmin = await permissionsRepository.IsUserAServerAdmin(serverId, userId, ct);
-            if (isAdmin)
-            {
-                return AllPermissions;
-            }
-
-            return await permissionsRepository.GetUserPermissionsInServerAsync(serverId, userId, ct);
-        }
-        public async Task<PageResult<ServerRoleDto>> GetServerRolesAsync(PageRequest request, Guid serverId, Guid userId, CancellationToken ct)
-        {
-            await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.ModifyRoles, ct);
-
-            return await permissionsRepository.GetServerRolesAsync(request, serverId, ct);
-        }
-        public async Task<ServerRoleDto?> GetServerRoleAsync(Guid serverId, Guid roleId, Guid userId, CancellationToken ct)
-        {
-            await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.ModifyRoles, ct);
-
-            return (await permissionsRepository.GetServerRoleByIdAsync(serverId, roleId, ct))?.ToDto();
-        }
-        public async Task<ServerRoleDto> CreateServerRoleAsync(CreateRoleRequest request, Guid serverId, Guid userId, CancellationToken ct)
-        {
-            ArgumentNullException.ThrowIfNull(request);
-            request.Validate();
-
-            await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.CreateRoles, ct);
-
-            var existingRole = await permissionsRepository.GetServerRoleByServerIdAndName(serverId, request.Name, ct);
-
-            if (existingRole != null)
-            {
-                throw new ValidationException(new[] { new ValidationFailure("Name", "There is a role with that name already") });
-            }
-
-            var newRole = Persistable.CreateNew<ServerRole>();
-            newRole.ChatServerId = serverId;
-            newRole.Name = request.Name;
-            newRole.Type = ServerRoleType.Custom;
-
-            await serverRoleSaver.SaveAsync(newRole, ct);
-
-            return newRole.ToDto();
-        }
-        public async Task<ServerRoleDto> UpdateServerRoleAsync(UpdateRoleRequest request, Guid serverId, Guid roleId, Guid userId, CancellationToken ct)
-        {
-            ArgumentNullException.ThrowIfNull(request);
-            request.Validate();
-
-            ServerRole? role = await permissionsRepository.GetServerRoleByIdAsync(serverId, roleId, ct);
-            if (role == null)
-            {
-                throw new ValidationException(new[] { new ValidationFailure("Role", "The role cannot be found") });
-            }
-
-            if (role.Type != ServerRoleType.Custom)
-            {
-                throw new ValidationException(new[] { new ValidationFailure("Type", "This role cannot be modified") });
-            }
-
-            await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.ModifyRoles, ct);
-
-            var existingRole = await permissionsRepository.GetServerRoleByServerIdAndName(serverId, request.Name, ct);
-            if (existingRole != null && existingRole.Id != role.Id)
-            {
-                throw new ValidationException(new[] { new ValidationFailure("Name", "There is a role with that name already") });
-            }
-
-            role.Name = request.Name;
-            role.ModifiedAt = DateTime.UtcNow;
-
-            await serverRoleSaver.SaveAsync(role, ct);
-
-            return role.ToDto();
+            await clearTables.ClearTablesAsync();
         }
 
-        public async Task DeleteServerRoleAsync(Guid serverId, Guid roleId, Guid userId, CancellationToken ct)
+        public async ValueTask DisposeAsync()
         {
-            ServerRole? role = await permissionsRepository.GetServerRoleByIdAsync(serverId, roleId, ct);
-            if (role == null)
-            {
-                throw new ValidationException(new[] { new ValidationFailure("Role", "The role cannot be found") });
-            }
-
-            if (role.Type != ServerRoleType.Custom)
-            {
-                throw new ValidationException(new[] { new ValidationFailure("Type", "This role cannot be deleted") });
-            }
-
-            await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.DeleteRoles, ct);
-
-            await serverRoleSaver.DeleteAsync(role, ct);
+            await clearTables.ClearTablesAsync();
+            GC.SuppressFinalize(this);
         }
 
-        public async Task<IEnumerable<ServerPermissionType>> GetRolePermissionsAsync(Guid serverId, Guid roleId, Guid userId, CancellationToken ct)
+        #region User permissions
+
+        [Fact]
+        public async Task GetUserPermissions_Owner_HasEveryPermission_WithoutUndefined()
         {
-            ServerRole? role = await permissionsRepository.GetServerRoleByIdAsync(serverId, roleId, ct);
-            if (role == null)
-            {
-                throw new ValidationException(new[] { new ValidationFailure("Role", "The role cannot be found") });
-            }
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await helper.CreateUserAsync(ct: ct);
+            var server = await helper.CreateServerAsync(owner.Id, ct: ct);
 
-            await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.ModifyRoles, ct);
+            var result = await helper.GetUserPermissionsAsync(server.Id, owner.Id, ct);
 
-            if (role.Type == ServerRoleType.Admin)
-            {
-                return AllPermissions;
-            }
-
-            return (await permissionsRepository.GetRolePermissionsByIdAsync(roleId, ct))?.Select(x => x.Permission).ToList() ?? [];
+            result.Should().BeEquivalentTo(ServerPermissionsTestHelper.AllPermissions);
+            result.Should().NotContain(ServerPermissionType.Undefined);
         }
 
-        public async Task<IEnumerable<RolePermissionDto>> UpdateRolePermissionsAsync(UpdateRolePermissionsRequest request, Guid serverId, Guid roleId, Guid userId, CancellationToken ct)
+        [Fact]
+        public async Task GetUserPermissions_NewMember_OnlySendMessages()
         {
-            ServerRole? role = await permissionsRepository.GetServerRoleByIdAsync(serverId, roleId, ct);
-            if (role == null)
+            var ct = TestContext.Current.CancellationToken;
+            var (server, _, member) = await CreateServerWithMemberAsync(ct);
+
+            (await helper.GetUserPermissionsAsync(server.Id, member.Id, ct)).Should().BeEquivalentTo(new[] { ServerPermissionType.SendMessages });
+            (await permissionsService.UserHasPermissionAsync(server.Id, member.Id, ServerPermissionType.SendMessages, ct)).Should().BeTrue();
+            foreach (var permission in ServerPermissionsTestHelper.ManagementPermissions)
             {
-                throw new ValidationException(new[] { new ValidationFailure("Role", "The role cannot be found") });
+                (await permissionsService.UserHasPermissionAsync(server.Id, member.Id, permission, ct)).Should().BeFalse($"a new member does not have {permission}");
             }
-
-            if (role.Type == ServerRoleType.Admin)
-            {
-                throw new ValidationException(new[] { new ValidationFailure("Type", "This role cannot be modified") });
-            }
-
-            await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.ModifyRoles, ct);
-
-            var rolePermissions = (await permissionsRepository.GetRolePermissionsByIdAsync(roleId, ct))
-                .Select(x => x.Permission)
-                .ToList();
-            var userPermissions = await GetUserPermissionsInServerByIdAsync(serverId, userId, ct);
-
-            // Filter existing permissions
-            var toAddPermissions = request.AddPermissions.Except(rolePermissions).ToList();
-            var toRemovePermissions = request.RemovePermissions.Intersect(rolePermissions).ToList();
-
-            // Filter only user permissions
-            toAddPermissions = FilterUserPermissions(userPermissions, toAddPermissions);
-            toRemovePermissions = FilterUserPermissions(userPermissions, toRemovePermissions);
-
-            await permissionsRepository.UpdateRolePermissionsAsync(roleId, toAddPermissions, toRemovePermissions, ct);
-
-            return await permissionsRepository.GetRolePermissionsByIdAsync(roleId, ct);
         }
 
-        public async Task<MemberRoleDto> AddMemberToRoleAsync(AddMemberToRoleRequest request, Guid serverId, Guid roleId, Guid userId, CancellationToken ct)
+        [Fact]
+        public async Task GetUserPermissions_MemberRemovedFromDefaultRole_HasNoPermission()
         {
-            await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.AssignRoles, ct);
+            var ct = TestContext.Current.CancellationToken;
+            var (server, owner, member) = await CreateServerWithMemberAsync(ct);
 
-            // Get Role
+            await helper.RemoveAllPermissionsAsync(server.Id, owner.Id, member.Id, ct);
 
-            var role = await permissionsRepository.GetServerRoleByIdAsync(serverId, roleId, ct);
-            if (role == null)
+            (await helper.GetUserPermissionsAsync(server.Id, member.Id, ct)).Should().BeEmpty();
+            foreach (var permission in ServerPermissionsTestHelper.AllPermissions)
             {
-                throw new ValidationException(new[] { new ValidationFailure("Role", "The role cannot be found") });
+                await FluentActions.Awaiting(() => permissionsService.ValidateUserHasPermissionAsync(server.Id, member.Id, permission, ct))
+                    .Should().ThrowAsync<ForbiddenException>();
             }
-
-            await ValidateUserCanModifyRole(serverId, userId, role, ct);
-
-            // The member must belong to THIS server. Otherwise a member of another server could get a role of this one.
-            if (!await permissionsRepository.IsActiveServerMemberAsync(serverId, request.ServerMemberId, ct))
-            {
-                throw new ValidationException(new[] { new ValidationFailure("Member", "The member is not part of this server") });
-            }
-
-            if (await permissionsRepository.GetMemberRoleByMemberId(roleId, request.ServerMemberId, ct) != null)
-            {
-                throw new ValidationException(new[] { new ValidationFailure("Member", "The member already has this role") });
-            }
-
-            var memberRole = Persistable.CreateNew<MemberRole>();
-            memberRole.ServerMemberId = request.ServerMemberId;
-            memberRole.ServerRoleId = roleId;
-
-            await memberRoleSaver.SaveAsync(memberRole, ct);
-
-            return memberRole.ToDto();
         }
 
-        public async Task RemoveMemberFromRoleAsync(Guid serverId, Guid roleId, Guid memberId, Guid userId, CancellationToken ct)
+        [Fact]
+        public async Task GetUserPermissions_NotAMember_HasNoPermission()
         {
-            await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.AssignRoles, ct);
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await helper.CreateUserAsync(ct: ct);
+            var outsider = await helper.CreateUserAsync(ct: ct);
+            var server = await helper.CreateServerAsync(owner.Id, ct: ct);
 
-            // Get Role 
-            var role = await permissionsRepository.GetServerRoleByIdAsync(serverId, roleId, ct);
-            if (role == null)
-            {
-                throw new ValidationException(new[] { new ValidationFailure("Role", "The role cannot be found") });
-            }
-
-            await ValidateUserCanModifyRole(serverId, userId, role, ct);
-
-            // The owner of the server is always Admin
-            if (role.Type == ServerRoleType.Admin && await permissionsRepository.IsServerOwnerMemberAsync(serverId, memberId, ct))
-            {
-                throw new ValidationException(new[] { new ValidationFailure("Member", "The owner of the server cannot be removed from the Admin role") });
-            }
-
-            var memberRole = await permissionsRepository.GetMemberRoleByMemberId(role.Id, memberId, ct);
-            if (memberRole == null)
-            {
-                throw new ValidationException(new[] { new ValidationFailure("Member", "The member is not part of this role") });
-            }
-
-            await memberRoleSaver.DeleteAsync(memberRole, ct);
+            (await helper.GetUserPermissionsAsync(server.Id, outsider.Id, ct)).Should().BeEmpty();
+            (await helper.GetUserPermissionsAsync(Guid.NewGuid(), owner.Id, ct)).Should().BeEmpty();
         }
 
-        public async Task<PageResult<MemberRoleDto>> GetMembersInRoleAsync(PageRequest request, Guid serverId, Guid roleId, Guid userId, CancellationToken ct)
+        [Fact]
+        public async Task GetUserPermissions_UnionOfEveryRoleOfTheMember()
         {
-            await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.ModifyRoles, ct);
+            var ct = TestContext.Current.CancellationToken;
+            var (server, owner, member) = await CreateServerWithMemberAsync(ct);
 
-            var role = await permissionsRepository.GetServerRoleByIdAsync(serverId, roleId, ct);
-            if (role == null)
+            await helper.GrantPermissionsAsync(server.Id, owner.Id, member.Id, ct, ServerPermissionType.CreateChannels);
+            await helper.GrantPermissionsAsync(server.Id, owner.Id, member.Id, ct, ServerPermissionType.DeleteChannels, ServerPermissionType.CreateChannels);
+
+            (await helper.GetUserPermissionsAsync(server.Id, member.Id, ct)).Should().BeEquivalentTo(new[]
             {
-                throw new ValidationException(new[] { new ValidationFailure("Role", "The role cannot be found") });
-            }
-
-            var members = await permissionsRepository.GetMembersInRoleAsync(request, serverId, roleId, ct);
-
-            foreach (var member in members.Items)
-            {
-                if (member.ProfilePicture != null)
-                {
-                    member.ProfilePicture.Url = await mediaUrlService.GetViewUrlAsync(member.ProfilePicture.MediaFileId, member.ProfilePicture.ContentType, member.ProfilePicture.FileName) ?? "";
-                }
-            }
-
-            return members;
+                ServerPermissionType.SendMessages,
+                ServerPermissionType.CreateChannels,
+                ServerPermissionType.DeleteChannels,
+            });
         }
 
-        public async Task<PageResult<ServerMemberDto>> GetMembersNotInRoleAsync(PageRequest request, Guid serverId, Guid roleId, Guid userId, CancellationToken ct)
+        [Fact]
+        public async Task GetUserPermissions_MemberThatLeftTheServer_LosesEveryPermission_EvenAdmin()
         {
-            await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.ModifyRoles, ct);
+            var ct = TestContext.Current.CancellationToken;
+            var (server, owner, member) = await CreateServerWithMemberAsync(ct);
+            var adminRole = await helper.GetRoleByTypeAsync(server.Id, owner.Id, ServerRoleType.Admin, ct);
+            await helper.AssignRoleAsync(server.Id, owner.Id, adminRole.Id, member.Id, ct);
+            (await helper.GetUserPermissionsAsync(server.Id, member.Id, ct)).Should().BeEquivalentTo(ServerPermissionsTestHelper.AllPermissions);
 
-            var role = await permissionsRepository.GetServerRoleByIdAsync(serverId, roleId, ct);
-            if (role == null)
-            {
-                throw new ValidationException(new[] { new ValidationFailure("Role", "The role cannot be found") });
-            }
+            await MarkMemberAsDeletedAsync(server.Id, member.Id, ct);
 
-            var members = await permissionsRepository.GetMembersNotInRoleAsync(request, serverId, roleId, ct);
+            (await helper.GetUserPermissionsAsync(server.Id, member.Id, ct)).Should().BeEmpty();
+        }
 
-            foreach (var member in members.Items)
-            {
-                if (member.ProfilePicture != null)
-                {
-                    member.ProfilePicture.Url = await mediaUrlService.GetViewUrlAsync(member.ProfilePicture.MediaFileId, member.ProfilePicture.ContentType, member.ProfilePicture.FileName) ?? "";
-                }
-            }
+        #endregion
 
-            return members;
+        #region Isolation between servers
+
+        /// <summary>
+        /// The same user is Admin (owner) of server A and a member without permissions of server B.
+        /// Being Admin in one server does not make it Admin in another one.
+        /// </summary>
+        [Fact]
+        public async Task Permissions_AdminInOneServer_IsNotAdminInAnother()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var user = await helper.CreateUserAsync(ct: ct);
+            var ownerB = await helper.CreateUserAsync(ct: ct);
+            var serverA = await helper.CreateServerAsync(user.Id, "server A", ct);
+            var serverB = await helper.CreateServerAsync(ownerB.Id, "server B", ct);
+            await helper.JoinServerAsync(serverB.Id, ownerB.Id, user, ct);
+            await helper.RemoveAllPermissionsAsync(serverB.Id, ownerB.Id, user.Id, ct);
+
+            (await helper.GetUserPermissionsAsync(serverA.Id, user.Id, ct)).Should().BeEquivalentTo(ServerPermissionsTestHelper.AllPermissions);
+            (await helper.GetUserPermissionsAsync(serverB.Id, user.Id, ct)).Should().BeEmpty();
+
+            await FluentActions.Awaiting(() => permissionsService.CreateServerRoleAsync(new CreateRoleRequest { Name = "nope" }, serverB.Id, user.Id, ct))
+                .Should().ThrowAsync<ForbiddenException>();
+        }
+
+        [Fact]
+        public async Task Permissions_CustomRoleInOneServer_DoesNotApplyToAnother()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var ownerA = await helper.CreateUserAsync(ct: ct);
+            var ownerB = await helper.CreateUserAsync(ct: ct);
+            var member = await helper.CreateUserAsync(ct: ct);
+            var serverA = await helper.CreateServerAsync(ownerA.Id, "server A", ct);
+            var serverB = await helper.CreateServerAsync(ownerB.Id, "server B", ct);
+            await helper.JoinServerAsync(serverA.Id, ownerA.Id, member, ct);
+            await helper.JoinServerAsync(serverB.Id, ownerB.Id, member, ct);
+
+            await helper.GrantPermissionsAsync(serverA.Id, ownerA.Id, member.Id, ct, ServerPermissionsTestHelper.AllPermissions);
+
+            (await helper.GetUserPermissionsAsync(serverA.Id, member.Id, ct)).Should().BeEquivalentTo(ServerPermissionsTestHelper.AllPermissions);
+            (await helper.GetUserPermissionsAsync(serverB.Id, member.Id, ct)).Should().BeEquivalentTo(new[] { ServerPermissionType.SendMessages });
+        }
+
+        [Fact]
+        public async Task Roles_OfOtherServer_CannotBeUsedThroughThisServer()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await helper.CreateUserAsync(ct: ct);
+            var serverA = await helper.CreateServerAsync(owner.Id, "server A", ct);
+            var serverB = await helper.CreateServerAsync(owner.Id, "server B", ct);
+            var roleB = await helper.CreateRoleAsync(serverB.Id, owner.Id, [ServerPermissionType.CreateChannels], "role B", ct);
+            var ownerMemberA = await helper.GetServerMemberIdAsync(serverA.Id, owner.Id, ct);
+
+            // The owner is Admin of both servers, but the role of B is not found through A
+            (await permissionsService.GetServerRoleAsync(serverA.Id, roleB.Id, owner.Id, ct)).Should().BeNull();
+            await FluentActions.Awaiting(() => permissionsService.UpdateServerRoleAsync(new UpdateRoleRequest { Name = "renamed" }, serverA.Id, roleB.Id, owner.Id, ct))
+                .Should().ThrowAsync<ValidationException>();
+            await FluentActions.Awaiting(() => permissionsService.DeleteServerRoleAsync(serverA.Id, roleB.Id, owner.Id, ct))
+                .Should().ThrowAsync<ValidationException>();
+            await FluentActions.Awaiting(() => permissionsService.GetRolePermissionsAsync(serverA.Id, roleB.Id, owner.Id, ct))
+                .Should().ThrowAsync<ValidationException>();
+            await FluentActions.Awaiting(() => permissionsService.UpdateRolePermissionsAsync(new UpdateRolePermissionsRequest { AddPermissions = [ServerPermissionType.DeleteRoles] }, serverA.Id, roleB.Id, owner.Id, ct))
+                .Should().ThrowAsync<ValidationException>();
+            await FluentActions.Awaiting(() => permissionsService.AddMemberToRoleAsync(new AddMemberToRoleRequest { ServerMemberId = ownerMemberA }, serverA.Id, roleB.Id, owner.Id, ct))
+                .Should().ThrowAsync<ValidationException>();
+
+            (await permissionsService.GetServerRolesAsync(new PageRequest(), serverA.Id, owner.Id, ct)).Items.Select(x => x.Id).Should().NotContain(roleB.Id);
+            (await permissionsService.GetServerRoleAsync(serverB.Id, roleB.Id, owner.Id, ct))!.Name.Should().Be("role B");
         }
 
         /// <summary>
-        /// Returns True if the user has the permission in the server
+        /// Security: an Admin of server A tries to add its own membership of server B (where it has no permissions)
+        /// to the Admin role of A. The member does not belong to A, so it must be rejected
+        /// and the user must not become Admin of B.
         /// </summary>
-        /// <param name="serverId"></param>
-        /// <param name="userId"></param>
-        /// <param name="permission"></param>
-        /// <param name="ct"></param>
-        /// <returns></returns>
-        public async Task<bool> UserHasPermissionAsync(Guid serverId, Guid userId, ServerPermissionType permission, CancellationToken ct)
+        [Fact]
+        public async Task AddMemberToRole_MemberOfOtherServer_IsRejected_AndDoesNotGrantPermissionsInTheOtherServer()
         {
-            var userPermissions = await GetUserPermissionsInServerByIdAsync(serverId, userId, ct);
-            return userPermissions.Any(x => x == permission);
+            var ct = TestContext.Current.CancellationToken;
+            var attacker = await helper.CreateUserAsync(ct: ct);
+            var ownerB = await helper.CreateUserAsync(ct: ct);
+            var serverA = await helper.CreateServerAsync(attacker.Id, "server A", ct);
+            var serverB = await helper.CreateServerAsync(ownerB.Id, "server B", ct);
+            await helper.JoinServerAsync(serverB.Id, ownerB.Id, attacker, ct);
+            var attackerMemberB = await helper.GetServerMemberIdAsync(serverB.Id, attacker.Id, ct);
+            var adminRoleA = await helper.GetRoleByTypeAsync(serverA.Id, attacker.Id, ServerRoleType.Admin, ct);
+
+            var act = () => permissionsService.AddMemberToRoleAsync(new AddMemberToRoleRequest { ServerMemberId = attackerMemberB }, serverA.Id, adminRoleA.Id, attacker.Id, ct);
+
+            await act.Should().ThrowAsync<ValidationException>();
+            (await helper.GetUserPermissionsAsync(serverB.Id, attacker.Id, ct)).Should().BeEquivalentTo(new[] { ServerPermissionType.SendMessages });
+            await FluentActions.Awaiting(() => permissionsService.CreateServerRoleAsync(new CreateRoleRequest { Name = "hijack" }, serverB.Id, attacker.Id, ct))
+                .Should().ThrowAsync<ForbiddenException>();
+        }
+
+        [Fact]
+        public async Task AddMemberToRole_CustomRoleWithMemberOfOtherServer_IsRejected()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var ownerA = await helper.CreateUserAsync(ct: ct);
+            var ownerB = await helper.CreateUserAsync(ct: ct);
+            var serverA = await helper.CreateServerAsync(ownerA.Id, "server A", ct);
+            var serverB = await helper.CreateServerAsync(ownerB.Id, "server B", ct);
+            var ownerMemberB = await helper.GetServerMemberIdAsync(serverB.Id, ownerB.Id, ct);
+            var roleA = await helper.CreateRoleAsync(serverA.Id, ownerA.Id, [ServerPermissionType.CreateChannels], ct: ct);
+
+            await FluentActions.Awaiting(() => permissionsService.AddMemberToRoleAsync(new AddMemberToRoleRequest { ServerMemberId = ownerMemberB }, serverA.Id, roleA.Id, ownerA.Id, ct))
+                .Should().ThrowAsync<ValidationException>();
+
+            (await permissionsService.GetMembersInRoleAsync(new PageRequest(), serverA.Id, roleA.Id, ownerA.Id, ct)).Items.Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task AddMemberToRole_UnknownMember_ThrowsValidation()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await helper.CreateUserAsync(ct: ct);
+            var server = await helper.CreateServerAsync(owner.Id, ct: ct);
+            var role = await helper.CreateRoleAsync(server.Id, owner.Id, [], ct: ct);
+
+            await FluentActions.Awaiting(() => permissionsService.AddMemberToRoleAsync(new AddMemberToRoleRequest { ServerMemberId = Guid.NewGuid() }, server.Id, role.Id, owner.Id, ct))
+                .Should().ThrowAsync<ValidationException>();
+        }
+
+        #endregion
+
+        #region Every permission separately
+
+        public static TheoryData<ServerPermissionType> EveryPermission()
+        {
+            var data = new TheoryData<ServerPermissionType>();
+            foreach (var permission in ServerPermissionsTestHelper.AllPermissions)
+            {
+                data.Add(permission);
+            }
+            return data;
         }
 
         /// <summary>
-        /// Throws a Forbidden exception if the user doesn't have the permission in the server
+        /// A member that only has <paramref name="granted"/> (it is removed from the Member role and gets a role with
+        /// just that permission) can do the action of that permission and none of the others.
         /// </summary>
-        /// <param name="serverId"></param>
-        /// <param name="userId"></param>
-        /// <param name="permission"></param>
-        /// <param name="ct"></param>
-        /// <returns></returns>
-        /// <exception cref="ForbiddenException"></exception>
-        public async Task ValidateUserHasPermissionAsync(Guid serverId, Guid userId, ServerPermissionType permission, CancellationToken ct)
+        [Theory]
+        [MemberData(nameof(EveryPermission))]
+        public async Task EveryPermission_OnlyAllowsItsOwnAction(ServerPermissionType granted)
         {
-            if (!await UserHasPermissionAsync(serverId, userId, permission, ct))
-            {
-                throw new ForbiddenException(permission);
-            }
-        }
+            var ct = TestContext.Current.CancellationToken;
+            var (server, owner, member) = await CreateServerWithMemberAsync(ct);
+            await helper.RemoveAllPermissionsAsync(server.Id, owner.Id, member.Id, ct);
+            await helper.GrantPermissionsAsync(server.Id, owner.Id, member.Id, ct, granted);
 
-        private static List<ServerPermissionType> FilterUserPermissions(IEnumerable<ServerPermissionType> userPermissions, IEnumerable<ServerPermissionType> permissions)
-        {
-            return userPermissions.Intersect(permissions).ToList();
-        }
+            (await helper.GetUserPermissionsAsync(server.Id, member.Id, ct)).Should().BeEquivalentTo(new[] { granted });
 
-        private async Task ValidateUserCanModifyRole(Guid serverId, Guid userId, ServerRole role, CancellationToken ct)
-        {
-            // Check if the user has the same permissions as the role
-            // Only Admins can add/remove other Admins
-            if (role.Type == ServerRoleType.Admin)
+            foreach (var action in ServerPermissionsTestHelper.AllPermissions)
             {
-                if (!await permissionsRepository.IsUserAServerAdmin(serverId, userId, ct))
+                var run = await PrepareActionAsync(action, server, owner, member, ct);
+                if (action == granted)
                 {
-                    throw new ForbiddenException("Cannot modify the Admin role");
+                    await run.Should().NotThrowAsync($"the member has {granted}");
                 }
-            }
-            else
-            {
-                var rolePermissions = (await permissionsRepository.GetRolePermissionsByIdAsync(role.Id, ct))
-                    .Select(x => x.Permission).ToList();
-                var userPermissions = await GetUserPermissionsInServerByIdAsync(serverId, userId, ct);
-                List<ServerPermissionType> missingPermissions = rolePermissions.Except(userPermissions).ToList();
-
-                if (missingPermissions.Count > 0)
+                else
                 {
-                    throw new ForbiddenException("Cannot modify this role");
+                    (await run.Should().ThrowAsync<ForbiddenException>($"the member only has {granted}, not {action}"))
+                        .Which.RequiredPermission.Should().Be(action);
                 }
             }
         }
 
-        public async Task CreateDefaultServerRoles(Guid serverId, Guid memberId, DbTransaction tx, CancellationToken ct)
+        /// <summary>A member without any permission cannot do anything, but it can still receive the messages of the server.</summary>
+        [Fact]
+        public async Task MemberWithoutPermissions_CannotDoAnything_ButCanReceiveMessages()
         {
-            // Admin role
-            var adminRole = Persistable.CreateNew<ServerRole>();
-            adminRole.Name = "Admin";
-            adminRole.ChatServerId = serverId;
-            adminRole.Type = ServerRoleType.Admin;
-            await serverRoleSaver.SaveAsync(adminRole, tx, ct);
+            var ct = TestContext.Current.CancellationToken;
+            var (server, owner, member) = await CreateServerWithMemberAsync(ct);
+            await helper.RemoveAllPermissionsAsync(server.Id, owner.Id, member.Id, ct);
 
-            // Default role
-            var defaultRole = Persistable.CreateNew<ServerRole>();
-            defaultRole.Name = "Member";
-            defaultRole.ChatServerId = serverId;
-            defaultRole.Type = ServerRoleType.Default;
-            await serverRoleSaver.SaveAsync(defaultRole, tx, ct);
+            foreach (var action in ServerPermissionsTestHelper.AllPermissions)
+            {
+                var run = await PrepareActionAsync(action, server, owner, member, ct);
+                await run.Should().ThrowAsync<ForbiddenException>($"the member has no permission, so {action} is not allowed");
+            }
 
-            // Default role permission
-            var rolePermission = Persistable.CreateNew<RolePermission>();
-            rolePermission.ServerRoleId = defaultRole.Id;
-            rolePermission.Permission = ServerPermissionType.SendMessages;
-            await permissionsSaver.SaveAsync(rolePermission, tx, ct);
-
-            // Admin member
-            var adminMember = Persistable.CreateNew<MemberRole>();
-            adminMember.ServerMemberId = memberId;
-            adminMember.ServerRoleId = adminRole.Id;
-            await memberRoleSaver.SaveAsync(adminMember, tx, ct);
-
-            // Default member 
-            var defaultMember = Persistable.CreateNew<MemberRole>();
-            defaultMember.ServerMemberId = memberId;
-            defaultMember.ServerRoleId = defaultRole.Id;
-            await memberRoleSaver.SaveAsync(defaultMember, tx, ct);
+            var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "general", ChatServerId = server.Id }, owner.Id, ct);
+            await FluentActions.Awaiting(() => chatMessageService.ValidateUserCanReceiveMessagesInConversationAsync(channel.ChatConversationId, member.Id, ct))
+                .Should().NotThrowAsync();
         }
 
-        public async Task AddMemberToDefaultRole(Guid serverId, Guid memberId, DbTransaction tx, CancellationToken ct)
+        /// <summary>The Admin can do every action without any custom role.</summary>
+        [Fact]
+        public async Task Admin_CanDoEveryAction()
         {
-            var defaultRole = await permissionsRepository.GetServerDefaultRoleAsync(serverId, ct);
-            if (defaultRole == null) return;
+            var ct = TestContext.Current.CancellationToken;
+            var (server, owner, member) = await CreateServerWithMemberAsync(ct);
+            var adminRole = await helper.GetRoleByTypeAsync(server.Id, owner.Id, ServerRoleType.Admin, ct);
+            await helper.AssignRoleAsync(server.Id, owner.Id, adminRole.Id, member.Id, ct);
+            await helper.RemoveAllPermissionsAsync(server.Id, owner.Id, member.Id, ct);
 
-            var defaultMember = Persistable.CreateNew<MemberRole>();
-            defaultMember.ServerMemberId = memberId;
-            defaultMember.ServerRoleId = defaultRole.Id;
-            await memberRoleSaver.SaveAsync(defaultMember, tx, ct);
+            foreach (var action in ServerPermissionsTestHelper.AllPermissions)
+            {
+                var run = await PrepareActionAsync(action, server, owner, member, ct);
+                await run.Should().NotThrowAsync($"an Admin can do {action}");
+            }
         }
+
+        #endregion
+
+        #region Roles
+
+        [Fact]
+        public async Task CreateRole_Admin_CreatesCustomRoleWithoutPermissions()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await helper.CreateUserAsync(ct: ct);
+            var server = await helper.CreateServerAsync(owner.Id, ct: ct);
+
+            var role = await permissionsService.CreateServerRoleAsync(new CreateRoleRequest { Name = "Moderators" }, server.Id, owner.Id, ct);
+
+            role.Id.Should().NotBeEmpty();
+            role.Name.Should().Be("Moderators");
+            role.Type.Should().Be(ServerRoleType.Custom);
+            role.ChatServerId.Should().Be(server.Id);
+            (await permissionsService.GetRolePermissionsAsync(server.Id, role.Id, owner.Id, ct)).Should().BeEmpty();
+            (await permissionsService.GetServerRolesAsync(new PageRequest(), server.Id, owner.Id, ct)).Items.Should().HaveCount(3);
+        }
+
+        [Theory]
+        [InlineData("Moderators")]
+        [InlineData("moderators")]
+        [InlineData("Admin")]
+        [InlineData("member")]
+        public async Task CreateRole_NameAlreadyUsedInTheServer_ThrowsValidation(string name)
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await helper.CreateUserAsync(ct: ct);
+            var server = await helper.CreateServerAsync(owner.Id, ct: ct);
+            await permissionsService.CreateServerRoleAsync(new CreateRoleRequest { Name = "Moderators" }, server.Id, owner.Id, ct);
+
+            await FluentActions.Awaiting(() => permissionsService.CreateServerRoleAsync(new CreateRoleRequest { Name = name }, server.Id, owner.Id, ct))
+                .Should().ThrowAsync<ValidationException>();
+        }
+
+        [Fact]
+        public async Task CreateRole_SameNameInOtherServer_Ok()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await helper.CreateUserAsync(ct: ct);
+            var serverA = await helper.CreateServerAsync(owner.Id, "server A", ct);
+            var serverB = await helper.CreateServerAsync(owner.Id, "server B", ct);
+
+            await permissionsService.CreateServerRoleAsync(new CreateRoleRequest { Name = "Moderators" }, serverA.Id, owner.Id, ct);
+
+            await FluentActions.Awaiting(() => permissionsService.CreateServerRoleAsync(new CreateRoleRequest { Name = "Moderators" }, serverB.Id, owner.Id, ct))
+                .Should().NotThrowAsync();
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("   ")]
+        public async Task CreateRole_EmptyName_ThrowsValidation(string name)
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await helper.CreateUserAsync(ct: ct);
+            var server = await helper.CreateServerAsync(owner.Id, ct: ct);
+
+            await FluentActions.Awaiting(() => permissionsService.CreateServerRoleAsync(new CreateRoleRequest { Name = name }, server.Id, owner.Id, ct))
+                .Should().ThrowAsync<ValidationException>();
+        }
+
+        [Fact]
+        public async Task CreateRole_RoleOfDeletedRoleName_CanBeReused()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await helper.CreateUserAsync(ct: ct);
+            var server = await helper.CreateServerAsync(owner.Id, ct: ct);
+            var role = await permissionsService.CreateServerRoleAsync(new CreateRoleRequest { Name = "Moderators" }, server.Id, owner.Id, ct);
+            await permissionsService.DeleteServerRoleAsync(server.Id, role.Id, owner.Id, ct);
+
+            await FluentActions.Awaiting(() => permissionsService.CreateServerRoleAsync(new CreateRoleRequest { Name = "Moderators" }, server.Id, owner.Id, ct))
+                .Should().NotThrowAsync();
+        }
+
+        [Fact]
+        public async Task UpdateRole_Rename_Ok()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await helper.CreateUserAsync(ct: ct);
+            var server = await helper.CreateServerAsync(owner.Id, ct: ct);
+            var role = await permissionsService.CreateServerRoleAsync(new CreateRoleRequest { Name = "Moderators" }, server.Id, owner.Id, ct);
+
+            var updated = await permissionsService.UpdateServerRoleAsync(new UpdateRoleRequest { Name = "Mods" }, server.Id, role.Id, owner.Id, ct);
+
+            updated.Name.Should().Be("Mods");
+            (await permissionsService.GetServerRoleAsync(server.Id, role.Id, owner.Id, ct))!.Name.Should().Be("Mods");
+        }
+
+        [Fact]
+        public async Task UpdateRole_NameOfAnotherRole_ThrowsValidation()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await helper.CreateUserAsync(ct: ct);
+            var server = await helper.CreateServerAsync(owner.Id, ct: ct);
+            await permissionsService.CreateServerRoleAsync(new CreateRoleRequest { Name = "Moderators" }, server.Id, owner.Id, ct);
+            var role = await permissionsService.CreateServerRoleAsync(new CreateRoleRequest { Name = "Helpers" }, server.Id, owner.Id, ct);
+
+            await FluentActions.Awaiting(() => permissionsService.UpdateServerRoleAsync(new UpdateRoleRequest { Name = "moderators" }, server.Id, role.Id, owner.Id, ct))
+                .Should().ThrowAsync<ValidationException>();
+            (await permissionsService.GetServerRoleAsync(server.Id, role.Id, owner.Id, ct))!.Name.Should().Be("Helpers");
+        }
+
+        [Theory]
+        [InlineData(ServerRoleType.Admin)]
+        [InlineData(ServerRoleType.Default)]
+        public async Task UpdateAndDeleteRole_SystemRoles_ThrowValidation(ServerRoleType type)
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await helper.CreateUserAsync(ct: ct);
+            var server = await helper.CreateServerAsync(owner.Id, ct: ct);
+            var role = await helper.GetRoleByTypeAsync(server.Id, owner.Id, type, ct);
+
+            await FluentActions.Awaiting(() => permissionsService.UpdateServerRoleAsync(new UpdateRoleRequest { Name = "renamed" }, server.Id, role.Id, owner.Id, ct))
+                .Should().ThrowAsync<ValidationException>();
+            await FluentActions.Awaiting(() => permissionsService.DeleteServerRoleAsync(server.Id, role.Id, owner.Id, ct))
+                .Should().ThrowAsync<ValidationException>();
+
+            (await permissionsService.GetServerRoleAsync(server.Id, role.Id, owner.Id, ct))!.Name.Should().Be(role.Name);
+        }
+
+        [Fact]
+        public async Task DeleteRole_RemovesItFromTheServer_AndItsMembersLoseItsPermissions()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, owner, member) = await CreateServerWithMemberAsync(ct);
+            var role = await helper.GrantPermissionsAsync(server.Id, owner.Id, member.Id, ct, ServerPermissionType.CreateChannels);
+
+            await permissionsService.DeleteServerRoleAsync(server.Id, role.Id, owner.Id, ct);
+
+            (await permissionsService.GetServerRoleAsync(server.Id, role.Id, owner.Id, ct)).Should().BeNull();
+            (await permissionsService.GetServerRolesAsync(new PageRequest(), server.Id, owner.Id, ct)).Items.Select(x => x.Id).Should().NotContain(role.Id);
+            (await helper.GetUserPermissionsAsync(server.Id, member.Id, ct)).Should().BeEquivalentTo(new[] { ServerPermissionType.SendMessages });
+        }
+
+        [Fact]
+        public async Task DeleteRole_NotExisting_ThrowsValidation()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await helper.CreateUserAsync(ct: ct);
+            var server = await helper.CreateServerAsync(owner.Id, ct: ct);
+
+            await FluentActions.Awaiting(() => permissionsService.DeleteServerRoleAsync(server.Id, Guid.NewGuid(), owner.Id, ct))
+                .Should().ThrowAsync<ValidationException>();
+        }
+
+        [Fact]
+        public async Task ReadRoles_DefaultMember_ThrowsForbidden()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, owner, member) = await CreateServerWithMemberAsync(ct);
+            var role = await helper.GetRoleByTypeAsync(server.Id, owner.Id, ServerRoleType.Default, ct);
+
+            await FluentActions.Awaiting(() => permissionsService.GetServerRolesAsync(new PageRequest(), server.Id, member.Id, ct)).Should().ThrowAsync<ForbiddenException>();
+            await FluentActions.Awaiting(() => permissionsService.GetServerRoleAsync(server.Id, role.Id, member.Id, ct)).Should().ThrowAsync<ForbiddenException>();
+            await FluentActions.Awaiting(() => permissionsService.GetRolePermissionsAsync(server.Id, role.Id, member.Id, ct)).Should().ThrowAsync<ForbiddenException>();
+            await FluentActions.Awaiting(() => permissionsService.GetMembersInRoleAsync(new PageRequest(), server.Id, role.Id, member.Id, ct)).Should().ThrowAsync<ForbiddenException>();
+            await FluentActions.Awaiting(() => permissionsService.GetMembersNotInRoleAsync(new PageRequest(), server.Id, role.Id, member.Id, ct)).Should().ThrowAsync<ForbiddenException>();
+        }
+
+        [Fact]
+        public async Task ReadRoles_MemberWithModifyRoles_Ok()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, owner, member) = await CreateServerWithMemberAsync(ct);
+            await helper.GrantPermissionsAsync(server.Id, owner.Id, member.Id, ct, ServerPermissionType.ModifyRoles);
+            var role = await helper.GetRoleByTypeAsync(server.Id, owner.Id, ServerRoleType.Default, ct);
+
+            (await permissionsService.GetServerRolesAsync(new PageRequest(), server.Id, member.Id, ct)).Items.Should().HaveCount(3);
+            (await permissionsService.GetServerRoleAsync(server.Id, role.Id, member.Id, ct)).Should().NotBeNull();
+            (await permissionsService.GetRolePermissionsAsync(server.Id, role.Id, member.Id, ct)).Should().BeEquivalentTo(new[] { ServerPermissionType.SendMessages });
+            (await permissionsService.GetMembersInRoleAsync(new PageRequest(), server.Id, role.Id, member.Id, ct)).Items.Should().HaveCount(2);
+            (await permissionsService.GetMembersNotInRoleAsync(new PageRequest(), server.Id, role.Id, member.Id, ct)).Items.Should().BeEmpty();
+        }
+
+        #endregion
+
+        #region Role permissions
+
+        [Fact]
+        public async Task GetRolePermissions_AdminRole_ReturnsEveryPermission()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await helper.CreateUserAsync(ct: ct);
+            var server = await helper.CreateServerAsync(owner.Id, ct: ct);
+            var adminRole = await helper.GetRoleByTypeAsync(server.Id, owner.Id, ServerRoleType.Admin, ct);
+
+            (await permissionsService.GetRolePermissionsAsync(server.Id, adminRole.Id, owner.Id, ct)).Should().BeEquivalentTo(ServerPermissionsTestHelper.AllPermissions);
+        }
+
+        [Fact]
+        public async Task UpdateRolePermissions_AddAndRemove_Ok()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await helper.CreateUserAsync(ct: ct);
+            var server = await helper.CreateServerAsync(owner.Id, ct: ct);
+            var role = await helper.CreateRoleAsync(server.Id, owner.Id, [ServerPermissionType.CreateChannels, ServerPermissionType.UpdateChannels], ct: ct);
+
+            var result = await permissionsService.UpdateRolePermissionsAsync(new UpdateRolePermissionsRequest
+            {
+                AddPermissions = [ServerPermissionType.DeleteChannels, ServerPermissionType.CreateChannels],
+                RemovePermissions = [ServerPermissionType.UpdateChannels, ServerPermissionType.AddMembers]
+            }, server.Id, role.Id, owner.Id, ct);
+
+            result.Select(x => x.Permission).Should().BeEquivalentTo(new[] { ServerPermissionType.CreateChannels, ServerPermissionType.DeleteChannels });
+            (await permissionsService.GetRolePermissionsAsync(server.Id, role.Id, owner.Id, ct))
+                .Should().BeEquivalentTo(new[] { ServerPermissionType.CreateChannels, ServerPermissionType.DeleteChannels });
+        }
+
+        [Fact]
+        public async Task UpdateRolePermissions_AddingTheSamePermissionTwice_DoesNotDuplicateIt()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await helper.CreateUserAsync(ct: ct);
+            var server = await helper.CreateServerAsync(owner.Id, ct: ct);
+            var role = await helper.CreateRoleAsync(server.Id, owner.Id, [ServerPermissionType.CreateChannels], ct: ct);
+
+            await permissionsService.UpdateRolePermissionsAsync(new UpdateRolePermissionsRequest { AddPermissions = [ServerPermissionType.CreateChannels] }, server.Id, role.Id, owner.Id, ct);
+
+            (await permissionsService.GetRolePermissionsAsync(server.Id, role.Id, owner.Id, ct)).Should().Equal(ServerPermissionType.CreateChannels);
+        }
+
+        [Fact]
+        public async Task UpdateRolePermissions_UndefinedPermission_IsIgnored()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await helper.CreateUserAsync(ct: ct);
+            var server = await helper.CreateServerAsync(owner.Id, ct: ct);
+            var role = await helper.CreateRoleAsync(server.Id, owner.Id, [], ct: ct);
+
+            await FluentActions.Awaiting(() => permissionsService.UpdateRolePermissionsAsync(new UpdateRolePermissionsRequest
+            {
+                AddPermissions = [ServerPermissionType.Undefined, (ServerPermissionType)20, ServerPermissionType.CreateChannels]
+            }, server.Id, role.Id, owner.Id, ct)).Should().NotThrowAsync();
+
+            (await permissionsService.GetRolePermissionsAsync(server.Id, role.Id, owner.Id, ct)).Should().Equal(ServerPermissionType.CreateChannels);
+        }
+
+        [Fact]
+        public async Task UpdateRolePermissions_AdminRole_ThrowsValidation()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await helper.CreateUserAsync(ct: ct);
+            var server = await helper.CreateServerAsync(owner.Id, ct: ct);
+            var adminRole = await helper.GetRoleByTypeAsync(server.Id, owner.Id, ServerRoleType.Admin, ct);
+
+            await FluentActions.Awaiting(() => permissionsService.UpdateRolePermissionsAsync(
+                new UpdateRolePermissionsRequest { RemovePermissions = [ServerPermissionType.SendMessages] }, server.Id, adminRole.Id, owner.Id, ct))
+                .Should().ThrowAsync<ValidationException>();
+        }
+
+        [Fact]
+        public async Task UpdateRolePermissions_DefaultRole_CanBeChanged()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, owner, member) = await CreateServerWithMemberAsync(ct);
+            var defaultRole = await helper.GetRoleByTypeAsync(server.Id, owner.Id, ServerRoleType.Default, ct);
+
+            await permissionsService.UpdateRolePermissionsAsync(
+                new UpdateRolePermissionsRequest { AddPermissions = [ServerPermissionType.CreateChannels] }, server.Id, defaultRole.Id, owner.Id, ct);
+
+            (await helper.GetUserPermissionsAsync(server.Id, member.Id, ct))
+                .Should().BeEquivalentTo(new[] { ServerPermissionType.SendMessages, ServerPermissionType.CreateChannels });
+        }
+
+        /// <summary>
+        /// A member with ModifyRoles can only add or remove the permissions it has itself.
+        /// Otherwise it could give itself (or others) more permissions than it has.
+        /// </summary>
+        [Fact]
+        public async Task UpdateRolePermissions_ModifyRolesUser_CanOnlyAddOrRemoveItsOwnPermissions()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, owner, member) = await CreateServerWithMemberAsync(ct);
+            var ownRole = await helper.GrantPermissionsAsync(server.Id, owner.Id, member.Id, ct, ServerPermissionType.ModifyRoles, ServerPermissionType.CreateChannels);
+            var otherRole = await helper.CreateRoleAsync(server.Id, owner.Id, [ServerPermissionType.DeleteChannels], ct: ct);
+
+            // Add: only CreateChannels is applied, DeleteRoles and AddMembers are filtered out
+            await permissionsService.UpdateRolePermissionsAsync(new UpdateRolePermissionsRequest
+            {
+                AddPermissions = [ServerPermissionType.CreateChannels, ServerPermissionType.DeleteRoles, ServerPermissionType.AddMembers]
+            }, server.Id, otherRole.Id, member.Id, ct);
+            (await permissionsService.GetRolePermissionsAsync(server.Id, otherRole.Id, owner.Id, ct))
+                .Should().BeEquivalentTo(new[] { ServerPermissionType.DeleteChannels, ServerPermissionType.CreateChannels });
+
+            // Remove: DeleteChannels is not a permission of the member, so it is kept
+            await permissionsService.UpdateRolePermissionsAsync(new UpdateRolePermissionsRequest
+            {
+                RemovePermissions = [ServerPermissionType.DeleteChannels, ServerPermissionType.CreateChannels]
+            }, server.Id, otherRole.Id, member.Id, ct);
+            (await permissionsService.GetRolePermissionsAsync(server.Id, otherRole.Id, owner.Id, ct))
+                .Should().BeEquivalentTo(new[] { ServerPermissionType.DeleteChannels });
+
+            // The member cannot escalate its own role either
+            await permissionsService.UpdateRolePermissionsAsync(new UpdateRolePermissionsRequest
+            {
+                AddPermissions = ServerPermissionsTestHelper.AllPermissions
+            }, server.Id, ownRole.Id, member.Id, ct);
+            (await helper.GetUserPermissionsAsync(server.Id, member.Id, ct))
+                .Should().BeEquivalentTo(new[] { ServerPermissionType.SendMessages, ServerPermissionType.ModifyRoles, ServerPermissionType.CreateChannels });
+        }
+
+        #endregion
+
+        #region Role members
+
+        [Fact]
+        public async Task AddMemberToRole_GivesThePermissionsOfTheRole()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, owner, member) = await CreateServerWithMemberAsync(ct);
+            var role = await helper.CreateRoleAsync(server.Id, owner.Id, [ServerPermissionType.AddMembers], ct: ct);
+            var memberId = await helper.GetServerMemberIdAsync(server.Id, member.Id, ct);
+
+            var memberRole = await permissionsService.AddMemberToRoleAsync(new AddMemberToRoleRequest { ServerMemberId = memberId }, server.Id, role.Id, owner.Id, ct);
+
+            memberRole.ServerMemberId.Should().Be(memberId);
+            memberRole.ServerRoleId.Should().Be(role.Id);
+            (await permissionsService.UserHasPermissionAsync(server.Id, member.Id, ServerPermissionType.AddMembers, ct)).Should().BeTrue();
+
+            var members = await permissionsService.GetMembersInRoleAsync(new PageRequest(), server.Id, role.Id, owner.Id, ct);
+            members.Items.Should().ContainSingle();
+            members.Items[0].ServerMemberId.Should().Be(memberId);
+            members.Items[0].UserId.Should().Be(member.Id);
+            members.Items[0].Username.Should().Be(member.Username);
+        }
+
+        [Fact]
+        public async Task AddMemberToRole_Twice_ThrowsValidation_AndKeepsOneMembership()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, owner, member) = await CreateServerWithMemberAsync(ct);
+            var role = await helper.CreateRoleAsync(server.Id, owner.Id, [], ct: ct);
+            var memberId = await helper.GetServerMemberIdAsync(server.Id, member.Id, ct);
+            await permissionsService.AddMemberToRoleAsync(new AddMemberToRoleRequest { ServerMemberId = memberId }, server.Id, role.Id, owner.Id, ct);
+
+            await FluentActions.Awaiting(() => permissionsService.AddMemberToRoleAsync(new AddMemberToRoleRequest { ServerMemberId = memberId }, server.Id, role.Id, owner.Id, ct))
+                .Should().ThrowAsync<ValidationException>();
+
+            (await permissionsService.GetMembersInRoleAsync(new PageRequest(), server.Id, role.Id, owner.Id, ct)).Items.Should().ContainSingle();
+        }
+
+        [Fact]
+        public async Task AddMemberToRole_AssignRolesUser_CanAssignRolesWithPermissionsItHas()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, owner, assigner) = await CreateServerWithMemberAsync(ct);
+            var target = await helper.CreateUserAsync(ct: ct);
+            await helper.JoinServerAsync(server.Id, owner.Id, target, ct);
+            await helper.GrantPermissionsAsync(server.Id, owner.Id, assigner.Id, ct, ServerPermissionType.AssignRoles, ServerPermissionType.CreateChannels);
+            var role = await helper.CreateRoleAsync(server.Id, owner.Id, [ServerPermissionType.CreateChannels], ct: ct);
+
+            await helper.AssignRoleAsync(server.Id, assigner.Id, role.Id, target.Id, ct);
+
+            (await permissionsService.UserHasPermissionAsync(server.Id, target.Id, ServerPermissionType.CreateChannels, ct)).Should().BeTrue();
+        }
+
+        /// <summary>A member with AssignRoles cannot assign a role with permissions it does not have (no privilege escalation).</summary>
+        [Fact]
+        public async Task AddMemberToRole_RoleWithPermissionsTheAssignerDoesNotHave_ThrowsForbidden()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, owner, assigner) = await CreateServerWithMemberAsync(ct);
+            await helper.GrantPermissionsAsync(server.Id, owner.Id, assigner.Id, ct, ServerPermissionType.AssignRoles);
+            var role = await helper.CreateRoleAsync(server.Id, owner.Id, [ServerPermissionType.DeleteChannels], ct: ct);
+
+            // Not even to itself
+            await FluentActions.Awaiting(() => helper.AssignRoleAsync(server.Id, assigner.Id, role.Id, assigner.Id, ct))
+                .Should().ThrowAsync<ForbiddenException>();
+
+            (await permissionsService.UserHasPermissionAsync(server.Id, assigner.Id, ServerPermissionType.DeleteChannels, ct)).Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task AddMemberToRole_AdminRole_OnlyAnAdminCanAssignIt()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, owner, assigner) = await CreateServerWithMemberAsync(ct);
+            var target = await helper.CreateUserAsync(ct: ct);
+            await helper.JoinServerAsync(server.Id, owner.Id, target, ct);
+            await helper.GrantPermissionsAsync(server.Id, owner.Id, assigner.Id, ct, ServerPermissionsTestHelper.AllPermissions);
+            var adminRole = await helper.GetRoleByTypeAsync(server.Id, owner.Id, ServerRoleType.Admin, ct);
+
+            // Every permission is not the same as being Admin
+            await FluentActions.Awaiting(() => helper.AssignRoleAsync(server.Id, assigner.Id, adminRole.Id, target.Id, ct))
+                .Should().ThrowAsync<ForbiddenException>();
+            await FluentActions.Awaiting(() => helper.AssignRoleAsync(server.Id, assigner.Id, adminRole.Id, assigner.Id, ct))
+                .Should().ThrowAsync<ForbiddenException>();
+
+            // The owner (Admin) can
+            await helper.AssignRoleAsync(server.Id, owner.Id, adminRole.Id, target.Id, ct);
+            (await helper.GetUserPermissionsAsync(server.Id, target.Id, ct)).Should().BeEquivalentTo(ServerPermissionsTestHelper.AllPermissions);
+        }
+
+        [Fact]
+        public async Task RemoveMemberFromRole_LosesThePermissionsOfTheRole()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, owner, member) = await CreateServerWithMemberAsync(ct);
+            var role = await helper.GrantPermissionsAsync(server.Id, owner.Id, member.Id, ct, ServerPermissionType.AddMembers);
+            var memberId = await helper.GetServerMemberIdAsync(server.Id, member.Id, ct);
+
+            await permissionsService.RemoveMemberFromRoleAsync(server.Id, role.Id, memberId, owner.Id, ct);
+
+            (await permissionsService.UserHasPermissionAsync(server.Id, member.Id, ServerPermissionType.AddMembers, ct)).Should().BeFalse();
+            (await permissionsService.GetMembersInRoleAsync(new PageRequest(), server.Id, role.Id, owner.Id, ct)).Items.Should().BeEmpty();
+            (await permissionsService.GetMembersNotInRoleAsync(new PageRequest(), server.Id, role.Id, owner.Id, ct)).Items.Select(x => x.Id).Should().Contain(memberId);
+        }
+
+        [Fact]
+        public async Task RemoveMemberFromRole_MemberNotInTheRole_ThrowsValidation()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, owner, member) = await CreateServerWithMemberAsync(ct);
+            var role = await helper.CreateRoleAsync(server.Id, owner.Id, [], ct: ct);
+            var memberId = await helper.GetServerMemberIdAsync(server.Id, member.Id, ct);
+
+            await FluentActions.Awaiting(() => permissionsService.RemoveMemberFromRoleAsync(server.Id, role.Id, memberId, owner.Id, ct))
+                .Should().ThrowAsync<ValidationException>();
+        }
+
+        [Fact]
+        public async Task RemoveMemberFromRole_AdminRole_OnlyAnAdminCanRemoveAdmins()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, owner, assigner) = await CreateServerWithMemberAsync(ct);
+            var admin = await helper.CreateUserAsync(ct: ct);
+            await helper.JoinServerAsync(server.Id, owner.Id, admin, ct);
+            var adminRole = await helper.GetRoleByTypeAsync(server.Id, owner.Id, ServerRoleType.Admin, ct);
+            await helper.AssignRoleAsync(server.Id, owner.Id, adminRole.Id, admin.Id, ct);
+            await helper.GrantPermissionsAsync(server.Id, owner.Id, assigner.Id, ct, ServerPermissionsTestHelper.AllPermissions);
+            var adminMemberId = await helper.GetServerMemberIdAsync(server.Id, admin.Id, ct);
+
+            await FluentActions.Awaiting(() => permissionsService.RemoveMemberFromRoleAsync(server.Id, adminRole.Id, adminMemberId, assigner.Id, ct))
+                .Should().ThrowAsync<ForbiddenException>();
+            (await helper.GetUserPermissionsAsync(server.Id, admin.Id, ct)).Should().BeEquivalentTo(ServerPermissionsTestHelper.AllPermissions);
+
+            await permissionsService.RemoveMemberFromRoleAsync(server.Id, adminRole.Id, adminMemberId, owner.Id, ct);
+            (await helper.GetUserPermissionsAsync(server.Id, admin.Id, ct)).Should().BeEquivalentTo(new[] { ServerPermissionType.SendMessages });
+        }
+
+        /// <summary>The owner of the server is always Admin: nobody, not even another Admin, can remove it from the Admin role.</summary>
+        [Fact]
+        public async Task RemoveMemberFromRole_OwnerFromAdminRole_ThrowsValidation_AndOwnerKeepsBeingAdmin()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, owner, admin) = await CreateServerWithMemberAsync(ct);
+            var adminRole = await helper.GetRoleByTypeAsync(server.Id, owner.Id, ServerRoleType.Admin, ct);
+            await helper.AssignRoleAsync(server.Id, owner.Id, adminRole.Id, admin.Id, ct);
+            var ownerMemberId = await helper.GetServerMemberIdAsync(server.Id, owner.Id, ct);
+
+            await FluentActions.Awaiting(() => permissionsService.RemoveMemberFromRoleAsync(server.Id, adminRole.Id, ownerMemberId, admin.Id, ct))
+                .Should().ThrowAsync<ValidationException>();
+            await FluentActions.Awaiting(() => permissionsService.RemoveMemberFromRoleAsync(server.Id, adminRole.Id, ownerMemberId, owner.Id, ct))
+                .Should().ThrowAsync<ValidationException>();
+
+            (await helper.GetUserPermissionsAsync(server.Id, owner.Id, ct)).Should().BeEquivalentTo(ServerPermissionsTestHelper.AllPermissions);
+            (await permissionsService.GetMembersInRoleAsync(new PageRequest(), server.Id, adminRole.Id, owner.Id, ct)).Items.Select(x => x.ServerMemberId).Should().Contain(ownerMemberId);
+        }
+
+        [Theory]
+        [InlineData("username", false)]
+        [InlineData("username", true)]
+        [InlineData("createdat", true)]
+        [InlineData("name", true)]
+        [InlineData("type", true)]
+        [InlineData(null, true)]
+        public async Task GetMembersInRole_AnySortBy_DoesNotFail_AndUsernameSortsByUsername(string? sortBy, bool descending)
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await helper.CreateUserAsync("ccc-owner", ct);
+            var server = await helper.CreateServerAsync(owner.Id, ct: ct);
+            await helper.JoinServerAsync(server.Id, owner.Id, await helper.CreateUserAsync("aaa-user", ct), ct);
+            await helper.JoinServerAsync(server.Id, owner.Id, await helper.CreateUserAsync("bbb-user", ct), ct);
+            var role = await helper.GetRoleByTypeAsync(server.Id, owner.Id, ServerRoleType.Default, ct);
+            var request = new PageRequest { SortBy = sortBy, Descending = descending };
+
+            var inRole = await permissionsService.GetMembersInRoleAsync(request, server.Id, role.Id, owner.Id, ct);
+            var notInRole = await permissionsService.GetMembersNotInRoleAsync(request, server.Id, role.Id, owner.Id, ct);
+
+            inRole.Items.Should().HaveCount(3);
+            notInRole.Items.Should().BeEmpty();
+            if (sortBy == "username")
+            {
+                var usernames = inRole.Items.Select(x => x.Username).ToList();
+                if (descending) usernames.Should().BeInDescendingOrder();
+                else usernames.Should().BeInAscendingOrder();
+            }
+        }
+
+        [Fact]
+        public async Task GetMembersNotInRole_ReturnsOnlyMembersOfTheServerOutsideTheRole()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, owner, member) = await CreateServerWithMemberAsync(ct);
+            var otherOwner = await helper.CreateUserAsync(ct: ct);
+            await helper.CreateServerAsync(otherOwner.Id, "other server", ct);
+            var role = await helper.GrantPermissionsAsync(server.Id, owner.Id, member.Id, ct, ServerPermissionType.CreateChannels);
+
+            var result = await permissionsService.GetMembersNotInRoleAsync(new PageRequest(), server.Id, role.Id, owner.Id, ct);
+
+            result.Items.Select(x => x.UserId).Should().BeEquivalentTo(new[] { owner.Id });
+        }
+
+        #endregion
+
+        #region Helpers
+
+        private async Task<(ChatServerDto server, UserDto owner, UserDto member)> CreateServerWithMemberAsync(CancellationToken ct)
+        {
+            var owner = await helper.CreateUserAsync(ct: ct);
+            var member = await helper.CreateUserAsync(ct: ct);
+            var server = await helper.CreateServerAsync(owner.Id, ct: ct);
+            await helper.JoinServerAsync(server.Id, owner.Id, member, ct);
+            return (server, owner, member);
+        }
+
+        /// <summary>
+        /// Prepares (as the owner) everything that the action of <paramref name="permission"/> needs and returns the action
+        /// done by <paramref name="actor"/>. Each call uses new resources, so actions do not affect each other.
+        /// </summary>
+        private async Task<Func<Task>> PrepareActionAsync(ServerPermissionType permission, ChatServerDto server, UserDto owner, UserDto actor, CancellationToken ct)
+        {
+            switch (permission)
+            {
+                case ServerPermissionType.SendMessages:
+                    {
+                        var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "send", ChatServerId = server.Id }, owner.Id, ct);
+                        return () => chatMessageService.ValidateUserCanSendMessagesInConversationAsync(channel.ChatConversationId, actor.Id, ct);
+                    }
+                case ServerPermissionType.AddMembers:
+                    {
+                        var invited = await helper.CreateUserAsync(ct: ct);
+                        return () => helper.ChatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = server.Id, Username = invited.Username! }, actor.Id, ct);
+                    }
+                case ServerPermissionType.CreateChannels:
+                    return () => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "created", ChatServerId = server.Id }, actor.Id, ct);
+                case ServerPermissionType.UpdateChannels:
+                    {
+                        var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "update", ChatServerId = server.Id }, owner.Id, ct);
+                        return () => chatChannelsService.UpdateChatChannelAsync(new UpdateChatChannelRequest { Id = channel.Id, Name = "updated" }, actor.Id, ct);
+                    }
+                case ServerPermissionType.DeleteChannels:
+                    {
+                        var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "delete", ChatServerId = server.Id }, owner.Id, ct);
+                        return () => chatChannelsService.DeleteChatChannelAsync(channel.Id, actor.Id, ct);
+                    }
+                case ServerPermissionType.CreateRoles:
+                    return () => permissionsService.CreateServerRoleAsync(new CreateRoleRequest { Name = $"created-{Guid.NewGuid():N}" }, server.Id, actor.Id, ct);
+                case ServerPermissionType.ModifyRoles:
+                    {
+                        var role = await helper.CreateRoleAsync(server.Id, owner.Id, [], ct: ct);
+                        return () => permissionsService.UpdateServerRoleAsync(new UpdateRoleRequest { Name = $"modified-{Guid.NewGuid():N}" }, server.Id, role.Id, actor.Id, ct);
+                    }
+                case ServerPermissionType.AssignRoles:
+                    {
+                        // A role without permissions can be assigned by anyone with AssignRoles
+                        var role = await helper.CreateRoleAsync(server.Id, owner.Id, [], ct: ct);
+                        var memberId = await helper.GetServerMemberIdAsync(server.Id, owner.Id, ct);
+                        return () => permissionsService.AddMemberToRoleAsync(new AddMemberToRoleRequest { ServerMemberId = memberId }, server.Id, role.Id, actor.Id, ct);
+                    }
+                case ServerPermissionType.DeleteRoles:
+                    {
+                        var role = await helper.CreateRoleAsync(server.Id, owner.Id, [], ct: ct);
+                        return () => permissionsService.DeleteServerRoleAsync(server.Id, role.Id, actor.Id, ct);
+                    }
+                case ServerPermissionType.ManageEmojis:
+                    {
+                        var file = Persistable.CreateNew<MediaFile>();
+                        file.FileName = "emoji.png";
+                        file.Checksum = Guid.NewGuid().ToString("N");
+                        file.ContentType = "image/png";
+                        file.BytesSize = 1024;
+                        file.Url = $"http://localhost/media/{file.Id}";
+                        file.OwnerId = owner.Id;
+                        await mediaFileSaver.SaveAsync(file, ct);
+                        var emoji = await serverEmojiService.CreateServerEmojiAsync(
+                            new CreateServerEmojiRequest { Name = $"emoji_{Guid.NewGuid():N}"[..32], MediaFileId = file.Id }, server.Id, owner.Id, ct);
+                        return () => serverEmojiService.DeleteServerEmojiAsync(server.Id, emoji.Id, actor.Id, ct);
+                    }
+                case ServerPermissionType.ManageStickers:
+                    {
+                        var file = Persistable.CreateNew<MediaFile>();
+                        file.FileName = "sticker.png";
+                        file.Checksum = Guid.NewGuid().ToString("N");
+                        file.ContentType = "image/png";
+                        file.BytesSize = 1024;
+                        file.Url = $"http://localhost/media/{file.Id}";
+                        file.OwnerId = owner.Id;
+                        await mediaFileSaver.SaveAsync(file, ct);
+                        var sticker = await serverStickerService.CreateServerStickerAsync(
+                            new CreateServerStickerRequest { Name = $"sticker {Guid.NewGuid():N}"[..30], MediaFileId = file.Id }, server.Id, owner.Id, ct);
+                        return () => serverStickerService.DeleteServerStickerAsync(server.Id, sticker.Id, actor.Id, ct);
+                    }
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(permission), permission, "There is no action for this permission, add it to the test");
+            }
+        }
+
+        private async Task MarkMemberAsDeletedAsync(Guid serverId, Guid userId, CancellationToken ct)
+        {
+            await using var conn = await provider.OpenConnectionAsync(ct);
+            await conn.ExecuteAsync(new CommandDefinition(
+                """UPDATE "HootOut"."ServerMember" SET "Deleted" = TRUE WHERE "ChatServerId" = @ServerId AND "UserId" = @UserId""",
+                new { ServerId = serverId, UserId = userId }, cancellationToken: ct));
+        }
+
+        #endregion
     }
 }

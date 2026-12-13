@@ -190,7 +190,7 @@ namespace HootOut.HootOutWebsockets.Presence
         }
 
         public void Dispose()
-        { 
+        {
             shutdown.Dispose();
         }
     }

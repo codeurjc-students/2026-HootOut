@@ -1,9 +1,6 @@
 ﻿using HootOut.Contracts.MediaFile.Dtos;
 using HootOut.Contracts.ServerStickers.Dtos;
 using HootOut.ServerStickers.Entities;
-using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace HootOut.ServerStickers.Repositories
 {

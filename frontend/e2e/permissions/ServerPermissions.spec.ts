@@ -39,6 +39,13 @@ import {
   renameEmoji,
   uploadEmoji,
 } from '../emojis/Common.js'
+import {
+  openServerStickers,
+  openUploadButton as openStickerUploadButton,
+  renameSticker,
+  stickerNames,
+  uploadSticker,
+} from '../stickers/Common.js'
 
 // Each test creates its own server: user1 (page) is the owner and user2 (secondPage) a member.
 // The setup goes through the UI of the owner, so these tests also cover the roles pages
@@ -471,6 +478,50 @@ test.describe('each permission alone', () => {
     await expect(openUploadButton(member)).toHaveCount(0)
     await expect(member.getByRole('button', { name: `Edit ${emoji.name}` })).toHaveCount(0)
     await expect(member.getByRole('button', { name: `Delete ${emoji.name}` })).toHaveCount(0)
+  })
+
+  test('ManageStickers: sees the stickers section and can upload, rename and delete stickers', async ({
+    page: owner,
+    secondPage: member,
+    secondAccount,
+  }) => {
+    const { server, channel } = await setupChannelWithTwoUsers(
+      owner,
+      member,
+      secondAccount.username
+    )
+    await giveOnlyPermissions(owner, server, secondAccount.username, ['ManageStickers'])
+
+    await expectVisibleActions(member, server, channel, { ...NO_ACTIONS, stickers: true })
+
+    await openServerStickers(member, server)
+    const sticker = await uploadSticker(member, server)
+    expect(await renameSticker(member, sticker.name, 'Member sticker')).toBe(200)
+    await expect(stickerNames(member)).toHaveText(['Member sticker'])
+
+    // The owner sees the sticker of the member
+    await openServerStickers(owner, server)
+    await expect(stickerNames(owner)).toHaveText(['Member sticker'])
+
+    await member.getByRole('button', { name: 'Delete Member sticker', exact: true }).click()
+    await expect(member.locator('#no-stickers')).toBeVisible()
+  })
+
+  test('without ManageStickers the stickers page only shows the stickers', async ({
+    page: owner,
+    secondPage: member,
+    secondAccount,
+  }) => {
+    const { server } = await setupChannelWithTwoUsers(owner, member, secondAccount.username)
+    await openServerStickers(owner, server)
+    const sticker = await uploadSticker(owner, server)
+
+    // A default member (SendMessages) opens the page by its URL
+    await openServerStickers(member, server)
+    await expect(stickerNames(member)).toHaveText([sticker.name])
+    await expect(openStickerUploadButton(member)).toHaveCount(0)
+    await expect(member.getByRole('button', { name: `Edit ${sticker.name}` })).toHaveCount(0)
+    await expect(member.getByRole('button', { name: `Delete ${sticker.name}` })).toHaveCount(0)
   })
 
   test('DeleteRoles (with ModifyRoles): can delete custom roles, not the system ones', async ({

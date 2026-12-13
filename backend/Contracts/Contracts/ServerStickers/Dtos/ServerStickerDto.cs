@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace HootOut.Contracts.ServerStickers.Dtos
+﻿namespace HootOut.Contracts.ServerStickers.Dtos
 {
     public sealed record ServerStickerDto
     {

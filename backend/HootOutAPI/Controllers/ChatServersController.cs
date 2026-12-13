@@ -60,7 +60,7 @@ namespace HootOut.HootOutAPI.Controllers
         {
             var userId = User.FindFirstValue("sub");
             if (userId is null)
-                return Unauthorized(); 
+                return Unauthorized();
 
             return await CommandLaunchHelper.LaunchAsync(
                logger,
@@ -128,7 +128,7 @@ namespace HootOut.HootOutAPI.Controllers
         {
             var userId = User.FindFirstValue("sub");
             if (userId is null)
-                return Unauthorized(); 
+                return Unauthorized();
 
             return await CommandLaunchHelper.LaunchAsync(
                logger,

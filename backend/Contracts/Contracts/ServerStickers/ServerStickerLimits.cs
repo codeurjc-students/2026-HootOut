@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace HootOut.Contracts.ServerStickers
+﻿namespace HootOut.Contracts.ServerStickers
 {
     public static class ServerStickerLimits
     {
