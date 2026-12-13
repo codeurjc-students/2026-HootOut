@@ -194,3 +194,22 @@ After completing the feature of adding roles and permissions to chat servers, we
 ##### Usage:
 
 Chat with Claude explaining how the feature was planned, the objectives and what we wanted to test. Work with Claude to update and create new tests and also make some changes to the roles and permissions implementation.
+
+#### Objective: Server emojis and stickers
+
+##### Date:
+
+11/12/2026 - 13/12/2026
+
+##### Tool:
+
+Claude Chat, Opus 5.5 Medium
+
+##### Problems to solve:
+
+We want to have emojis and custom stickers on the chat servers. Users with the appropiate permissions will be able to upload them in a server. Emojis and stickers can only be used on the server they were uploaded.
+Users will be able to insert emojis on a message. User will be able to send a sticker (its a message consisting of only an image). Everybody in a server can use them
+
+##### Usage:
+
+Chat with Claude planning the feature, the scope, the permissions and making decisions on implementation details. Iterating with Claude on the implementation of the emoji functionallity, since it was more complex. Writing some tests to validate the behaviour.
