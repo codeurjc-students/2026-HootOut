@@ -31,6 +31,13 @@
         >Emojis</RouterLink
       >
       <RouterLink
+        :to="{ name: 'serverStickers' }"
+        v-if="hasPermissions(ServerPermissionType.ManageStickers)"
+        class="pointer px-4 py-2 border-bottom-1 hover:background-light"
+        active-class="background-light"
+        >Stickers</RouterLink
+      >
+      <RouterLink
         :to="{ name: 'serverMembers' }"
         class="pointer px-4 py-2 border-bottom-1 hover:background-light"
         active-class="background-light"

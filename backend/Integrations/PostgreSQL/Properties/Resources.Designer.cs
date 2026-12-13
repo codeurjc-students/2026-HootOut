@@ -378,6 +378,37 @@ namespace HootOut.PostgreSQL.Properties {
         ///
         ///end $$; 
         ///
+        ///-- SERVER STICKER TABLE ---------------------------------------------------------------
+        ///----------------------------------------------------------------------------------
+        ///
+        ///DO $$
+        ///BEGIN
+        ///if NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.TABLES
+        ///				WHERE TABLE_SCHEMA = &apos;HootOut&apos;
+        ///				AND   TABLE_NAME = &apos;ServerSticker&apos;)
+        ///then
+        ///	CREA [rest of string was truncated]&quot;;.
+        /// </summary>
+        internal static string ServerStickerTable {
+            get {
+                return ResourceManager.GetString("ServerStickerTable", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to DO $$
+        ///BEGIN
+        ///
+        ///if NOT EXISTS  (
+        ///SELECT  schema_name
+        ///FROM	information_schema.schemata
+        ///WHERE	schema_name = &apos;HootOut&apos; )
+        ///then 
+        ///	CREATE SCHEMA &quot;HootOut&quot;;
+        ///end if;
+        ///
+        ///end $$; 
+        ///
         ///-- USER INFO TABLE ---------------------------------------------------------------
         ///----------------------------------------------------------------------------------
         ///

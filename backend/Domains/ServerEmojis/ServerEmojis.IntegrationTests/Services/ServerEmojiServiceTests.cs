@@ -646,7 +646,7 @@ namespace HootOut.ServerEmojis.IntegrationTests.Services
             // Running every script again changes nothing
             foreach (var value in defaultValues)
             {
-                await value.InitAsync();
+                await value.InitAsync(ct);
             }
 
             await using (var conn = await provider.OpenConnectionAsync(ct))

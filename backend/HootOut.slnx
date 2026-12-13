@@ -37,6 +37,9 @@
     <Project Path="Domains/ServerEmojis/ServerEmojis.IntegrationTests/ServerEmojis.IntegrationTests.csproj" Id="cdb9d252-37d8-4ad6-8e4c-955ce18ba218" />
     <Project Path="Domains/ServerEmojis/ServerEmojis/ServerEmojis.csproj" Id="77f3796f-bdff-4f38-8cab-6f8a1f95c774" />
   </Folder>
+  <Folder Name="/Domains/ServerStickers/">
+    <Project Path="Domains/ServerStickers/ServerStickers/ServerStickers.csproj" Id="21d0f092-77d3-4f2a-81ad-6a9eec0aa792" />
+  </Folder>
   <Folder Name="/Domains/UsersDomain/">
     <Project Path="Domains/Users.IntegrationTests/Users.IntegrationTests.csproj" />
     <Project Path="Domains/Users.Tests/Users.UnitTests.csproj" />

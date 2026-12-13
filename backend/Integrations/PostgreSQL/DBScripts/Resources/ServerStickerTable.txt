@@ -1,0 +1,43 @@
+﻿DO $$
+BEGIN
+
+if NOT EXISTS  (
+SELECT  schema_name
+FROM	information_schema.schemata
+WHERE	schema_name = 'HootOut' )
+then 
+	CREATE SCHEMA "HootOut";
+end if;
+
+end $$; 
+
+-- SERVER STICKER TABLE ---------------------------------------------------------------
+----------------------------------------------------------------------------------
+
+DO $$
+BEGIN
+if NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.TABLES
+				WHERE TABLE_SCHEMA = 'HootOut'
+				AND   TABLE_NAME = 'ServerSticker')
+then
+	CREATE TABLE "HootOut"."ServerSticker"(
+		"Id" UUID NOT NULL PRIMARY KEY ,
+		"Name" TEXT NOT NULL,
+		"ChatServerId" UUID NOT NULL,
+		"MediaFileId" UUID NOT NULL,
+		"CreatorId" UUID NOT NULL,
+		"Deleted" boolean NOT NULL DEFAULT false,
+		"CreatedAt" timestamptz  NOT NULL,
+		"ModifiedAt" timestamptz NOT NULL,
+		CONSTRAINT fk_server_sticker_server FOREIGN KEY ("ChatServerId") REFERENCES "HootOut"."ChatServer" ("Id"),
+		CONSTRAINT fk_server_sticker_media_file FOREIGN KEY ("MediaFileId") REFERENCES "HootOut"."MediaFile" ("Id"),
+		CONSTRAINT fk_server_sticker_creator FOREIGN KEY ("CreatorId") REFERENCES "HootOut"."UserInfo" ("Id")
+	);
+
+end if;
+
+CREATE INDEX IF NOT EXISTS ix_server_sticker_server
+ON "HootOut"."ServerSticker" ("ChatServerId", "CreatedAt")
+WHERE "Deleted" = false;
+
+end $$;

@@ -550,7 +550,7 @@ namespace HootOut.ChatMessages.IntegrationTests.Services
                 await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Content = content }, ct);
             }
 
-            var read = (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items.ToDictionary(x => x.Content);
+            var read = (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items.ToDictionary(x => x.Content ?? "");
             read[contents[0]].CustomEmojis.Select(x => x.Id).Should().Equal(owl.Id);
             read[contents[1]].CustomEmojis.Should().BeEmpty();
             read[contents[2]].CustomEmojis.Select(x => x.Id).Should().Equal(party.Id);
