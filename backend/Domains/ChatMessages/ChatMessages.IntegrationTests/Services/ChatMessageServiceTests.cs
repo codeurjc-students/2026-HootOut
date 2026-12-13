@@ -12,6 +12,7 @@ using HootOut.CommonIntegrationTests.S3;
 using HootOut.Contracts.ChatChannels.Requests;
 using HootOut.Contracts.ChatChannels.Services;
 using HootOut.Contracts.ChatMessage.Dtos;
+using HootOut.Contracts.ChatMessage.Enums;
 using HootOut.Contracts.ChatMessage.Requests;
 using HootOut.Contracts.ChatMessage.Services;
 using HootOut.Contracts.ChatServers.Dtos;
@@ -25,6 +26,9 @@ using HootOut.Contracts.Permissions.Requests;
 using HootOut.Contracts.ServerEmojis;
 using HootOut.Contracts.ServerEmojis.Requests;
 using HootOut.Contracts.ServerEmojis.Services;
+using HootOut.Contracts.ServerStickers.Dtos;
+using HootOut.Contracts.ServerStickers.Requests;
+using HootOut.Contracts.ServerStickers.Services;
 using HootOut.Contracts.Users.Dtos;
 using HootOut.MediaFiles.Entities;
 using HootOut.Users.Entities;
@@ -44,6 +48,7 @@ namespace HootOut.ChatMessages.IntegrationTests.Services
         private IChatChannelsService chatChannelsService;
         private ServerPermissionsTestHelper permissions;
         private IServerEmojiService emojiService;
+        private IServerStickerService stickerService;
         private ISaver<MediaFile> mediaFileSaver;
 
         public ChatMessageServiceTests(PostgresTestContainer postgressContainer)
@@ -79,6 +84,7 @@ namespace HootOut.ChatMessages.IntegrationTests.Services
             chatChannelsService = container.Resolve<IChatChannelsService>();
             permissions = new ServerPermissionsTestHelper(container);
             emojiService = container.Resolve<IServerEmojiService>();
+            stickerService = container.Resolve<IServerStickerService>();
             mediaFileSaver = container.Resolve<ISaver<MediaFile>>();
         }
         public async ValueTask InitializeAsync()
@@ -568,6 +574,253 @@ namespace HootOut.ChatMessages.IntegrationTests.Services
             await mediaFileSaver.SaveAsync(mediaFile, ct);
 
             return await emojiService.CreateServerEmojiAsync(new CreateServerEmojiRequest { Name = name, MediaFileId = mediaFile.Id }, serverId, userId, ct);
+        }
+
+        #endregion
+
+        #region Stickers
+
+        [Fact]
+        public async Task CreateMessage_WithStickerOfTheServer_SavedAndReturnedWithTheSticker()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, conversationId, owner, member) = await CreateServerWithChannelAndMemberAsync(ct);
+            var sticker = await CreateStickerAsync(server.Id, owner.Id, "Happy owl", ct);
+
+            // Any member can send them, not only the ones that manage stickers
+            var created = await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = member.Id, Type = ChatMessageType.Sticker, StickerId = sticker.Id }, ct);
+
+            created.Content.Should().BeEmpty();
+            created.Type.Should().Be(ChatMessageType.Sticker);
+            created.Sticker.Should().BeEquivalentTo(new MessageStickerDto { Id = sticker.Id, Name = "Happy owl", Url = sticker.Url });
+            created.Attachments.Should().BeEmpty();
+
+            var read = (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items.Should().ContainSingle().Subject;
+            read.Id.Should().Be(created.Id);
+            read.Content.Should().BeEmpty();
+            read.Type.Should().Be(ChatMessageType.Sticker);
+            read.Sticker.Should().BeEquivalentTo(created.Sticker);
+        }
+
+        [Fact]
+        public async Task CreateMessage_WithoutSticker_HasNoSticker()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (_, conversationId, owner, _) = await CreateServerWithChannelAndMemberAsync(ct);
+
+            var created = await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Content = "hoot" }, ct);
+
+            created.Type.Should().Be(ChatMessageType.Text);
+            created.Sticker.Should().BeNull();
+            var read = (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items.Should().ContainSingle().Subject;
+            read.Type.Should().Be(ChatMessageType.Text);
+            read.Sticker.Should().BeNull();
+        }
+
+        [Fact]
+        public async Task CreateMessage_StickerWithTextOrAttachments_ThrowsValidationAndSavesNothing()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, conversationId, owner, _) = await CreateServerWithChannelAndMemberAsync(ct);
+            var sticker = await CreateStickerAsync(server.Id, owner.Id, "owl", ct);
+            var file = await CreateMediaFileAsync(owner.Id, ct);
+
+            (await FluentActions.Awaiting(() => chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Type = ChatMessageType.Sticker, StickerId = sticker.Id, Content = "hi" }, ct))
+                .Should().ThrowAsync<ValidationException>())
+                .Which.Errors.Should().ContainSingle(x => x.ErrorMessage == CreateChatMessageRequestValidator.StickerAloneMessage);
+            (await FluentActions.Awaiting(() => chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest
+            {
+                ChatConversationId = conversationId,
+                AuthorId = owner.Id,
+                Type = ChatMessageType.Sticker,
+                StickerId = sticker.Id,
+                Attachments = [new CreateChatAttachmentRequest { MediaFileId = file.Id }]
+            }, ct))
+                .Should().ThrowAsync<ValidationException>())
+                .Which.Errors.Should().ContainSingle(x => x.ErrorMessage == CreateChatMessageRequestValidator.StickerAloneMessage);
+
+            (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items.Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task CreateMessage_StickerWithOnlySpaces_IsSentWithoutText()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, conversationId, owner, _) = await CreateServerWithChannelAndMemberAsync(ct);
+            var sticker = await CreateStickerAsync(server.Id, owner.Id, "owl", ct);
+
+            var created = await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Type = ChatMessageType.Sticker, StickerId = sticker.Id, Content = "  " }, ct);
+
+            created.Sticker!.Id.Should().Be(sticker.Id);
+        }
+
+        [Fact]
+        public async Task CreateMessage_EmptyStickerId_ThrowsValidation()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (_, conversationId, owner, _) = await CreateServerWithChannelAndMemberAsync(ct);
+
+            await FluentActions.Awaiting(() => chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Type = ChatMessageType.Sticker, StickerId = Guid.Empty }, ct))
+                .Should().ThrowAsync<ValidationException>();
+        }
+
+        [Fact]
+        public async Task CreateMessage_StickerTypeWithoutSticker_ThrowsValidation()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (_, conversationId, owner, _) = await CreateServerWithChannelAndMemberAsync(ct);
+
+            (await FluentActions.Awaiting(() => chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Type = ChatMessageType.Sticker }, ct))
+                .Should().ThrowAsync<ValidationException>())
+                .Which.Errors.Should().Contain(x => x.ErrorMessage == CreateChatMessageRequestValidator.StickerRequiredMessage);
+        }
+
+        [Fact]
+        public async Task CreateMessage_TextTypeWithSticker_ThrowsValidationAndSavesNothing()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, conversationId, owner, _) = await CreateServerWithChannelAndMemberAsync(ct);
+            var sticker = await CreateStickerAsync(server.Id, owner.Id, "owl", ct);
+
+            // Without Type the message is text: the sticker is not ignored, the request is wrong
+            (await FluentActions.Awaiting(() => chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Content = "hi", StickerId = sticker.Id }, ct))
+                .Should().ThrowAsync<ValidationException>())
+                .Which.Errors.Should().ContainSingle(x => x.ErrorMessage == CreateChatMessageRequestValidator.StickerOnlyInStickerMessages);
+
+            (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items.Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task CreateMessage_UnknownType_ThrowsValidation()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (_, conversationId, owner, _) = await CreateServerWithChannelAndMemberAsync(ct);
+
+            await FluentActions.Awaiting(() => chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Type = (ChatMessageType)30, Content = "/poll" }, ct))
+                .Should().ThrowAsync<ValidationException>();
+            (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items.Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task CreateMessage_WithUnknownSticker_ThrowsValidationAndSavesNothing()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (_, conversationId, owner, _) = await CreateServerWithChannelAndMemberAsync(ct);
+
+            (await FluentActions.Awaiting(() => chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Type = ChatMessageType.Sticker, StickerId = Guid.NewGuid() }, ct))
+                .Should().ThrowAsync<ValidationException>())
+                .Which.Errors.Should().ContainSingle(x => x.ErrorMessage == ChatMessageService.UnknownStickerMessage);
+
+            (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items.Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task CreateMessage_WithStickerOfAnotherServer_ThrowsValidation()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (_, conversationId, owner, _) = await CreateServerWithChannelAndMemberAsync(ct);
+            // The author is the owner of the other server too: it is still not allowed here
+            var otherServer = await permissions.CreateServerAsync(owner.Id, ct: ct);
+            var foreign = await CreateStickerAsync(otherServer.Id, owner.Id, "foreign", ct);
+
+            (await FluentActions.Awaiting(() => chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Type = ChatMessageType.Sticker, StickerId = foreign.Id }, ct))
+                .Should().ThrowAsync<ValidationException>())
+                .Which.Errors.Should().ContainSingle(x => x.ErrorMessage == ChatMessageService.UnknownStickerMessage);
+        }
+
+        [Fact]
+        public async Task CreateMessage_WithDeletedSticker_ThrowsValidation()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, conversationId, owner, _) = await CreateServerWithChannelAndMemberAsync(ct);
+            var sticker = await CreateStickerAsync(server.Id, owner.Id, "owl", ct);
+            await stickerService.DeleteServerStickerAsync(server.Id, sticker.Id, owner.Id, ct);
+
+            (await FluentActions.Awaiting(() => chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Type = ChatMessageType.Sticker, StickerId = sticker.Id }, ct))
+                .Should().ThrowAsync<ValidationException>())
+                .Which.Errors.Should().ContainSingle(x => x.ErrorMessage == ChatMessageService.UnknownStickerMessage);
+        }
+
+        [Fact]
+        public async Task CreateMessage_StickerFromMemberWithoutSendMessages_ThrowsForbidden()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, conversationId, owner, member) = await CreateServerWithChannelAndMemberAsync(ct);
+            var sticker = await CreateStickerAsync(server.Id, owner.Id, "owl", ct);
+            await permissions.RemoveAllPermissionsAsync(server.Id, owner.Id, member.Id, ct);
+
+            await FluentActions.Awaiting(() => chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = member.Id, Type = ChatMessageType.Sticker, StickerId = sticker.Id }, ct))
+                .Should().ThrowAsync<ForbiddenException>();
+            (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items.Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task GetMessages_StickerDeletedAfterwards_ReadAsStickerButWithoutTheSticker()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, conversationId, owner, member) = await CreateServerWithChannelAndMemberAsync(ct);
+            var sticker = await CreateStickerAsync(server.Id, owner.Id, "owl", ct);
+            await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Type = ChatMessageType.Sticker, StickerId = sticker.Id }, ct);
+
+            await stickerService.DeleteServerStickerAsync(server.Id, sticker.Id, owner.Id, ct);
+
+            // The client knows it was a sticker and shows that it was deleted
+            var read = (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, member.Id, ct: ct)).Items.Should().ContainSingle().Subject;
+            read.Type.Should().Be(ChatMessageType.Sticker);
+            read.Sticker.Should().BeNull();
+        }
+
+        [Fact]
+        public async Task GetMessages_StickerRenamed_ReadWithTheNewName()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, conversationId, owner, _) = await CreateServerWithChannelAndMemberAsync(ct);
+            var sticker = await CreateStickerAsync(server.Id, owner.Id, "owl", ct);
+            await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Type = ChatMessageType.Sticker, StickerId = sticker.Id }, ct);
+
+            await stickerService.UpdateServerStickerAsync(new UpdateServerStickerRequest { Name = "Big owl" }, server.Id, sticker.Id, owner.Id, ct);
+
+            (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items
+                .Should().ContainSingle().Which.Sticker!.Name.Should().Be("Big owl");
+        }
+
+        [Fact]
+        public async Task GetMessages_PageWithSeveralMessages_EachOneHasItsSticker()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, conversationId, owner, _) = await CreateServerWithChannelAndMemberAsync(ct);
+            var owl = await CreateStickerAsync(server.Id, owner.Id, "owl", ct);
+            var party = await CreateStickerAsync(server.Id, owner.Id, "party", ct);
+            var first = await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Type = ChatMessageType.Sticker, StickerId = owl.Id }, ct);
+            var text = await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Content = "no sticker" }, ct);
+            var second = await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Type = ChatMessageType.Sticker, StickerId = party.Id }, ct);
+            var again = await chatMessageService.CreateChatMessageAsync(new CreateChatMessageRequest { ChatConversationId = conversationId, AuthorId = owner.Id, Type = ChatMessageType.Sticker, StickerId = owl.Id }, ct);
+
+            var read = (await chatMessageService.GetMessagesByConversationIdAsync(conversationId, owner.Id, ct: ct)).Items.ToDictionary(x => x.Id);
+            read[first.Id].Sticker!.Id.Should().Be(owl.Id);
+            read[text.Id].Type.Should().Be(ChatMessageType.Text);
+            read[text.Id].Sticker.Should().BeNull();
+            read[second.Id].Sticker!.Id.Should().Be(party.Id);
+            read[again.Id].Sticker!.Id.Should().Be(owl.Id);
+        }
+
+        private async Task<MediaFile> CreateMediaFileAsync(Guid userId, CancellationToken ct)
+        {
+            var mediaFile = Persistable.CreateNew<MediaFile>();
+            mediaFile.FileName = $"sticker-{mediaFile.Id}.png";
+            mediaFile.Checksum = Guid.NewGuid().ToString("N");
+            mediaFile.ContentType = "image/png";
+            mediaFile.BytesSize = 1024;
+            mediaFile.Url = $"http://localhost/media/{mediaFile.Id}";
+            mediaFile.OwnerId = userId;
+            await mediaFileSaver.SaveAsync(mediaFile, ct);
+            return mediaFile;
+        }
+
+        private async Task<ServerStickerDto> CreateStickerAsync(Guid serverId, Guid userId, string name, CancellationToken ct)
+        {
+            var mediaFile = await CreateMediaFileAsync(userId, ct);
+            return await stickerService.CreateServerStickerAsync(new CreateServerStickerRequest { Name = name, MediaFileId = mediaFile.Id }, serverId, userId, ct);
         }
 
         #endregion

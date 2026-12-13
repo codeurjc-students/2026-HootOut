@@ -93,9 +93,7 @@ namespace HootOut.PostgreSQL.Repositories.ChatServers
                 SELECT COUNT(*)
                 {membersFrom}
                 {membersWhere};
-                """;
-
-            Console.WriteLine(sql);
+                """; 
 
             using var multi = await conn.QueryMultipleAsync(new CommandDefinition(sql, new
             {

@@ -8,6 +8,7 @@ import { userInfoStore } from '@/stores/userInfo'
 import { serverInfoStore } from '@/stores/serverInfo'
 import { serverEmoji } from '@/test-utils/serverEmojis'
 import { dateTimeMapper } from '@/services/common/utils'
+import { ChatMessageType } from '@/types'
 import type { ChatMessage, MessageAttachment, PageResult } from '@/types'
 
 // ---------- mocks ----------
@@ -385,6 +386,85 @@ describe('ChatMessages.vue', () => {
       const img = pending(wrapper)[0]!.find('.message-content img')
       expect(img.attributes('alt')).toBe(':owl:')
       expect(img.attributes('src')).toBe(`https://media.test/${ID}.png`)
+    })
+  })
+
+  describe('stickers', () => {
+    const OWL = { id: 'st-owl', name: 'Happy owl', url: 'https://media.test/owl.png' }
+
+    it('shows the sticker of a message as an image of up to 160 px, without text', async () => {
+      await openConversation([
+        message('m1', 'alice', { content: '', type: ChatMessageType.Sticker, sticker: OWL }),
+      ])
+
+      const wrapper = await mountMessages()
+
+      const img = messages(wrapper)[0]!.find('img.message-sticker')
+      expect(img.attributes('src')).toBe(OWL.url)
+      expect(img.attributes('alt')).toBe('Happy owl')
+      expect(img.attributes('title')).toBe('Happy owl')
+      expect(img.attributes('style')).toContain('max-width: 160px')
+      expect(img.attributes('style')).toContain('max-height: 160px')
+      expect(messages(wrapper)[0]!.find('.message-content').exists()).toBe(false)
+    })
+
+    it('says that the sticker was deleted when it no longer exists', async () => {
+      await openConversation([
+        message('m1', 'alice', { content: '', type: ChatMessageType.Sticker, sticker: null }),
+      ])
+
+      const wrapper = await mountMessages()
+
+      expect(messages(wrapper)[0]!.find('img').exists()).toBe(false)
+      expect(messages(wrapper)[0]!.find('.message-sticker-deleted').text()).toContain(
+        'Deleted sticker'
+      )
+    })
+
+    it('shows the name when the image cannot be loaded', async () => {
+      await openConversation([
+        message('m1', 'alice', { content: '', type: ChatMessageType.Sticker, sticker: OWL }),
+      ])
+      const wrapper = await mountMessages()
+
+      await messages(wrapper)[0]!.find('img.message-sticker').trigger('error')
+
+      expect(messages(wrapper)[0]!.find('img').exists()).toBe(false)
+      expect(messages(wrapper)[0]!.find('.message-sticker-text').text()).toBe('Happy owl')
+    })
+
+    it('a text message shows its text even if it brings a sticker', async () => {
+      await openConversation([message('m1', 'alice', { type: ChatMessageType.Text, sticker: OWL })])
+
+      const wrapper = await mountMessages()
+
+      expect(messages(wrapper)[0]!.find('.message-sticker').exists()).toBe(false)
+      expect(messages(wrapper)[0]!.find('.message-content').text()).toBe('content m1')
+    })
+
+    it('a message without sticker shows its text', async () => {
+      await openConversation([message('m1')])
+
+      const wrapper = await mountMessages()
+
+      expect(messages(wrapper)[0]!.find('.message-sticker').exists()).toBe(false)
+      expect(messages(wrapper)[0]!.find('.message-content').text()).toBe('content m1')
+    })
+
+    it('a pending sticker is shown with the image of the server', async () => {
+      const store = await openConversation([])
+      store.addPendingMessage('ack-1', {
+        content: '',
+        attachments: [],
+        type: ChatMessageType.Sticker,
+        sticker: OWL,
+        createdAt: '2026-11-21T16:00:00Z',
+      } as unknown as ChatMessage)
+
+      const wrapper = await mountMessages()
+
+      expect(pending(wrapper)[0]!.find('img.message-sticker').attributes('src')).toBe(OWL.url)
+      expect(pending(wrapper)[0]!.find('.message-content').exists()).toBe(false)
     })
   })
 })

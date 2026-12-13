@@ -11,6 +11,7 @@ namespace HootOut.ChatMessages.Mappers
             {
                 Id = chatMessage.Id,
                 Content = chatMessage.Content,
+                Type = chatMessage.Type,
                 ChatConversationId = chatMessage.ChatConversationId,
                 Author = new Contracts.Users.Dtos.UserDto
                 {

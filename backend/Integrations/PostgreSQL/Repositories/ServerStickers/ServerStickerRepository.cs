@@ -85,5 +85,50 @@ namespace HootOut.PostgreSQL.Repositories.ServerStickers
                 """, new { Id = mediaFileId }, cancellationToken: ct));
         }
 
+        public async Task<IEnumerable<ServerStickerDto>> GetConversationStickersAsync(Guid conversationId, IReadOnlyCollection<Guid> stickerIds, CancellationToken ct)
+        {
+            if (stickerIds.Count == 0)
+            {
+                return [];
+            }
+
+            await using var conn = await provider.OpenConnectionAsync(ct);
+
+            return await conn.QueryAsync<ServerStickerDto>(new CommandDefinition(
+                $"""
+                SELECT {stickerColumns}, f."FileName", f."ContentType"
+                FROM "HootOut"."ServerSticker" e
+                INNER JOIN "HootOut"."MediaFile" f ON f."Id" = e."MediaFileId"
+                INNER JOIN "HootOut"."ChatChannel" c ON c."ChatServerId" = e."ChatServerId"
+                WHERE c."ChatConversationId" = @ConversationId
+                  AND e."Id" = ANY(@Ids)
+                  AND e."Deleted" = FALSE;
+                """, new { ConversationId = conversationId, Ids = stickerIds.ToArray() }, cancellationToken: ct));
+        }
+
+        public async Task<IEnumerable<(Guid MessageId, ServerStickerDto Sticker)>> GetMessagesStickersAsync(Guid conversationId, IReadOnlyCollection<Guid> messageIds, CancellationToken ct)
+        {
+            if (messageIds.Count == 0)
+            {
+                return [];
+            }
+
+            await using var conn = await provider.OpenConnectionAsync(ct);
+
+            var rows = await conn.QueryAsync<Guid, ServerStickerDto, (Guid, ServerStickerDto)>(new CommandDefinition(
+                $"""
+                SELECT ms."MessageId", {stickerColumns}, f."FileName", f."ContentType"
+                FROM "HootOut"."ChatMessageSticker" ms
+                INNER JOIN "HootOut"."ChatMessage" m ON m."Id" = ms."MessageId"
+                INNER JOIN "HootOut"."ServerSticker" e ON e."Id" = ms."StickerId"
+                INNER JOIN "HootOut"."MediaFile" f ON f."Id" = e."MediaFileId"
+                WHERE m."ChatConversationId" = @ConversationId
+                  AND ms."MessageId" = ANY(@Ids)
+                  AND e."Deleted" = FALSE;
+                """, new { ConversationId = conversationId, Ids = messageIds.ToArray() }, cancellationToken: ct),
+                (messageId, sticker) => (messageId, sticker),
+                splitOn: "Id");
+            return rows;
+        }
     }
 }

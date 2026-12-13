@@ -231,7 +231,7 @@
 
 .custom-form-error {
   font-weight: bold;
-  color: rgb(var(--color-warning-light))
+  color: rgb(var(--color-warning-light));
 }
 
 .color-text {
@@ -329,4 +329,3 @@
 .switch input:checked + .slider:before {
   transform: translateX(1.5em);
 }
-

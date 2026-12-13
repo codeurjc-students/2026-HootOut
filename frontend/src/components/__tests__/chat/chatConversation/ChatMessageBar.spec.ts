@@ -7,9 +7,11 @@ import { emojiGroups } from '@/test-utils/emojis'
 import { conversationStore } from '@/stores/conversation'
 import { serverInfoStore } from '@/stores/serverInfo'
 import { serverEmoji } from '@/test-utils/serverEmojis'
+import { serverSticker } from '@/test-utils/serverStickers'
 import { editorCaret, editorValue, typeInEditor } from '@/test-utils/messageEditor'
 import { MAX_MESSAGE_LENGTH } from '@/services/chatMessage/messageRules'
 import {
+  ChatMessageType,
   WSMessageType,
   type ChatMessage,
   type PageResult,
@@ -48,6 +50,14 @@ const serverEmojiMocks = vi.hoisted(() => ({
   deleteServerEmoji: vi.fn(),
 }))
 vi.mock('@/services/serverEmoji/ServerEmojiService', () => ({ default: serverEmojiMocks }))
+
+const serverStickerMocks = vi.hoisted(() => ({
+  getServerStickers: vi.fn(),
+  createServerSticker: vi.fn(),
+  updateServerSticker: vi.fn(),
+  deleteServerSticker: vi.fn(),
+}))
+vi.mock('@/services/serverSticker/ServerStickerService', () => ({ default: serverStickerMocks }))
 
 const { ws, mediaFileService } = mocks
 
@@ -891,6 +901,170 @@ describe('ChatMessageBar.vue', () => {
         content: 'hi :owl:',
         attachments: [],
       })
+    })
+  })
+
+  describe('stickers of the server', () => {
+    const OWL = serverSticker('st-owl', 'Happy owl')
+    const PARTY = serverSticker('st-party', 'Party')
+    const stickerButton = (wrapper: VueWrapper) =>
+      wrapper.find<HTMLButtonElement>('button[aria-label="Stickers"]')
+    const emojiButton = (wrapper: VueWrapper) =>
+      wrapper.find<HTMLButtonElement>('button[aria-label="Emojis"]')
+    const stickerPicker = (wrapper: VueWrapper) => wrapper.find('#sticker-picker')
+    const stickerOption = (wrapper: VueWrapper, name: string) =>
+      wrapper.find<HTMLButtonElement>(`button[aria-label="Send ${name}"]`)
+
+    // The open conversation is the channel "general" of the server s1
+    async function openChannel() {
+      const serverInfo = serverInfoStore()
+      serverInfo.currentServer = { id: 's1', name: 'Owls' } as never
+      serverInfo.currentChatChannel = {
+        id: 'ch1',
+        name: 'general',
+        serverId: 's1',
+        chatConversationId: 'conv-1',
+      } as never
+      await openConversation('conv-1')
+    }
+
+    async function openPicker(wrapper: VueWrapper) {
+      await stickerButton(wrapper).trigger('click')
+      await flushPromises()
+    }
+
+    beforeEach(() => {
+      serverEmojiMocks.getServerEmojis.mockResolvedValue([])
+      serverStickerMocks.getServerStickers.mockResolvedValue([OWL, PARTY])
+    })
+
+    it('has no stickers button in a direct conversation', async () => {
+      await openConversation('dm-1')
+      const wrapper = mountBar()
+      await flushPromises()
+
+      expect(stickerButton(wrapper).exists()).toBe(false)
+      expect(serverStickerMocks.getServerStickers).not.toHaveBeenCalled()
+    })
+
+    it('loads the stickers of the server of the channel and shows them in the picker', async () => {
+      await openChannel()
+      const wrapper = mountBar()
+      await flushPromises()
+      expect(serverStickerMocks.getServerStickers).toHaveBeenCalledWith('s1')
+      expect(stickerButton(wrapper).attributes('aria-expanded')).toBe('false')
+
+      await openPicker(wrapper)
+
+      expect(stickerButton(wrapper).attributes('aria-expanded')).toBe('true')
+      expect(stickerPicker(wrapper).text()).toContain('Owls stickers')
+      const images = stickerPicker(wrapper).findAll('img')
+      expect(images.map((x) => x.attributes('alt'))).toEqual(['Happy owl', 'Party'])
+      expect(images[0]!.attributes('src')).toBe(OWL.url)
+      expect(images[0]!.attributes('width')).toBe('96')
+    })
+
+    it('a click on a sticker sends it alone, closes the picker and keeps the text', async () => {
+      await openChannel()
+      mockSend('ack-1')
+      const wrapper = mountBar()
+      await flushPromises()
+      await write(wrapper, 'not sent yet')
+
+      await openPicker(wrapper)
+      await stickerOption(wrapper, 'Happy owl').trigger('click')
+      await flushPromises()
+
+      expect(ws.sendMessage).toHaveBeenCalledExactlyOnceWith('conv-1', {
+        type: ChatMessageType.Sticker,
+        stickerId: OWL.id,
+        content: '',
+        attachments: [],
+      })
+      expect(stickerPicker(wrapper).exists()).toBe(false)
+      expect(inputValue(wrapper)).toBe('not sent yet')
+      expect(document.activeElement).toBe(input(wrapper).element)
+      // Pending with the sticker, so it can be drawn before the ack
+      const pending = conversationStore().pendingMessages['conv-1']!['ack-1']!
+      expect(pending.type).toBe(ChatMessageType.Sticker)
+      expect(pending.sticker).toEqual({ id: OWL.id, name: OWL.name, url: OWL.url })
+    })
+
+    it('the pending sticker goes away when the ack arrives or when it fails', async () => {
+      await openChannel()
+      const first = mockSend('ack-1')
+      const second = mockSend('ack-2')
+      const wrapper = mountBar()
+      await flushPromises()
+
+      await openPicker(wrapper)
+      await stickerOption(wrapper, 'Happy owl').trigger('click')
+      await openPicker(wrapper)
+      await stickerOption(wrapper, 'Party').trigger('click')
+      await flushPromises()
+
+      first.resolve(ackFor('ack-1', { id: 'saved-1', content: '', type: ChatMessageType.Sticker }))
+      second.reject(new Error('timeout'))
+      await flushPromises()
+
+      const store = conversationStore()
+      expect(store.pendingMessages['conv-1'] ?? {}).toEqual({})
+      expect(store.currentMessages.map((x) => x.id)).toEqual(['saved-1'])
+      expect(inputValue(wrapper)).toBe('')
+    })
+
+    it('only one picker is open at a time', async () => {
+      await openChannel()
+      emojiMocks.getEmojiGroups.mockResolvedValue(emojiGroups())
+      const wrapper = mountBar()
+      await flushPromises()
+
+      await openPicker(wrapper)
+      await emojiButton(wrapper).trigger('click')
+      await flushPromises()
+      expect(stickerPicker(wrapper).exists()).toBe(false)
+      expect(wrapper.find('#emoji-picker').exists()).toBe(true)
+
+      await openPicker(wrapper)
+      expect(stickerPicker(wrapper).exists()).toBe(true)
+      expect(wrapper.find('#emoji-picker').exists()).toBe(false)
+    })
+
+    it('Escape closes the picker and gives the focus back to the editor', async () => {
+      await openChannel()
+      const wrapper = mountBar()
+      await flushPromises()
+
+      await openPicker(wrapper)
+      await stickerPicker(wrapper).trigger('keydown', { key: 'Escape' })
+
+      expect(stickerPicker(wrapper).exists()).toBe(false)
+      expect(document.activeElement).toBe(input(wrapper).element)
+    })
+
+    it('a click outside the bar closes the picker', async () => {
+      await openChannel()
+      const wrapper = mountBar()
+      await flushPromises()
+      await openPicker(wrapper)
+
+      document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+      await flushPromises()
+
+      expect(stickerPicker(wrapper).exists()).toBe(false)
+    })
+
+    it('says so when the server has no stickers', async () => {
+      serverStickerMocks.getServerStickers.mockResolvedValue([])
+      await openChannel()
+      const wrapper = mountBar()
+      await flushPromises()
+
+      await openPicker(wrapper)
+
+      expect(stickerPicker(wrapper).find('#no-stickers-to-send').text()).toBe(
+        'This server has no stickers yet.'
+      )
     })
   })
 })

@@ -125,6 +125,40 @@ namespace HootOut.ServerStickers.Services
             await serverStickerSaver.DeleteAsync(sticker, ct);
         }
 
+        public async Task<IReadOnlyList<MessageStickerDto>> GetConversationStickersAsync(Guid conversationId, IEnumerable<Guid> stickerIds, CancellationToken ct)
+        {
+            var ids = stickerIds.Distinct().ToList();
+            if (ids.Count == 0)
+            {
+                return [];
+            }
+
+            var result = new List<MessageStickerDto>();
+            foreach (var sticker in await serverStickerRepository.GetConversationStickersAsync(conversationId, ids, ct))
+            {
+                await SetUrlAsync(sticker);
+                result.Add(new MessageStickerDto { Id = sticker.Id, Name = sticker.Name, Url = sticker.Url });
+            }
+            return result;
+        }
+
+        public async Task<IReadOnlyDictionary<Guid, MessageStickerDto>> GetMessagesStickersAsync(Guid conversationId, IEnumerable<Guid> messageIds, CancellationToken ct)
+        {
+            var ids = messageIds.Distinct().ToList();
+            var result = new Dictionary<Guid, MessageStickerDto>();
+            if (ids.Count == 0)
+            {
+                return result;
+            }
+
+            foreach (var (messageId, sticker) in await serverStickerRepository.GetMessagesStickersAsync(conversationId, ids, ct))
+            {
+                await SetUrlAsync(sticker);
+                result[messageId] = new MessageStickerDto { Id = sticker.Id, Name = sticker.Name, Url = sticker.Url };
+            }
+            return result;
+        }
+
         private async Task SetUrlAsync(ServerStickerDto sticker)
         {
             sticker.Url = await mediaUrlService.GetViewUrlAsync(sticker.MediaFileId, sticker.ContentType, sticker.FileName) ?? "";

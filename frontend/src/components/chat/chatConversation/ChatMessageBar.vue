@@ -3,14 +3,23 @@
   import EmojiSuggestions from '@/components/shared/emoji/EmojiSuggestions.vue'
   import MessageEditor from '@/components/shared/emoji/MessageEditor.vue'
   import FilePreviewList from '@/components/shared/filePreview/FilePreviewList.vue'
+  import StickerPicker from '@/components/shared/sticker/StickerPicker.vue'
   import { useConversationEmojis } from '@/composables/useConversationEmojis'
+  import { useConversationStickers } from '@/composables/useConversationStickers'
   import { emojiText, useEmojiAutocomplete } from '@/composables/useEmojiAutocomplete'
   import { toCustomEmojiTokens } from '@/services/emoji/customEmojis'
   import { MAX_MESSAGE_LENGTH } from '@/services/chatMessage/messageRules'
   import wsMessageService from '@/services/common/websocketsMessage/WebSocketsMessageService'
   import MediaFileService from '@/services/mediaFile/MediaFileService'
   import { conversationStore } from '@/stores/conversation'
-  import type { ChatMessage, EmojiItem, MessageAttachment } from '@/types'
+  import { ChatMessageType } from '@/types'
+  import type {
+    ChatMessage,
+    CreateStickerMessage,
+    EmojiItem,
+    MessageAttachment,
+    ServerSticker,
+  } from '@/types'
   import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
   // The counter shows up when the message gets close to the limit
@@ -29,8 +38,10 @@
   const messageInput = ref<InstanceType<typeof MessageEditor>>()
   const messageBar = ref<HTMLElement>()
   const pickerOpen = ref(false)
+  const stickerPickerOpen = ref(false)
 
   const serverEmojis = useConversationEmojis()
+  const serverStickers = useConversationStickers()
   const autocomplete = useEmojiAutocomplete(message, messageInput, serverEmojis.emojis)
 
   // ":name:" of the emojis of the server (e.g. pasted as text) becomes "<:name:id>"
@@ -82,12 +93,46 @@
     }
   }
 
+  /** A sticker is a message of its own: it is sent at once and what is in the editor stays there */
+  async function sendSticker(sticker: ServerSticker) {
+    const conversationId = conversation.currentConversationId
+    if (!conversationId) return
+    stickerPickerOpen.value = false
+    messageInput.value?.focus()
+
+    const request: CreateStickerMessage = {
+      type: ChatMessageType.Sticker,
+      stickerId: sticker.id,
+      content: '',
+      attachments: [],
+    }
+
+    let ackId: string | undefined
+    try {
+      const ack = wsMessageService.sendMessage(conversationId, request)
+      ackId = ack.id
+      // Shown as pending with the sticker of the server until the ack arrives
+      conversation.addPendingMessage(ack.id, {
+        content: '',
+        attachments: [],
+        type: ChatMessageType.Sticker,
+        sticker: { id: sticker.id, name: sticker.name, url: sticker.url },
+        createdAt: new Date().toISOString(),
+      } as unknown as ChatMessage)
+
+      conversation.confirmMessage(await ack.promise)
+    } catch {
+      if (ackId) conversation.removePendingMessage(ackId)
+    }
+  }
+
   function onMessageKeydown(event: KeyboardEvent) {
     // Keys used by the open suggestions do not send the message
     if (autocomplete.onKeydown(event)) return
     // After picking an emoji the focus is back in the editor, with the picker still open
-    if (event.key === 'Escape' && pickerOpen.value) {
+    if (event.key === 'Escape' && (pickerOpen.value || stickerPickerOpen.value)) {
       pickerOpen.value = false
+      stickerPickerOpen.value = false
       return
     }
     // Enter while an IME is composing a character only confirms the character
@@ -100,7 +145,24 @@
 
   function togglePicker() {
     pickerOpen.value = !pickerOpen.value
-    if (pickerOpen.value) serverEmojis.refresh()
+    if (pickerOpen.value) {
+      stickerPickerOpen.value = false
+      serverEmojis.refresh()
+    }
+  }
+
+  // Only one of the pickers is open at a time
+  function toggleStickerPicker() {
+    stickerPickerOpen.value = !stickerPickerOpen.value
+    if (stickerPickerOpen.value) {
+      pickerOpen.value = false
+      serverStickers.refresh()
+    }
+  }
+
+  function closeStickerPicker() {
+    stickerPickerOpen.value = false
+    messageInput.value?.focus()
   }
 
   function closePicker() {
@@ -117,6 +179,7 @@
   function onDocumentMousedown(event: MouseEvent) {
     if (messageBar.value && !messageBar.value.contains(event.target as Node)) {
       pickerOpen.value = false
+      stickerPickerOpen.value = false
       autocomplete.close()
     }
   }
@@ -175,6 +238,18 @@
         />
       </div>
       <div
+        v-if="stickerPickerOpen && serverStickers.canUse.value"
+        class="absolute right-0 bottom-full z-10 mb-2 md:right-[10%]"
+      >
+        <StickerPicker
+          :stickers="serverStickers.stickers.value"
+          :server-name="serverStickers.serverName.value"
+          :loading="serverStickers.loading.value"
+          @select="sendSticker"
+          @close="closeStickerPicker"
+        />
+      </div>
+      <div
         v-if="autocomplete.isOpen.value"
         class="absolute bottom-full left-0 z-10 mb-2 md:left-[10%]"
       >
@@ -219,6 +294,17 @@
           role="status"
           >{{ content.length }} / {{ MAX_MESSAGE_LENGTH }}</span
         >
+        <button
+          v-if="serverStickers.canUse.value"
+          type="button"
+          class="inline-btn pointer material-symbols-sharp mr-2"
+          id="sticker-btn"
+          aria-label="Stickers"
+          :aria-expanded="stickerPickerOpen"
+          @click="toggleStickerPicker"
+        >
+          sticker
+        </button>
         <button
           type="button"
           class="inline-btn pointer material-symbols-sharp mr-2"

@@ -15,8 +15,8 @@ namespace HootOut.PostgreSQL.Savers.ChatMessages
         }
 
         private const string addChatMessage = """
-            INSERT INTO "HootOut"."ChatMessage" ("Id", "AuthorId", "ChatConversationId", "Content", "CreatedAt", "ModifiedAt") 
-            VALUES (@Id, @AuthorId, @ChatConversationId, @Content, @CreatedAt, @ModifiedAt)
+            INSERT INTO "HootOut"."ChatMessage" ("Id", "AuthorId", "ChatConversationId", "Content", "Type", "CreatedAt", "ModifiedAt") 
+            VALUES (@Id, @AuthorId, @ChatConversationId, @Content, @Type, @CreatedAt, @ModifiedAt)
         """;
 
         public async Task SaveAsync(ChatMessage item, CancellationToken ct = default)
@@ -32,6 +32,7 @@ namespace HootOut.PostgreSQL.Savers.ChatMessages
                         item.AuthorId,
                         item.ChatConversationId,
                         item.Content,
+                        Type = (short)item.Type,
                         item.CreatedAt,
                         item.ModifiedAt
                     }, tx, cancellationToken: ct));

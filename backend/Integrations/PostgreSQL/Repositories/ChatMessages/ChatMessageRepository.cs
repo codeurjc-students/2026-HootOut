@@ -32,7 +32,7 @@ namespace HootOut.PostgreSQL.Repositories.ChatMessages
 
             var sql = $"""
                  WITH page AS (
-                    SELECT m."Id", m."CreatedAt", m."ModifiedAt", m."Content",
+                    SELECT m."Id", m."CreatedAt", m."ModifiedAt", m."Content", m."Type",
                            m."ChatConversationId", m."AuthorId"
                     FROM "HootOut"."ChatMessage" m
                     WHERE m."ChatConversationId" = @ConversationId
@@ -42,7 +42,7 @@ namespace HootOut.PostgreSQL.Repositories.ChatMessages
                     LIMIT @Take
                 )
                 SELECT
-                    p."Id", p."CreatedAt", p."ModifiedAt", p."Content", p."ChatConversationId",
+                    p."Id", p."CreatedAt", p."ModifiedAt", p."Content", p."Type", p."ChatConversationId",
                     u."Id", u."Username", u."Email",
                     a."Id", a."MessageId", a."MediaFileId", a."CreatedAt",
                     mf."FileName", mf."ContentType",
