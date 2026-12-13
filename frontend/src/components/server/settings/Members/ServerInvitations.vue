@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import GoBackLink from '@/components/shared/GoBackLink.vue'
+  import SearchInput from '@/components/shared/SearchInput.vue'
   import PaginatedTable from '@/components/shared/table/PaginatedTable.vue'
   import { usePermissions } from '@/composables/usePermissions'
   import ChatServerService from '@/services/chatServer/ChatServerService'
@@ -16,12 +17,20 @@
   import { storeToRefs } from 'pinia'
   import { ref } from 'vue'
 
+  const username = ref<string | undefined>()
   const table = ref<InstanceType<typeof PaginatedTable> | null>(null)
   const { currentServer } = storeToRefs(serverInfoStore())
   const { hasPermissions } = usePermissions()
 
   async function getServerInvitations(request: PageRequest): Promise<PageResult<ServerInvitation>> {
+    request.search = username.value
     return await ChatServerService.getServerInvitations(currentServer.value!.id, request)
+  }
+
+  async function searchByUsername(event: InputEvent) {
+    if (!(event.currentTarget instanceof HTMLInputElement)) return
+    username.value = event?.currentTarget?.value
+    await table.value?.getFirstPage()
   }
 
   // Ids of the invitations being revoked, to disable their button and ignore double clicks
@@ -51,11 +60,18 @@
     <GoBackLink class="p-2 text-sm font-semibold" :to="{ name: 'serverMembers' }">
       Server Invitations:
     </GoBackLink>
-    <h2 class="px-4 pt-0 pb-2 text-sm font-semibold md:hidden">
-      Server: {{ currentServer?.name }}
-    </h2>
+    <h2 class="px-4 pt-0 text-sm font-semibold md:hidden">Server: {{ currentServer?.name }}</h2>
 
     <h1 class="mb-4 hidden text-2xl md:block">Server Invitations:</h1>
+
+    <SearchInput
+      class="px-2 md:py-2!"
+      label="Search Invitations:"
+      :value="username"
+      @input="searchByUsername"
+      placeholder="User Name"
+    />
+
     <div v-if="hasPermissions(ServerPermissionType.AddMembers)" class="h-[80%] max-h-[80%]">
       <PaginatedTable
         :headers="[

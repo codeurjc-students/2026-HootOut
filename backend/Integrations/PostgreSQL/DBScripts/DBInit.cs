@@ -28,6 +28,8 @@ namespace HootOut.PostgreSQL.DBScripts
             await conn.ExecuteAsync(new CommandDefinition(Resources.FriendTable, cancellationToken: ct));
             await conn.ExecuteAsync(new CommandDefinition(Resources.DirectConversationTable, cancellationToken: ct));
             await conn.ExecuteAsync(new CommandDefinition(Resources.PermissionsTable, cancellationToken: ct));
+            await conn.ExecuteAsync(new CommandDefinition(Resources.ServerEmojiTable, cancellationToken: ct));
+            await conn.ExecuteAsync(new CommandDefinition(Resources.ServerStickerTable, cancellationToken: ct));
         }
 
         public int Priority => 0;

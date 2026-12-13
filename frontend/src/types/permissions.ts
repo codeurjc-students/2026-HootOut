@@ -27,6 +27,8 @@ export enum ServerPermissionType {
   ModifyRoles = 90,
   AssignRoles = 100,
   DeleteRoles = 110,
+  ManageEmojis = 120,
+  ManageStickers = 130,
 }
 
 const ServerPermissionTypeDict: Record<ServerPermissionType, string> = {
@@ -42,6 +44,8 @@ const ServerPermissionTypeDict: Record<ServerPermissionType, string> = {
   90: 'Modify Roles',
   100: 'Assign Roles',
   110: 'Delete Roles',
+  120: 'Manage Emojis',
+  130: 'Manage Stickers',
 }
 
 export const ServerPermissionTypeMapper = (type: ServerPermissionType): string =>

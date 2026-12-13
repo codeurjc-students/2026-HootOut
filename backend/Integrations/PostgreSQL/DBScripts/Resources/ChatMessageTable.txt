@@ -76,6 +76,28 @@ then
 		FOREIGN KEY ("ChatConversationId") REFERENCES "HootOut"."ChatConversation" ("Id");
 end if;
 
+-- What the message is (ChatMessageType). The messages saved before it existed are text.
+-- The allowed types live in a named CHECK whose name carries a version: when a type is added,
+-- bump the version, so that the old CHECK is dropped and the new one is created once
+ALTER TABLE "HootOut"."ChatMessage"
+	ADD COLUMN IF NOT EXISTS "Type" smallint NOT NULL DEFAULT 10;
+
+if NOT EXISTS (SELECT 1 FROM pg_constraint
+				WHERE conrelid = '"HootOut"."ChatMessage"'::regclass
+				AND   conname = 'ck_chat_message_type_v1')
+then
+	LOCK TABLE "HootOut"."ChatMessage" IN ACCESS EXCLUSIVE MODE;
+
+	if NOT EXISTS (SELECT 1 FROM pg_constraint
+					WHERE conrelid = '"HootOut"."ChatMessage"'::regclass
+					AND   conname = 'ck_chat_message_type_v1')
+	then
+		ALTER TABLE "HootOut"."ChatMessage"
+			ADD CONSTRAINT ck_chat_message_type_v1
+			CHECK ("Type" IN (10, 20));
+	end if;
+end if;
+
 CREATE INDEX IF NOT EXISTS ix_chat_message_conversation_created
 ON "HootOut"."ChatMessage" ("ChatConversationId", "CreatedAt" DESC, "Id" DESC)
 WHERE "Deleted" = false; 

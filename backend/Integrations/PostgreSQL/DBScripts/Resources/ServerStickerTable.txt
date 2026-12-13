@@ -1,0 +1,64 @@
+﻿DO $$
+BEGIN
+
+if NOT EXISTS  (
+SELECT  schema_name
+FROM	information_schema.schemata
+WHERE	schema_name = 'HootOut' )
+then 
+	CREATE SCHEMA "HootOut";
+end if;
+
+end $$; 
+
+-- SERVER STICKER TABLE ---------------------------------------------------------------
+----------------------------------------------------------------------------------
+
+DO $$
+BEGIN
+if NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.TABLES
+				WHERE TABLE_SCHEMA = 'HootOut'
+				AND   TABLE_NAME = 'ServerSticker')
+then
+	CREATE TABLE "HootOut"."ServerSticker"(
+		"Id" UUID NOT NULL PRIMARY KEY ,
+		"Name" TEXT NOT NULL,
+		"ChatServerId" UUID NOT NULL,
+		"MediaFileId" UUID NOT NULL,
+		"CreatorId" UUID NOT NULL,
+		"Deleted" boolean NOT NULL DEFAULT false,
+		"CreatedAt" timestamptz  NOT NULL,
+		"ModifiedAt" timestamptz NOT NULL,
+		CONSTRAINT fk_server_sticker_server FOREIGN KEY ("ChatServerId") REFERENCES "HootOut"."ChatServer" ("Id"),
+		CONSTRAINT fk_server_sticker_media_file FOREIGN KEY ("MediaFileId") REFERENCES "HootOut"."MediaFile" ("Id"),
+		CONSTRAINT fk_server_sticker_creator FOREIGN KEY ("CreatorId") REFERENCES "HootOut"."UserInfo" ("Id")
+	);
+
+end if;
+
+CREATE INDEX IF NOT EXISTS ix_server_sticker_server
+ON "HootOut"."ServerSticker" ("ChatServerId", "CreatedAt")
+WHERE "Deleted" = false;
+
+-- The sticker of each message of type Sticker. It is created here and not with ChatMessage
+-- because the ServerSticker table is created after the ChatMessage one
+if NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.TABLES
+				WHERE TABLE_SCHEMA = 'HootOut'
+				AND   TABLE_NAME = 'ChatMessageSticker')
+then
+	CREATE TABLE "HootOut"."ChatMessageSticker"(
+		"Id" UUID NOT NULL PRIMARY KEY,
+		"MessageId" UUID NOT NULL,
+		"StickerId" UUID NOT NULL,
+		"CreatedAt" timestamptz NOT NULL,
+		"ModifiedAt" timestamptz NOT NULL,
+		CONSTRAINT fk_chat_message_sticker_message FOREIGN KEY ("MessageId") REFERENCES "HootOut"."ChatMessage" ("Id"),
+		CONSTRAINT fk_chat_message_sticker_sticker FOREIGN KEY ("StickerId") REFERENCES "HootOut"."ServerSticker" ("Id"),
+		CONSTRAINT ux_chat_message_sticker_message UNIQUE ("MessageId")
+	);
+end if;
+
+CREATE INDEX IF NOT EXISTS ix_chat_message_sticker_sticker
+ON "HootOut"."ChatMessageSticker" ("StickerId"); 
+
+end $$;

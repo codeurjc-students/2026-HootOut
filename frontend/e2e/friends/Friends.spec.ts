@@ -73,7 +73,7 @@ test.describe('friend requests', () => {
     await expect(link1).toHaveClass(/background-light/)
     await expect(user1.page.locator('.chat-info')).toContainText(user2.account.username)
     await expect(user1.page.locator('#message-input')).toHaveAttribute(
-      'placeholder',
+      'data-placeholder',
       `Write a message to ${user2.account.username}`
     )
   })
@@ -247,18 +247,24 @@ test.describe('direct messages', () => {
 
     // user3 is subscribed to its own conversation with user1: nothing else arrives
     await user3.page.reload()
-    await expect(user3.page.locator('.chat-message').filter({ hasText: 'hello from user3' })).toBeVisible()
+    await expect(
+      user3.page.locator('.chat-message').filter({ hasText: 'hello from user3' })
+    ).toBeVisible()
     await expect(user3.page.locator('.chat-message')).toHaveCount(1)
 
     // user1 changes to the conversation with user3: only the message of user3 is there
     await friendLink(user1.page, user3.account.username).click()
     await expect(user1.page.locator('.chat-info')).toContainText(user3.account.username)
-    await expect(user1.page.locator('.chat-message').filter({ hasText: 'hello from user3' })).toBeVisible()
+    await expect(
+      user1.page.locator('.chat-message').filter({ hasText: 'hello from user3' })
+    ).toBeVisible()
     await expect(user1.page.locator('.chat-message')).toHaveCount(1)
 
     // And back to the conversation with user2
     await friendLink(user1.page, user2.account.username).click()
-    await expect(user1.page.locator('.chat-message').filter({ hasText: 'only for user2' })).toBeVisible()
+    await expect(
+      user1.page.locator('.chat-message').filter({ hasText: 'only for user2' })
+    ).toBeVisible()
     await expect(user1.page.locator('.chat-message')).toHaveCount(1)
   })
 
@@ -267,7 +273,10 @@ test.describe('direct messages', () => {
     const user2 = await createUser()
     const user3 = await createUser()
     await makeFriends(user1, user2)
-    const { directConversationId } = await getDirectConversationIds(user1.page, user2.account.username)
+    const { directConversationId } = await getDirectConversationIds(
+      user1.page,
+      user2.account.username
+    )
 
     // The API does not return the conversation to user3, who is sent back to the friends list
     await user3.page.goto(`/chat/direct/${directConversationId}`)

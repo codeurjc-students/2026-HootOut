@@ -54,7 +54,9 @@ namespace HootOut.PostgreSQL.Repositories.ChatServers
                     ON s."Id" = m."ChatServerId" 
                 """;
 
-            var invitationsWhere = """ WHERE m."ChatServerId" = @ServerId """;
+            var search = request.Search != null ? """ AND u."Username" ILIKE '%' || @Search || '%' """ : "";
+
+            var invitationsWhere = $""" WHERE m."ChatServerId" = @ServerId {search}""";
 
             var sql = $"""
                 SELECT 
@@ -80,6 +82,7 @@ namespace HootOut.PostgreSQL.Repositories.ChatServers
             using var multi = await conn.QueryMultipleAsync(new CommandDefinition(sql, new
             {
                 ServerId = serverId,
+                Search = request.Search,
                 request.Next,
                 Take = request.Size + 1,
             }, cancellationToken: ct));

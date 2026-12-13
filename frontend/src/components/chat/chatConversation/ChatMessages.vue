@@ -1,18 +1,24 @@
 <script setup lang="ts">
+  import { useConversationEmojis } from '@/composables/useConversationEmojis'
   import FilePreviewList from '@/components/shared/filePreview/FilePreviewList.vue'
   import UserTag from '@/components/shared/UserTag.vue'
   import { dateTimeMapper } from '@/services/common/utils'
   import { conversationStore } from '@/stores/conversation'
   import { userInfoStore } from '@/stores/userInfo'
+  import { ChatMessageType } from '@/types'
   import type { ChatMessage } from '@/types'
   import { storeToRefs } from 'pinia'
   import { computed, ref } from 'vue'
+  import MessageContent from './MessageContent.vue'
+  import MessageSticker from './MessageSticker.vue'
 
   const conversation = conversationStore()
 
   const { currentMessages, pendingMessages, lastPage, currentConversationId } =
     storeToRefs(conversation)
   const { user } = storeToRefs(userInfoStore())
+  // A pending message has no emojis from the API yet: the ones of the server are used
+  const { emojis: serverEmojis } = useConversationEmojis()
 
   // Pending messages of the open conversation, by the id of the message that sent them
   const pendingMessagesList = computed<Record<string, ChatMessage>>(() => {
@@ -47,7 +53,11 @@
     >
       <div class="font-semibold">{{ user.username }} {{ dateTimeMapper(message.createdAt) }}</div>
       <div>
-        {{ message.content }}
+        <MessageSticker
+          v-if="message.type === ChatMessageType.Sticker"
+          :sticker="message.sticker"
+        />
+        <MessageContent v-else :content="message.content" :custom-emojis="serverEmojis" />
       </div>
     </div>
 
@@ -62,14 +72,19 @@
         <span class="px-4 text-sm"> {{ dateTimeMapper(message.createdAt) }} </span>
       </div>
 
-      <FilePreviewList
-        v-if="message.attachments?.length"
-        :files="message.attachments"
-        :can-download="true"
-      />
-      <div class="pl-4">
-        {{ message.content }}
+      <div v-if="message.type === ChatMessageType.Sticker" class="pl-4">
+        <MessageSticker :sticker="message.sticker" />
       </div>
+      <template v-else>
+        <FilePreviewList
+          v-if="message.attachments?.length"
+          :files="message.attachments"
+          :can-download="true"
+        />
+        <div class="pl-4">
+          <MessageContent :content="message.content" :custom-emojis="message.customEmojis" />
+        </div>
+      </template>
     </div>
     <button
       type="button"

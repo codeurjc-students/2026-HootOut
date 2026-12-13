@@ -162,7 +162,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
         #region GetServerDtosByUserIdAsync - sorting
 
         [Fact]
-        public async Task GetServerDtosByUserId_DefaultRequest_SortsByCreatedAtDescending()
+        public async Task GetServerDtosByUserId_DefaultRequest_SortsByCreatedAtAscending()
         {
             var ct = TestContext.Current.CancellationToken;
             var user = await CreateUserAsync("user1", ct);
@@ -172,7 +172,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
 
             var result = await repository.GetServerDtosByUserIdAsync(new PageRequest(), user.Id, ct);
 
-            result.Items.Select(s => s.Id).Should().Equal(newest.Id, middle.Id, oldest.Id);
+            result.Items.Select(s => s.Id).Should().Equal(oldest.Id, middle.Id, newest.Id);
         }
 
         [Fact]

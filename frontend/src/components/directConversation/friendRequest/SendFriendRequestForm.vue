@@ -54,7 +54,7 @@
 
 <template>
   <form class="custom-form" id="send-friend-request-form" novalidate @submit.prevent="onSubmit">
-    <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+    <p v-if="error" class="custom-form-error" role="alert">{{ error }}</p>
     <div class="custom-form-row">
       <div class="custom-form-label-wrapper">
         <label for="friend-request-username">Username *</label>
@@ -73,11 +73,7 @@
         />
       </div>
 
-      <p
-        v-for="err in formErrors.get('Username')?.values()"
-        :key="err"
-        class="custom-form-field-error"
-      >
+      <p v-for="err in formErrors.get('Username')?.values()" :key="err" class="custom-form-error">
         {{ err }}
       </p>
 

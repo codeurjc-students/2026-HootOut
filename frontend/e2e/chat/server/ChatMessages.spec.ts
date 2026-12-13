@@ -24,7 +24,11 @@ async function setupChannel(page: Page): Promise<Channel> {
   return channel
 }
 
-test('test send messages in a channel', async ({ page: user1, secondPage: user2, secondAccount }) => {
+test('test send messages in a channel', async ({
+  page: user1,
+  secondPage: user2,
+  secondAccount,
+}) => {
   await setupChannelWithTwoUsers(user1, user2, secondAccount.username)
 
   await expect(user1.locator('.chat-message')).toHaveCount(0)
@@ -148,12 +152,16 @@ test('messages are only received in their channel', async ({
   await gotoConversation(user1, channelUrl(channelB), conversationIdOf(channelB))
   await sendMessage(user1, 'message in channel B')
 
-  await expect(user2.locator('.chat-message').filter({ hasText: 'message in channel B' })).toBeVisible()
+  await expect(
+    user2.locator('.chat-message').filter({ hasText: 'message in channel B' })
+  ).toBeVisible()
   await expect(user2.locator('.chat-message')).toHaveCount(1)
 
   // The message of channel A is in channel A
   await user2.locator('.channel-name', { hasText: channelA.name }).click()
-  await expect(user2.locator('.chat-message').filter({ hasText: 'message in channel A' })).toBeVisible()
+  await expect(
+    user2.locator('.chat-message').filter({ hasText: 'message in channel A' })
+  ).toBeVisible()
   await expect(user2.locator('.chat-message')).toHaveCount(1)
 })
 
@@ -171,7 +179,7 @@ test('a message is sent with Enter and only when it has content', async ({ page 
   await expect(sendBtn).toBeEnabled()
   await input.press('Enter')
 
-  await expect(input).toHaveValue('')
+  await expect(input).toHaveText('')
   await expect(page.locator('.chat-message')).toHaveCount(1)
   await expect(page.locator('.chat-message')).toContainText('sent with enter')
   await expect(page.locator('.pending-message')).toHaveCount(0)
@@ -221,7 +229,7 @@ test('a message is pending until the ack arrives and goes back to the input if i
   await page.getByRole('button', { name: 'Send message', exact: true }).click()
 
   // The input is emptied at once and the message is shown as pending
-  await expect(input).toHaveValue('')
+  await expect(input).toHaveText('')
   const pending = page.locator('.pending-message')
   await expect(pending).toHaveCount(1)
   await expect(pending).toContainText('lost message')
@@ -230,7 +238,7 @@ test('a message is pending until the ack arrives and goes back to the input if i
 
   // No ack: the pending message disappears and the text goes back to the input
   await expect(pending).toHaveCount(0, { timeout: 10_000 })
-  await expect(input).toHaveValue('lost message')
+  await expect(input).toHaveText('lost message')
   await expect(page.locator('.chat-message')).toHaveCount(0)
 
   // It can be sent again
@@ -264,7 +272,7 @@ test('a message cannot be sent while a file is uploading', async ({ page }) => {
   // Enter does not send either
   await page.locator('#message-input').press('Enter')
   await expect(page.locator('.pending-message')).toHaveCount(0)
-  await expect(page.locator('#message-input')).toHaveValue('message with a file')
+  await expect(page.locator('#message-input')).toHaveText('message with a file')
 
   releaseUpload()
   await expect(page.locator('.file-preview-entry .file-preview-name')).toHaveText(fileName)

@@ -8,6 +8,9 @@ export * from './mediaFile'
 export * from './friends'
 export * from './chatConversation'
 export * from './permissions'
+export * from './emoji'
+export * from './serverEmoji'
+export * from './serverSticker'
 
 export class ApiError extends Error {
   constructor(
@@ -47,6 +50,7 @@ export interface PageRequest extends Record<string, unknown> {
   descending?: boolean | null
   sortBy?: string | null
   pageSize?: number | null
+  search?: string | null
 }
 
 export interface TableHeader {

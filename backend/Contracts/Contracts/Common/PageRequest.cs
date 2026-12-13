@@ -9,7 +9,7 @@ namespace HootOut.Contracts.Common
         [FromQuery]
         public string? SortBy { get; set; } = null;
         [FromQuery]
-        public bool Descending { get; set; } = true;
+        public bool Descending { get; set; } = false;
         [FromQuery]
         public int PageSize { get; set; } = 10;
         [FromQuery]

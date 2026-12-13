@@ -26,7 +26,6 @@ using HootOut.WebSockets.Service;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Newtonsoft.Json;
 using System.Net.WebSockets;
-using static Microsoft.ApplicationInsights.MetricDimensionNames.TelemetryContext;
 
 namespace HootOut.HootOutWebsockets.IntegrationTests.ServerTests
 {

@@ -17,7 +17,7 @@ const ChatServerService = {
   },
 
   getServers: async function (next: string | null): Promise<PageResult<ChatServer>> {
-    return await get('chatServers/joined', { next, pageSize: 20 })
+    return await get('chatServers/joined', { next, pageSize: 20, descending: true })
   },
 
   getServerById: async function (serverId: string): Promise<ChatServer> {

@@ -38,8 +38,7 @@
         description: form.description,
         profilePictureId: form.profilePictureId.length > 0 ? form.profilePictureId : undefined,
       })
-      form.name = ''
-      form.description = ''
+      cleanForm()
       emit('success', newServer)
     } catch (err) {
       error.value =
@@ -89,6 +88,7 @@
 
   async function cleanForm() {
     formErrors.value = new Map()
+    error.value = ''
     form.name = ''
     form.description = ''
     submitting.value = false
@@ -98,7 +98,7 @@
 
 <template>
   <form class="custom-form" id="create-server-form" novalidate @submit.prevent="onSubmit">
-    <p v-if="error" class="auth-error" role="alert">{{ error }}</p>
+    <p v-if="error" class="custom-form-error" role="alert">{{ error }}</p>
 
     <div class="custom-form-row">
       <div class="custom-form-label-wrapper">
@@ -117,7 +117,7 @@
     <p
       v-for="err in formErrors.get('ProfilePicture')?.values()"
       :key="err"
-      class="custom-form-field-error mt-4"
+      class="custom-form-error mt-4"
     >
       {{ err }}
     </p>
@@ -140,7 +140,7 @@
         />
       </div>
 
-      <p v-for="err in formErrors.get('Name')?.values()" :key="err" class="custom-form-field-error">
+      <p v-for="err in formErrors.get('Name')?.values()" :key="err" class="custom-form-error">
         {{ err }}
       </p>
     </div>
@@ -163,7 +163,7 @@
       <p
         v-for="err in formErrors.get('Description')?.values()"
         :key="err"
-        class="custom-form-field-error"
+        class="custom-form-error"
       >
         {{ err }}
       </p>

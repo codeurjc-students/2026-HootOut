@@ -94,7 +94,7 @@
     </GoBackLink>
     <h1 class="mt-2 ml-2 hidden text-2xl font-semibold md:block">Role Settings:</h1>
     <div class="flex flex-col px-2 text-lg md:p-4" v-if="role">
-      <p v-if="error" class="auth-error" role="alert">{{ error }}</p>
+      <p v-if="error" class="custom-form-error" role="alert">{{ error }}</p>
       <form class="custom-form" id="update-role-form" novalidate @submit.prevent="onSubmit">
         <div class="custom-form-row">
           <div class="custom-form-label-wrapper">
@@ -120,11 +120,7 @@
             {{ role.name }}
           </div>
 
-          <p
-            v-for="err in formErrors.get('Name')?.values()"
-            :key="err"
-            class="custom-form-field-error"
-          >
+          <p v-for="err in formErrors.get('Name')?.values()" :key="err" class="custom-form-error">
             {{ err }}
           </p>
         </div>

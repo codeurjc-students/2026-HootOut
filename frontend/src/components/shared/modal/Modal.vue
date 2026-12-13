@@ -43,7 +43,7 @@
           {{ props.title }}
         </h2>
 
-        <div class="modal-options pointer flex md:ml-auto">
+        <div class="modal-options pointer flex items-center justify-between md:ml-auto">
           <slot name="options"></slot>
           <button
             class="pointer inline-btn material-symbols-sharp modal-close"

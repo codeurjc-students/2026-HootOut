@@ -112,6 +112,16 @@ const router = createRouter({
           ],
         },
         {
+          path: 'emojis',
+          name: 'serverEmojis',
+          component: () => import('@/components/server/settings/emojis/ServerEmojis.vue'),
+        },
+        {
+          path: 'stickers',
+          name: 'serverStickers',
+          component: () => import('@/components/server/settings/stickers/ServerStickers.vue'),
+        },
+        {
           path: 'roles',
           children: [
             { path: '', name: 'serverRoles', component: RolesList },

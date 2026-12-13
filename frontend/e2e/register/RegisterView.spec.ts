@@ -19,7 +19,7 @@ test('test register user', async ({ page }) => {
   await page.getByLabel('Password', { exact: true }).fill(account.password)
   await page.getByLabel('Confirm Password', { exact: true }).fill('123')
 
-  let passwordsDontMach = page.locator('.custom-form-field-error')
+  let passwordsDontMach = page.locator('.custom-form-error')
   await expect(passwordsDontMach).toBeVisible()
   await expect(passwordsDontMach).toHaveText("The passwords don't match.")
 
@@ -47,7 +47,9 @@ test('test register user bad request', async ({ page }) => {
   await page.getByLabel('Confirm Password', { exact: true }).fill('password123')
   await page.getByRole('button', { name: 'Create Account' }).click()
 
-  await expect(page.locator('.auth-error')).toHaveText('Something went wrong. Please try again.')
+  await expect(page.locator('.custom-form-error')).toHaveText(
+    'Something went wrong. Please try again.'
+  )
 })
 
 test('test login link', async ({ page }) => {

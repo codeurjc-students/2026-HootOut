@@ -168,14 +168,14 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.Friends
         }
 
         [Fact]
-        public async Task GetReceivedFriendRequests_DefaultRequest_SortsByCreatedAtDescending()
+        public async Task GetReceivedFriendRequests_DefaultRequest_SortsByCreatedAtAscending()
         {
             var ct = TestContext.Current.CancellationToken;
             var (user, requests) = await CreateReceivedRequestsAsync(["b", "c", "a"], ct);
 
             var result = await repository.GetReceivedFriendRequestsAsync(new PageRequest(), user.Id, ct);
 
-            result.Items.Select(r => r.Id).Should().Equal(requests[2].Id, requests[1].Id, requests[0].Id);
+            result.Items.Select(r => r.Id).Should().Equal(requests[0].Id, requests[1].Id, requests[2].Id);
         }
 
         [Fact]
@@ -219,7 +219,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.Friends
             var request = new PageRequest { SortBy = sortBy };
             var result = await repository.GetReceivedFriendRequestsAsync(request, user.Id, ct);
 
-            result.Items.Select(r => r.Id).Should().Equal(requests[2].Id, requests[1].Id, requests[0].Id);
+            result.Items.Select(r => r.Id).Should().Equal(requests[0].Id, requests[1].Id, requests[2].Id);
         }
 
         [Theory]
@@ -308,14 +308,14 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.Friends
         }
 
         [Fact]
-        public async Task GetSentFriendRequests_DefaultRequest_SortsByCreatedAtDescending()
+        public async Task GetSentFriendRequests_DefaultRequest_SortsByCreatedAtAscending()
         {
             var ct = TestContext.Current.CancellationToken;
             var (user, requests) = await CreateSentRequestsAsync(["b", "c", "a"], ct);
 
             var result = await repository.GetSentFriendRequestsAsync(new PageRequest(), user.Id, ct);
 
-            result.Items.Select(r => r.Id).Should().Equal(requests[2].Id, requests[1].Id, requests[0].Id);
+            result.Items.Select(r => r.Id).Should().Equal(requests[0].Id, requests[1].Id, requests[2].Id);
         }
 
         [Theory]
@@ -346,7 +346,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.Friends
             var request = new PageRequest { SortBy = sortBy };
             var result = await repository.GetSentFriendRequestsAsync(request, user.Id, ct);
 
-            result.Items.Select(r => r.Id).Should().Equal(requests[2].Id, requests[1].Id, requests[0].Id);
+            result.Items.Select(r => r.Id).Should().Equal(requests[0].Id, requests[1].Id, requests[2].Id);
         }
 
         [Theory]

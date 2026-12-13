@@ -41,7 +41,7 @@
     <div class="custom-form-wrapper background-primary">
       <h1 class="text-3xl">Welcome Back!</h1>
       <form class="custom-form" id="login-form" novalidate @submit.prevent="onSubmit">
-        <p v-if="error" class="auth-error" role="alert">{{ error }}</p>
+        <p v-if="error" class="custom-form-error" role="alert">{{ error }}</p>
 
         <div class="custom-form-row">
           <div class="custom-form-label-wrapper">

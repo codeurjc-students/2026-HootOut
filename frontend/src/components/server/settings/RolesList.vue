@@ -19,12 +19,14 @@
   import Modal from '@/components/shared/modal/Modal.vue'
   import CreateRoleForm from './roles/CreateRoleForm.vue'
   import { usePermissions } from '@/composables/usePermissions.ts'
+  import SearchInput from '@/components/shared/SearchInput.vue'
 
   const { currentServer } = storeToRefs(serverInfoStore())
   const { hasPermissions } = usePermissions()
   const table = ref<InstanceType<typeof PaginatedTable> | null>(null)
   const createRoleModal = useTemplateRef('create-role-form-modal')
   const router = useRouter()
+  const roleName = ref<string | undefined>()
 
   onMounted(async () => {
     try {
@@ -35,13 +37,20 @@
   })
 
   async function getServerRoles(request: PageRequest): Promise<PageResult<ServerRole>> {
+    request.search = roleName.value
     return await PermissionsService.getServerRoles(request, currentServer.value!.id)
+  }
+
+  async function searchByRoleName(event: InputEvent) {
+    if (!(event.currentTarget instanceof HTMLInputElement)) return
+    roleName.value = event?.currentTarget?.value
+    await table.value?.getFirstPage()
   }
 
   async function deleteRole(role: ServerRole): Promise<void> {
     try {
       await PermissionsService.deleteServerRole(currentServer.value!.id, role.id)
-      await table.value?.refresh()
+      await table.value?.getFirstPage()
     } catch (err) {}
   }
 
@@ -59,10 +68,18 @@
     <GoBackLink class="p-2 text-sm font-semibold" :to="{ name: 'serverSettings' }">
       Roles:
     </GoBackLink>
-    <h2 class="px-4 pt-0 pb-2 text-sm font-semibold md:hidden">Roles:</h2>
 
-    <h1 class="py- mb-4 hidden text-2xl md:block">Roles:</h1>
-    <div class="h-[80%] max-h-[80%]">
+    <h2 class="px-4 pt-0 text-sm font-semibold md:hidden">Server: {{ currentServer?.name }}</h2>
+
+    <h1 class="mb-4 hidden text-2xl md:block">Roles:</h1>
+    <div class="h-[60%] max-h-[70%] md:h-[70%]">
+      <SearchInput
+        class="p-2"
+        label="Search Roles:"
+        :value="roleName"
+        @input="searchByRoleName"
+        placeholder="Role Name"
+      />
       <PaginatedTable
         :headers="[
           { key: 'name', name: 'Name', canSort: true, default: true },
