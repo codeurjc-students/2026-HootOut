@@ -15,6 +15,7 @@ import {
 export const Permission = {
   SendMessages: 10,
   AddMembers: 30,
+  KickMembers: 40,
   CreateChannels: 50,
   UpdateChannels: 60,
   DeleteChannels: 70,

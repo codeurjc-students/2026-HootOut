@@ -3,6 +3,7 @@ using HootOut.Contracts.Common;
 using HootOut.Contracts.Permissions.Dtos;
 using HootOut.Contracts.Permissions.Enums;
 using HootOut.Permissions.Entities;
+using System.Data.Common;
 
 namespace HootOut.Permissions.Repositories
 {
@@ -20,6 +21,8 @@ namespace HootOut.Permissions.Repositories
         Task<bool> IsActiveServerMemberAsync(Guid serverId, Guid serverMemberId, CancellationToken ct);
         /// <summary>True if the server member is the owner of the server.</summary>
         Task<bool> IsServerOwnerMemberAsync(Guid serverId, Guid serverMemberId, CancellationToken ct);
+        /// <summary>Soft deletes every active role of the member, inside <paramref name="tx"/>.</summary>
+        Task RemoveMemberFromAllRolesAsync(Guid serverMemberId, DbTransaction tx, CancellationToken ct);
         Task<MemberRole?> GetMemberRoleByMemberId(Guid roleId, Guid serverMemberId, CancellationToken ct);
         Task<PageResult<MemberRoleDto>> GetMembersInRoleAsync(PageRequest request, Guid serverId, Guid roleId, CancellationToken ct);
         Task<PageResult<ServerMemberDto>> GetMembersNotInRoleAsync(PageRequest request, Guid serverId, Guid roleId, CancellationToken ct);

@@ -912,6 +912,14 @@ namespace HootOut.Permissions.IntegrationTests.Services
                         var invited = await helper.CreateUserAsync(ct: ct);
                         return () => helper.ChatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = server.Id, Username = invited.Username! }, actor.Id, ct);
                     }
+                case ServerPermissionType.KickMembers:
+                    {
+                        // A member without any permission can be kicked by anyone with KickMembers
+                        var target = await helper.CreateUserAsync(ct: ct);
+                        var targetMemberId = await helper.JoinServerAsync(server.Id, owner.Id, target, ct);
+                        await helper.RemoveAllPermissionsAsync(server.Id, owner.Id, target.Id, ct);
+                        return () => helper.ChatServerService.KickServerMemberAsync(server.Id, targetMemberId, actor.Id, ct);
+                    }
                 case ServerPermissionType.CreateChannels:
                     return () => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "created", ChatServerId = server.Id }, actor.Id, ct);
                 case ServerPermissionType.UpdateChannels:

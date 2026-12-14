@@ -10,7 +10,7 @@ namespace HootOut.PostgreSQL.UnitTests.Repositories.ChatServers
     {
         public static TheoryData<string> RepositoryMethods =>
         [
-            nameof(ServerMemberRepository.GetServerMemberAsync),
+            nameof(ServerMemberRepository.GetServerMemberByUserIdAsync),
             nameof(ServerMemberRepository.GetServerMemberDtosAsync)
         ];
 
@@ -54,7 +54,7 @@ namespace HootOut.PostgreSQL.UnitTests.Repositories.ChatServers
 
         private static Task Invoke(ServerMemberRepository repository, string method, CancellationToken ct) => method switch
         {
-            nameof(ServerMemberRepository.GetServerMemberAsync) => repository.GetServerMemberAsync(Guid.NewGuid(), Guid.NewGuid(), ct),
+            nameof(ServerMemberRepository.GetServerMemberByUserIdAsync) => repository.GetServerMemberByUserIdAsync(Guid.NewGuid(), Guid.NewGuid(), ct),
             nameof(ServerMemberRepository.GetServerMemberDtosAsync) => repository.GetServerMemberDtosAsync(Guid.NewGuid(), new PageRequest(), ct),
             _ => throw new ArgumentOutOfRangeException(nameof(method), method, null)
         };

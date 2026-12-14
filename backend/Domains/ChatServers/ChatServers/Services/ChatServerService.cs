@@ -202,11 +202,39 @@ namespace HootOut.ChatServers.Services
         /// <summary>Members of the server. Throws ValidationException if <paramref name="userId"/> is not a member.</summary>
         public async Task<IEnumerable<Guid>> GetServerMemberIdsAsync(Guid serverId, Guid userId, CancellationToken ct = default)
         {
-            ServerMember? member = await memberRepository.GetServerMemberAsync(serverId, userId, ct);
+            ServerMember? member = await memberRepository.GetServerMemberByUserIdAsync(serverId, userId, ct);
             if (member == null)
                 throw new ValidationException(new[] { new ValidationFailure("member", "User is not a member of the server") });
 
             return await memberRepository.GetServerMemberIdsAsync(serverId, ct);
+        }
+
+        public async Task KickServerMemberAsync(Guid serverId, Guid serverMemberId, Guid userId, CancellationToken ct = default)
+        {
+            await ValidateUserIsInServer(serverId, userId, ct);
+            await permissionsService.ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.KickMembers, ct);
+
+            // Only an active member of THIS server: the id of a member of another server is "not found" here
+            ServerMember? member = await memberRepository.GetServerMemberByIdAsync(serverId, serverMemberId, ct);
+            if (member == null)
+            {
+                throw new ValidationException(new[] { new ValidationFailure("Member", "The member is not part of this server") });
+            }
+
+            if (member.UserId == userId)
+            {
+                throw new ValidationException(new[] { new ValidationFailure("Member", "You cannot kick yourself from the server") });
+            }
+
+            await permissionsService.ValidateUserCanKickMemberAsync(serverId, userId, member.Id, member.UserId, ct);
+
+            await using var conn = await provider.OpenConnectionAsync(ct);
+            await using var tx = await conn.BeginTransactionAsync(ct);
+
+            await memberSaver.DeleteAsync(member, tx, ct);
+            await permissionsService.RemoveMemberFromAllRolesAsync(member.Id, tx, ct);
+
+            await tx.CommitAsync(ct);
         }
 
         public async Task<PageResult<ServerInvitationDto>> GetUserServerInvitations(Guid userId, PageRequest request, CancellationToken ct = default)
@@ -273,7 +301,7 @@ namespace HootOut.ChatServers.Services
                 throw new ValidationException(new[] { new ValidationFailure("Invitation", "Invalid invitation") });
             }
 
-            ServerMember? member = await memberRepository.GetServerMemberAsync(invitation.ChatServerId, userId, ct);
+            ServerMember? member = await memberRepository.GetServerMemberByUserIdAsync(invitation.ChatServerId, userId, ct);
             if (member == null)
                 throw new ValidationException(new[] { new ValidationFailure("Member", "User is not a member of the server") });
 
@@ -303,7 +331,7 @@ namespace HootOut.ChatServers.Services
 
         private async Task ValidateUserIsInServer(Guid serverId, Guid userId, CancellationToken ct)
         {
-            ServerMember? member = await memberRepository.GetServerMemberAsync(serverId, userId, ct);
+            ServerMember? member = await memberRepository.GetServerMemberByUserIdAsync(serverId, userId, ct);
             if (member == null)
             {
                 throw new ValidationException(new[] { new ValidationFailure("Validation", "The user is not a member of the server") });
@@ -313,7 +341,7 @@ namespace HootOut.ChatServers.Services
 
         private async Task ValidateUserIsAlreadyAMember(Guid serverId, Guid userId, CancellationToken ct)
         {
-            ServerMember? member = await memberRepository.GetServerMemberAsync(serverId, userId, ct);
+            ServerMember? member = await memberRepository.GetServerMemberByUserIdAsync(serverId, userId, ct);
             if (member != null)
                 throw new ValidationException(new[] { new ValidationFailure("Member", "User is already a member") });
         }

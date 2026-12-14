@@ -233,10 +233,10 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var servers = await chatServerService.GetServerDtosByUserIdAsync(new PageRequest(), userId2, ct);
             servers.Items.Should().BeEmpty();
 
-            var member = await memberRepository.GetServerMemberAsync(server.Id, userId, ct);
+            var member = await memberRepository.GetServerMemberByUserIdAsync(server.Id, userId, ct);
             member.Should().NotBeNull();
 
-            member = await memberRepository.GetServerMemberAsync(server.Id, userId2, ct);
+            member = await memberRepository.GetServerMemberByUserIdAsync(server.Id, userId2, ct);
             member.Should().BeNull();
 
             // Invite User
@@ -1407,7 +1407,7 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             dbInvitation.InvitedBy.Should().Be(invitedBy);
             dbInvitation.Status.Should().Be(InvitationStatus.Accepted);
 
-            var member = await memberRepository.GetServerMemberAsync(serverId, userId, ct);
+            var member = await memberRepository.GetServerMemberByUserIdAsync(serverId, userId, ct);
             member.Should().NotBeNull();
             member.ChatServerId.Should().Be(serverId);
             member.UserId.Should().Be(userId);
@@ -1424,7 +1424,7 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             dbInvitation.InvitedBy.Should().Be(invitedBy);
             dbInvitation.Status.Should().Be(InvitationStatus.Rejected);
 
-            var member = await memberRepository.GetServerMemberAsync(serverId, userId, ct);
+            var member = await memberRepository.GetServerMemberByUserIdAsync(serverId, userId, ct);
             member.Should().BeNull();
         }
         private static async Task ValidateServerInvitationRevokedAsync(IServerMemberRepository memberRepository, IServerInvitationRepository invitationRepository, ServerInvitationDto invitation, Guid invitedBy, Guid userId, Guid serverId, CancellationToken ct)
@@ -1437,7 +1437,7 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             dbInvitation.InvitedBy.Should().Be(invitedBy);
             dbInvitation.Status.Should().Be(InvitationStatus.Revoked);
 
-            var member = await memberRepository.GetServerMemberAsync(serverId, userId, ct);
+            var member = await memberRepository.GetServerMemberByUserIdAsync(serverId, userId, ct);
             member.Should().BeNull();
         }
 
@@ -1451,7 +1451,7 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             dbInvitation.InvitedBy.Should().Be(invitedBy);
             dbInvitation.Status.Should().Be(InvitationStatus.Pending);
 
-            var member = await memberRepository.GetServerMemberAsync(serverId, userId, ct);
+            var member = await memberRepository.GetServerMemberByUserIdAsync(serverId, userId, ct);
             member.Should().BeNull();
         }
 

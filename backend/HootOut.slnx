@@ -33,11 +33,11 @@
     <Project Path="Domains/Permissions/Permissions.IntegrationTests/Permissions.IntegrationTests.csproj" Id="ad2d8124-9294-427c-a452-2f3cd19da8c5" />
     <Project Path="Domains/Permissions/Permissions/Permissions.csproj" Id="34540c61-620d-4121-a822-ed0aadb0973e" />
   </Folder>
-  <Folder Name="/Domains/ServerEmojis/">
+  <Folder Name="/Domains/ServerEmojis/" Id="bb01b146-44a7-830f-2046-2898de0eb774">
     <Project Path="Domains/ServerEmojis/ServerEmojis.IntegrationTests/ServerEmojis.IntegrationTests.csproj" Id="cdb9d252-37d8-4ad6-8e4c-955ce18ba218" />
     <Project Path="Domains/ServerEmojis/ServerEmojis/ServerEmojis.csproj" Id="77f3796f-bdff-4f38-8cab-6f8a1f95c774" />
   </Folder>
-  <Folder Name="/Domains/ServerStickers/">
+  <Folder Name="/Domains/ServerStickers/" Id="1d2d7cdb-fef4-a94a-9676-ea3fd1ef4aee">
     <Project Path="Domains/ServerStickers/ServerStickers/ServerStickers.csproj" Id="21d0f092-77d3-4f2a-81ad-6a9eec0aa792" />
   </Folder>
   <Folder Name="/Domains/UsersDomain/">

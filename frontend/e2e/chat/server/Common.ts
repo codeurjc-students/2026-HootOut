@@ -215,6 +215,7 @@ export async function openUserInvitations(page: Page): Promise<void> {
 
   await page.locator('#navbar-user').locator('[href="/settings/user/profile"]').click()
   await expect(page).toHaveURL(new RegExp(`.*settings/user/profile`))
+  await page.waitForLoadState('networkidle')
 
   await page.locator('[href="/settings/user/invitations"]').click()
   await expect(page).toHaveURL(new RegExp(`.*settings/user/invitations`))

@@ -73,7 +73,7 @@ namespace HootOut.CommonIntegrationTests.Permissions
 
         public async Task<Guid> GetServerMemberIdAsync(Guid serverId, Guid userId, CancellationToken ct = default)
         {
-            var member = await MemberRepository.GetServerMemberAsync(serverId, userId, ct);
+            var member = await MemberRepository.GetServerMemberByUserIdAsync(serverId, userId, ct);
             return member?.Id ?? throw new InvalidOperationException($"User {userId} is not a member of the server {serverId}");
         }
 
