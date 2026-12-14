@@ -7,9 +7,9 @@ namespace HootOut.ChatServers.Repositories
     public interface IServerMemberRepository
     {
         Task<ServerMember?> GetServerMemberAsync(Guid serverId, Guid userId, CancellationToken ct = default);
-        Task<PageResult<ServerMemberDto>> GetServerMemberDtosAsync(Guid serverId, PageRequest request, CancellationToken ct = default);
         Task<IEnumerable<Guid>> GetServerIdsByUserIdAsync(Guid userId, CancellationToken ct);
         Task<IEnumerable<Guid>> GetServerMemberIdsAsync(Guid serverId, CancellationToken ct);
+        Task<PageResult<ServerMemberDto>> GetServerMemberDtosAsync(Guid serverId, PageRequest request, CancellationToken ct = default);
 
         /// <summary>
         /// Same as <see cref="GetServerMemberDtosAsync(Guid, PageRequest, CancellationToken)"/> without the members whose

@@ -9,7 +9,7 @@ import type {
   ServerMember,
   UpdateServerInvitationRequest,
 } from '@/types'
-import { get, post, put } from '../common/api/ApiService'
+import { deleteHTTP, get, post, put } from '../common/api/ApiService'
 
 const ChatServerService = {
   createNewServer: async function (request: CreateChatServerRequest): Promise<ChatServer> {
@@ -65,6 +65,10 @@ const ChatServerService = {
     pageRequest: PageRequest
   ): Promise<PageResult<ServerMember>> {
     return await get(`chatservers/${serverId}/members/offline`, pageRequest)
+  },
+
+  kickMemberFromServer: async function (member: ServerMember): Promise<void> {
+    return await deleteHTTP(`chatservers/${member.id}/member/${member.id}`)
   },
 }
 

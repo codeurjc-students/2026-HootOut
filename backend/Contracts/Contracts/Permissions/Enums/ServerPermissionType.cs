@@ -6,7 +6,7 @@
         SendMessages = 10,
         //DeleteMessages = 20,
         AddMembers = 30,
-        //KickMembers = 40,
+        KickMembers = 40,
         CreateChannels = 50,
         UpdateChannels = 60,
         DeleteChannels = 70,
