@@ -84,10 +84,11 @@
 
         <template v-slot:actions="{ row }" v-if="canKickMembers">
           <button
+            v-if="user.id !== row.data.userId"
             class="pointer button-action py-1!"
             @click="async () => await kickMemberFromServer(row.data)"
           >
-            {{ user.id == row.data.userId ? 'Leave' : 'Kick' }}
+            Kick
           </button>
         </template>
       </PaginatedTable>
