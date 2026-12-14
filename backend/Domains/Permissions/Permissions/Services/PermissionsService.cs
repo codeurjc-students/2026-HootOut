@@ -359,6 +359,43 @@ namespace HootOut.Permissions.Services
             }
         }
 
+        public async Task ValidateUserCanKickMemberAsync(Guid serverId, Guid userId, Guid serverMemberId, Guid memberUserId, CancellationToken ct)
+        {
+            await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.KickMembers, ct);
+
+            // The owner of the server cannot be kicked, not even by another Admin
+            if (await permissionsRepository.IsServerOwnerMemberAsync(serverId, serverMemberId, ct))
+            {
+                throw new ValidationException(new[] { new ValidationFailure("Member", "The owner of the server cannot be kicked") });
+            }
+
+            // Only Admins can kick other Admins
+            var userIsAdmin = await permissionsRepository.IsUserAServerAdmin(serverId, userId, ct);
+            if (userIsAdmin)
+            {
+                return;
+            }
+
+            if (await permissionsRepository.IsUserAServerAdmin(serverId, memberUserId, ct))
+            {
+                throw new ForbiddenException("Cannot kick an Admin");
+            }
+
+            // Same rule as modifying a role: the member cannot have any permission the user lacks
+            var memberPermissions = await permissionsRepository.GetUserPermissionsInServerAsync(serverId, memberUserId, ct);
+            var userPermissions = await permissionsRepository.GetUserPermissionsInServerAsync(serverId, userId, ct);
+            if (memberPermissions.Except(userPermissions).Any())
+            {
+                throw new ForbiddenException("Cannot kick a member with permissions you do not have");
+            }
+        }
+
+        public Task RemoveMemberFromAllRolesAsync(Guid serverMemberId, DbTransaction tx, CancellationToken ct)
+        {
+            ArgumentNullException.ThrowIfNull(tx);
+            return permissionsRepository.RemoveMemberFromAllRolesAsync(serverMemberId, tx, ct);
+        }
+
         public async Task CreateDefaultServerRoles(Guid serverId, Guid memberId, DbTransaction tx, CancellationToken ct)
         {
             // Admin role

@@ -223,6 +223,110 @@ namespace HootOut.PostgreSQL.IntegrationTests.Savers.ChatServers
             return server;
         }
 
+        #region DeleteAsync
+
+        [Fact]
+        public async Task DeleteAsync_ActiveMember_MarksRowAsDeletedAndKeepsIt()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var user = await CreateUserAsync("user1", ct);
+            var server = await CreateServerAsync(ct);
+            var member = BuildMember(server.Id, user.Id);
+            await saver.SaveAsync(member, ct);
+            var createdAt = (await GetRowAsync(member.Id, ct))!.CreatedAt;
+
+            await saver.DeleteAsync(member, ct);
+
+            var row = await GetRowAsync(member.Id, ct);
+            row.Should().NotBeNull();
+            row!.Deleted.Should().BeTrue();
+            row.ChatServerId.Should().Be(server.Id);
+            row.UserId.Should().Be(user.Id);
+            row.CreatedAt.Should().Be(createdAt);
+            row.ModifiedAt.Should().BeOnOrAfter(createdAt);
+            member.Deleted.Should().BeTrue();
+            (await CountRowsAsync(ct)).Should().Be(1);
+        }
+
+        [Fact]
+        public async Task DeleteAsync_OnlyDeletesThatMembership()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var user1 = await CreateUserAsync("user1", ct);
+            var user2 = await CreateUserAsync("user2", ct);
+            var server = await CreateServerAsync(ct);
+            var otherServer = await CreateServerAsync(ct);
+            var kicked = BuildMember(server.Id, user1.Id);
+            var sameServer = BuildMember(server.Id, user2.Id);
+            var sameUserOtherServer = BuildMember(otherServer.Id, user1.Id);
+            await saver.SaveAsync(kicked, ct);
+            await saver.SaveAsync(sameServer, ct);
+            await saver.SaveAsync(sameUserOtherServer, ct);
+
+            await saver.DeleteAsync(kicked, ct);
+
+            (await GetRowAsync(kicked.Id, ct))!.Deleted.Should().BeTrue();
+            (await GetRowAsync(sameServer.Id, ct))!.Deleted.Should().BeFalse();
+            (await GetRowAsync(sameUserOtherServer.Id, ct))!.Deleted.Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task DeleteAsync_ThenUserJoinsAgain_PersistsNewMembership()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var user = await CreateUserAsync("user1", ct);
+            var server = await CreateServerAsync(ct);
+            var first = BuildMember(server.Id, user.Id);
+            await saver.SaveAsync(first, ct);
+            await saver.DeleteAsync(first, ct);
+
+            var rejoin = BuildMember(server.Id, user.Id);
+            await saver.SaveAsync(rejoin, ct);
+
+            (await GetRowAsync(first.Id, ct))!.Deleted.Should().BeTrue();
+            (await GetRowAsync(rejoin.Id, ct))!.Deleted.Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task DeleteAsync_WithTransactionRolledBack_DoesNotDelete()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var user = await CreateUserAsync("user1", ct);
+            var server = await CreateServerAsync(ct);
+            var member = BuildMember(server.Id, user.Id);
+            await saver.SaveAsync(member, ct);
+
+            await using (var conn = await provider.OpenConnectionAsync(ct))
+            await using (var tx = await conn.BeginTransactionAsync(ct))
+            {
+                await saver.DeleteAsync(member, tx, ct);
+                await tx.RollbackAsync(ct);
+            }
+
+            (await GetRowAsync(member.Id, ct))!.Deleted.Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task DeleteAsync_WithTransactionCommitted_Deletes()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var user = await CreateUserAsync("user1", ct);
+            var server = await CreateServerAsync(ct);
+            var member = BuildMember(server.Id, user.Id);
+            await saver.SaveAsync(member, ct);
+
+            await using (var conn = await provider.OpenConnectionAsync(ct))
+            await using (var tx = await conn.BeginTransactionAsync(ct))
+            {
+                await saver.DeleteAsync(member, tx, ct);
+                await tx.CommitAsync(ct);
+            }
+
+            (await GetRowAsync(member.Id, ct))!.Deleted.Should().BeTrue();
+        }
+
+        #endregion
+
         private static ServerMember BuildMember(Guid serverId, Guid userId)
         {
             var member = Persistable.CreateNew<ServerMember>();

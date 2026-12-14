@@ -114,7 +114,7 @@ namespace HootOut.ChatServers.Services
         private async Task ValidateUserIsInServer(Guid serverId, Guid userId, CancellationToken ct)
         {
             // Same message as ChatServerService: a server that does not exist looks the same
-            ServerMember? member = await memberRepository.GetServerMemberAsync(serverId, userId, ct);
+            ServerMember? member = await memberRepository.GetServerMemberByUserIdAsync(serverId, userId, ct);
             if (member == null)
                 throw new ValidationException(new[] { new ValidationFailure("Validation", "The user is not a member of the server") });
         }

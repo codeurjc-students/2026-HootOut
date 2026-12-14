@@ -20,5 +20,13 @@ namespace HootOut.Contracts.ChatServers.Services
         Task ValidateUserIsServerMemberAsync(Guid serverId, Guid userId, CancellationToken ct = default);
         Task<IEnumerable<Guid>> GetServerMemberIdsAsync(Guid serverId, Guid userId, CancellationToken ct = default);
         Task<IEnumerable<Guid>> GetServerIdsByUserIdAsync(Guid userId, CancellationToken ct = default);
+        /// <summary>
+        /// Removes the member <paramref name="serverMemberId"/> from the server (soft delete) together with its roles.
+        /// The user needs <c>KickMembers</c>, cannot kick itself or the owner, and cannot kick a member with more
+        /// permissions (only Admins can kick Admins).
+        /// </summary>
+        /// <exception cref="FluentValidation.ValidationException">The user or the member are not part of the server, the user kicks itself or the owner.</exception>
+        /// <exception cref="HootOut.Contracts.Common.Exceptions.ForbiddenException">The user lacks the permission or the member is above the user.</exception>
+        Task KickServerMemberAsync(Guid serverId, Guid serverMemberId, Guid userId, CancellationToken ct = default);
     }
 }

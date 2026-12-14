@@ -138,6 +138,22 @@ namespace HootOut.HootOutAPI.Controllers
            );
         }
 
+        /// <summary>Kicks the member <paramref name="memberId"/> (id of the ServerMember, not of the user) out of the server.</summary>
+        [HttpDelete("{serverId:guid}/members/{memberId:guid}")]
+        public async Task<ActionResult> KickServerMember([FromRoute] Guid serverId, [FromRoute] Guid memberId, CancellationToken ct)
+        {
+            var userId = User.FindFirstValue("sub");
+            if (userId is null)
+                return Unauthorized();
+
+            return await CommandLaunchHelper.LaunchAsync(
+               logger,
+               async () => await chatServerService.KickServerMemberAsync(serverId, memberId, Guid.Parse(userId), ct),
+               BadRequest,
+               (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
+           );
+        }
+
         /// <summary>Online members, sorted by username. Not paginated: capped, with the real total.</summary>
         [HttpGet("{id:guid}/members/online")]
         public async Task<ActionResult<OnlineServerMembersDto>> GetOnlineServerMembers([FromRoute] Guid id, CancellationToken ct)

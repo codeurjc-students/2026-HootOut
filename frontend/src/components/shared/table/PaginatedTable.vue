@@ -20,6 +20,7 @@
   const currentPage = ref<number>(0)
   const showPage = computed(() => currentPage.value + 1)
   const totalPages = ref<number>(1)
+  const totalItems = ref<number | undefined>()
 
   const loading = ref(false)
 
@@ -56,12 +57,12 @@
     const page: PageResult<unknown> = await queryFunction(nextPageRequest)
     if (!page) return
 
-    // Solo se actualiza el estado cuando la petición ha ido bien
     pages = cursors
     currentPage.value = targetPage
     tableRows.value = buildRows(page.items)
     hasNext.value = !!page.next
     totalPages.value = Math.max(1, Math.ceil(page.total / page.pageSize))
+    totalItems.value = page.total
 
     if (hasNext.value) {
       pages[targetPage + 1] = page.next ?? null
@@ -193,26 +194,29 @@
         </tbody>
       </table>
     </div>
-    <div class="gap-4c mt-4 flex w-full justify-end">
-      <button
-        v-if="showPage != 1"
-        class="inline-btn pointer material-symbols-sharp w-8 text-center"
-        @click="getBeforePage()"
-        :disabled="loading"
-      >
-        chevron_left
-      </button>
-      <div v-else class="w-8"></div>
-      <div>Page {{ showPage }} / {{ totalPages }}</div>
-      <button
-        v-if="hasNext"
-        class="inline-btn pointer material-symbols-sharp w-8 text-center"
-        @click="getNextPage()"
-        :disabled="loading"
-      >
-        chevron_right
-      </button>
-      <div v-else class="w-8"></div>
+    <div class="mt-4 flex">
+      <div class="grow" v-if="totalItems">Item Count: {{ totalItems }}</div>
+      <div class="flex grow justify-end">
+        <button
+          v-if="showPage != 1"
+          class="inline-btn pointer material-symbols-sharp w-8 text-center"
+          @click="getBeforePage()"
+          :disabled="loading"
+        >
+          chevron_left
+        </button>
+        <div v-else class="w-8"></div>
+        <div>Page {{ showPage }} / {{ totalPages }}</div>
+        <button
+          v-if="hasNext"
+          class="inline-btn pointer material-symbols-sharp w-8 text-center"
+          @click="getNextPage()"
+          :disabled="loading"
+        >
+          chevron_right
+        </button>
+        <div v-else class="w-8"></div>
+      </div>
     </div>
   </div>
 </template>

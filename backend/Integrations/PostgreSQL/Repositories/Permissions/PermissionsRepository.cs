@@ -9,6 +9,7 @@ using HootOut.Contracts.Permissions.Enums;
 using HootOut.Permissions.Entities;
 using HootOut.Permissions.Repositories;
 using HootOut.PostgreSQL.Helpers;
+using System.Data.Common;
 
 namespace HootOut.PostgreSQL.Repositories.Permissions
 {
@@ -251,6 +252,18 @@ namespace HootOut.PostgreSQL.Repositories.Permissions
                     WHERE m."Id" = @ServerMemberId AND m."ChatServerId" = @ChatServerId
                 );
                 """, new { ChatServerId = serverId, ServerMemberId = serverMemberId }, cancellationToken: ct));
+        }
+
+        public async Task RemoveMemberFromAllRolesAsync(Guid serverMemberId, DbTransaction tx, CancellationToken ct)
+        {
+            await tx.Connection!.ExecuteAsync(new CommandDefinition(
+                """
+                UPDATE "HootOut"."MemberRole"
+                SET
+                    "Deleted" = TRUE,
+                    "ModifiedAt" = @ModifiedAt
+                WHERE "ServerMemberId" = @ServerMemberId AND "Deleted" = FALSE;
+                """, new { ServerMemberId = serverMemberId, ModifiedAt = DateTime.UtcNow }, tx, cancellationToken: ct));
         }
 
         public async Task<MemberRole?> GetMemberRoleByMemberId(Guid roleId, Guid memberId, CancellationToken ct)

@@ -67,8 +67,9 @@ const ChatServerService = {
     return await get(`chatservers/${serverId}/members/offline`, pageRequest)
   },
 
+  // member.id is the id of the membership (ServerMember), not the id of the user
   kickMemberFromServer: async function (serverId: string, member: ServerMember): Promise<void> {
-    return await deleteHTTP(`chatservers/${serverId}/member/${member.id}`)
+    return await deleteHTTP(`chatservers/${serverId}/members/${member.id}`)
   },
 }
 

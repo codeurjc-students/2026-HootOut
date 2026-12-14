@@ -6,7 +6,10 @@ namespace HootOut.ChatServers.Repositories
 {
     public interface IServerMemberRepository
     {
-        Task<ServerMember?> GetServerMemberAsync(Guid serverId, Guid userId, CancellationToken ct = default);
+        Task<ServerMember?> GetServerMemberByUserIdAsync(Guid serverId, Guid userId, CancellationToken ct = default);
+
+        /// <summary>The active member with this id, only if it belongs to <paramref name="serverId"/>.</summary>
+        Task<ServerMember?> GetServerMemberByIdAsync(Guid serverId, Guid serverMemberId, CancellationToken ct = default);
         Task<IEnumerable<Guid>> GetServerIdsByUserIdAsync(Guid userId, CancellationToken ct);
         Task<IEnumerable<Guid>> GetServerMemberIdsAsync(Guid serverId, CancellationToken ct);
         Task<PageResult<ServerMemberDto>> GetServerMemberDtosAsync(Guid serverId, PageRequest request, CancellationToken ct = default);

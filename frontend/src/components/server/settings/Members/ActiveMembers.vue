@@ -47,7 +47,12 @@
   }
 
   async function kickMemberFromServer(member: ServerMember) {
-    await ChatServerService.kickMemberFromServer(member)
+    try {
+      await ChatServerService.kickMemberFromServer(currentServer.value!.id, member)
+      await table.value?.refresh()
+    } catch {
+      // The member stays in the table: the backend rejected the kick (e.g. not enough permissions)
+    }
   }
 </script>
 

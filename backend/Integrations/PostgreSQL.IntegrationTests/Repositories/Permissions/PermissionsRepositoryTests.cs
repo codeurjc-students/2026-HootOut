@@ -502,6 +502,73 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.Permissions
         }
 
         [Fact]
+        public async Task RemoveMemberFromAllRoles_RemovesEveryRoleOfThatMemberOnly()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, _, ownerMember) = await CreateServerAsync("owner", ct);
+            var (kickedUser, kicked) = await CreateMemberAsync(server.Id, "kicked", ct);
+            var (otherUser, other) = await CreateMemberAsync(server.Id, "other", ct);
+            var defaultRole = await CreateRoleAsync(server.Id, "Member", ServerRoleType.Default, ct, ServerPermissionType.SendMessages);
+            var customRole = await CreateRoleAsync(server.Id, "custom", ServerRoleType.Custom, ct, ServerPermissionType.CreateChannels);
+            await AssignAsync(defaultRole.Id, kicked.Id, ct);
+            await AssignAsync(customRole.Id, kicked.Id, ct);
+            await AssignAsync(defaultRole.Id, other.Id, ct);
+            await AssignAsync(customRole.Id, ownerMember.Id, ct);
+
+            await using (var conn = await provider.OpenConnectionAsync(ct))
+            await using (var tx = await conn.BeginTransactionAsync(ct))
+            {
+                await repository.RemoveMemberFromAllRolesAsync(kicked.Id, tx, ct);
+                await tx.CommitAsync(ct);
+            }
+
+            (await repository.GetMemberRoleByMemberId(defaultRole.Id, kicked.Id, ct)).Should().BeNull();
+            (await repository.GetMemberRoleByMemberId(customRole.Id, kicked.Id, ct)).Should().BeNull();
+            (await repository.GetMemberRoleByMemberId(defaultRole.Id, other.Id, ct)).Should().NotBeNull();
+            (await repository.GetMemberRoleByMemberId(customRole.Id, ownerMember.Id, ct)).Should().NotBeNull();
+            (await repository.GetUserPermissionsInServerAsync(server.Id, kickedUser.Id, ct)).Should().BeEmpty();
+            (await repository.GetUserPermissionsInServerAsync(server.Id, otherUser.Id, ct)).Should().BeEquivalentTo(new[] { ServerPermissionType.SendMessages });
+        }
+
+        [Fact]
+        public async Task RemoveMemberFromAllRoles_RolledBack_KeepsTheRoles()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, _, _) = await CreateServerAsync("owner", ct);
+            var (_, member) = await CreateMemberAsync(server.Id, "member", ct);
+            var role = await CreateRoleAsync(server.Id, "role", ServerRoleType.Custom, ct);
+            await AssignAsync(role.Id, member.Id, ct);
+
+            await using (var conn = await provider.OpenConnectionAsync(ct))
+            await using (var tx = await conn.BeginTransactionAsync(ct))
+            {
+                await repository.RemoveMemberFromAllRolesAsync(member.Id, tx, ct);
+                await tx.RollbackAsync(ct);
+            }
+
+            (await repository.GetMemberRoleByMemberId(role.Id, member.Id, ct)).Should().NotBeNull();
+        }
+
+        [Fact]
+        public async Task RemoveMemberFromAllRoles_MemberWithoutRoles_DoesNothing()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var (server, _, ownerMember) = await CreateServerAsync("owner", ct);
+            var (_, member) = await CreateMemberAsync(server.Id, "member", ct);
+            var role = await CreateRoleAsync(server.Id, "role", ServerRoleType.Custom, ct);
+            await AssignAsync(role.Id, ownerMember.Id, ct);
+
+            await using (var conn = await provider.OpenConnectionAsync(ct))
+            await using (var tx = await conn.BeginTransactionAsync(ct))
+            {
+                await FluentActions.Awaiting(() => repository.RemoveMemberFromAllRolesAsync(member.Id, tx, ct)).Should().NotThrowAsync();
+                await tx.CommitAsync(ct);
+            }
+
+            (await repository.GetMemberRoleByMemberId(role.Id, ownerMember.Id, ct)).Should().NotBeNull();
+        }
+
+        [Fact]
         public async Task MemberRole_SameMemberTwiceInTheRole_IsRejectedByTheDatabase_ButCanBeAddedAgainAfterRemoving()
         {
             var ct = TestContext.Current.CancellationToken;

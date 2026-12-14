@@ -69,7 +69,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
             GC.SuppressFinalize(this);
         }
 
-        #region GetServerMemberAsync
+        #region GetServerMemberByUserIdAsync
 
         [Fact]
         public async Task GetServerMember_ActiveMember_ReturnsMappedEntity()
@@ -79,7 +79,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
             var server = await CreateServerAsync("server", user.Id, ct);
             var expected = await AddMemberAsync(server.Id, user.Id, BaseDate, ct);
 
-            var result = await repository.GetServerMemberAsync(server.Id, user.Id, ct);
+            var result = await repository.GetServerMemberByUserIdAsync(server.Id, user.Id, ct);
 
             result.Should().NotBeNull();
             result.Should().BeEquivalentTo(expected, options => options
@@ -96,7 +96,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
             var server = await CreateServerAsync("server", user.Id, ct);
             await AddMemberAsync(server.Id, user.Id, BaseDate, ct);
 
-            var result = await repository.GetServerMemberAsync(server.Id, otherUser.Id, ct);
+            var result = await repository.GetServerMemberByUserIdAsync(server.Id, otherUser.Id, ct);
 
             result.Should().BeNull();
         }
@@ -110,7 +110,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
             var otherServer = await CreateServerAsync("other", user.Id, ct);
             await AddMemberAsync(otherServer.Id, user.Id, BaseDate, ct);
 
-            var result = await repository.GetServerMemberAsync(server.Id, user.Id, ct);
+            var result = await repository.GetServerMemberByUserIdAsync(server.Id, user.Id, ct);
 
             result.Should().BeNull();
         }
@@ -124,9 +124,60 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
             var member = await AddMemberAsync(server.Id, user.Id, BaseDate, ct);
             await MarkMemberAsDeletedAsync(member.Id, ct);
 
-            var result = await repository.GetServerMemberAsync(server.Id, user.Id, ct);
+            var result = await repository.GetServerMemberByUserIdAsync(server.Id, user.Id, ct);
 
             result.Should().BeNull();
+        }
+
+        [Fact]
+        public async Task GetServerMemberById_ActiveMember_ReturnsMappedEntity()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var user = await CreateUserAsync("user", ct);
+            var server = await CreateServerAsync("server", user.Id, ct);
+            var member = await AddMemberAsync(server.Id, user.Id, BaseDate, ct);
+
+            var result = await repository.GetServerMemberByIdAsync(server.Id, member.Id, ct);
+
+            result.Should().NotBeNull();
+            result!.Id.Should().Be(member.Id);
+            result.ChatServerId.Should().Be(server.Id);
+            result.UserId.Should().Be(user.Id);
+        }
+
+        [Fact]
+        public async Task GetServerMemberById_MemberOfAnotherServer_ReturnsNull()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var user = await CreateUserAsync("user", ct);
+            var server = await CreateServerAsync("server", user.Id, ct);
+            var otherServer = await CreateServerAsync("other", user.Id, ct);
+            var otherMember = await AddMemberAsync(otherServer.Id, user.Id, BaseDate, ct);
+
+            (await repository.GetServerMemberByIdAsync(server.Id, otherMember.Id, ct)).Should().BeNull();
+        }
+
+        [Fact]
+        public async Task GetServerMemberById_DeletedMembership_ReturnsNull()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var user = await CreateUserAsync("user", ct);
+            var server = await CreateServerAsync("server", user.Id, ct);
+            var member = await AddMemberAsync(server.Id, user.Id, BaseDate, ct);
+            await MarkMemberAsDeletedAsync(member.Id, ct);
+
+            (await repository.GetServerMemberByIdAsync(server.Id, member.Id, ct)).Should().BeNull();
+        }
+
+        [Fact]
+        public async Task GetServerMemberById_UnknownId_ReturnsNull()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var user = await CreateUserAsync("user", ct);
+            var server = await CreateServerAsync("server", user.Id, ct);
+            await AddMemberAsync(server.Id, user.Id, BaseDate, ct);
+
+            (await repository.GetServerMemberByIdAsync(server.Id, Guid.NewGuid(), ct)).Should().BeNull();
         }
 
         [Fact]
@@ -139,7 +190,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
             await MarkMemberAsDeletedAsync(previous.Id, ct);
             var current = await AddMemberAsync(server.Id, user.Id, BaseDate.AddDays(1), ct);
 
-            var result = await repository.GetServerMemberAsync(server.Id, user.Id, ct);
+            var result = await repository.GetServerMemberByUserIdAsync(server.Id, user.Id, ct);
 
             result.Should().NotBeNull();
             result.Id.Should().Be(current.Id);
@@ -155,7 +206,7 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
             var invitationId = await CreateAcceptedInvitationAsync(server.Id, owner.Id, user.Id, ct);
             var expected = await AddMemberAsync(server.Id, user.Id, BaseDate, ct, invitationId);
 
-            var result = await repository.GetServerMemberAsync(server.Id, user.Id, ct);
+            var result = await repository.GetServerMemberByUserIdAsync(server.Id, user.Id, ct);
 
             result.Should().NotBeNull();
             result.Id.Should().Be(expected.Id);
@@ -415,8 +466,9 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
         #region Cancellation
 
         [Theory]
-        [InlineData(nameof(IServerMemberRepository.GetServerMemberAsync))]
+        [InlineData(nameof(IServerMemberRepository.GetServerMemberByUserIdAsync))]
         [InlineData(nameof(IServerMemberRepository.GetServerMemberDtosAsync))]
+        [InlineData(nameof(IServerMemberRepository.GetServerMemberByIdAsync))]
         public async Task AnyMethod_CancelledToken_ThrowsOperationCanceled(string method)
         {
             var ct = TestContext.Current.CancellationToken;
@@ -426,8 +478,9 @@ namespace HootOut.PostgreSQL.IntegrationTests.Repositories.ChatServers
 
             Func<Task> act = method switch
             {
-                nameof(IServerMemberRepository.GetServerMemberAsync) => () => repository.GetServerMemberAsync(server.Id, members[0].UserId, cts.Token),
+                nameof(IServerMemberRepository.GetServerMemberByUserIdAsync) => () => repository.GetServerMemberByUserIdAsync(server.Id, members[0].UserId, cts.Token),
                 nameof(IServerMemberRepository.GetServerMemberDtosAsync) => () => repository.GetServerMemberDtosAsync(server.Id, new PageRequest(), cts.Token),
+                nameof(IServerMemberRepository.GetServerMemberByIdAsync) => () => repository.GetServerMemberByIdAsync(server.Id, members[0].Id, cts.Token),
                 _ => throw new ArgumentOutOfRangeException(nameof(method), method, null)
             };
 

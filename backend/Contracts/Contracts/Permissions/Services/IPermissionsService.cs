@@ -44,5 +44,16 @@ namespace HootOut.Contracts.Permissions.Services
         /// <returns></returns>
         Task<bool> UserHasPermissionAsync(Guid serverId, Guid userId, ServerPermissionType permission, CancellationToken ct);
         Task CreateDefaultServerRoles(Guid serverId, Guid memberId, DbTransaction tx, CancellationToken ct);
+
+        /// <summary>
+        /// Checks that the user can kick the member <paramref name="serverMemberId"/> (of the user <paramref name="memberUserId"/>):
+        /// the user has <see cref="ServerPermissionType.KickMembers"/>, the member is not the owner, only Admins kick Admins,
+        /// and the member does not have any permission that the user lacks (the same rule as modifying a role).
+        /// </summary>
+        /// <exception cref="ForbiddenException"></exception>
+        Task ValidateUserCanKickMemberAsync(Guid serverId, Guid userId, Guid serverMemberId, Guid memberUserId, CancellationToken ct);
+
+        /// <summary>Removes the member from every role, inside the transaction of the kick.</summary>
+        Task RemoveMemberFromAllRolesAsync(Guid serverMemberId, DbTransaction tx, CancellationToken ct);
     }
 }

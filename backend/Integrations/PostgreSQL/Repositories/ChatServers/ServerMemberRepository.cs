@@ -27,7 +27,7 @@ namespace HootOut.PostgreSQL.Repositories.ChatServers
             { "username", """ lower(u."Username") COLLATE "es-x-icu" """ }
         };
 
-        public async Task<ServerMember?> GetServerMemberAsync(Guid serverId, Guid userId, CancellationToken ct = default)
+        public async Task<ServerMember?> GetServerMemberByUserIdAsync(Guid serverId, Guid userId, CancellationToken ct = default)
         {
             await using var conn = await provider.OpenConnectionAsync(ct);
             return (await conn.QuerySingleOrDefaultAsync<ServerMember?>(new CommandDefinition($"""
@@ -39,6 +39,20 @@ namespace HootOut.PostgreSQL.Repositories.ChatServers
                 """,
                 new { ChatServerId = serverId, UserId = userId },
              cancellationToken: ct)));
+        }
+
+        public async Task<ServerMember?> GetServerMemberByIdAsync(Guid serverId, Guid serverMemberId, CancellationToken ct = default)
+        {
+            await using var conn = await provider.OpenConnectionAsync(ct);
+            return await conn.QuerySingleOrDefaultAsync<ServerMember?>(new CommandDefinition($"""
+                SELECT
+                    {serverMemberColumns}
+                FROM "HootOut"."ServerMember" member
+                WHERE member."Id" = @Id AND member."ChatServerId" = @ChatServerId
+                    AND member."Deleted" = FALSE
+                """,
+                new { Id = serverMemberId, ChatServerId = serverId },
+             cancellationToken: ct));
         }
 
         public async Task<PageResult<ServerMemberDto>> GetServerMemberDtosAsync(Guid serverId, PageRequest request, CancellationToken ct = default)
@@ -93,7 +107,7 @@ namespace HootOut.PostgreSQL.Repositories.ChatServers
                 SELECT COUNT(*)
                 {membersFrom}
                 {membersWhere};
-                """; 
+                """;
 
             using var multi = await conn.QueryMultipleAsync(new CommandDefinition(sql, new
             {
