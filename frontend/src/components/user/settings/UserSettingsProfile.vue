@@ -137,7 +137,7 @@
 
       <div>
         <p
-          v-for="err in formErrors.get('Description')?.values()"
+          v-for="err in formErrors.get('MediaFileId')?.values()"
           :key="err"
           class="custom-form-error"
         >

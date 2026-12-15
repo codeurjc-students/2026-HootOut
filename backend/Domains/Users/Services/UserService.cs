@@ -3,6 +3,7 @@ using FluentValidation.Results;
 using HootOut.CommonDomain.FileStorage;
 using HootOut.Contracts.Common.Dto;
 using HootOut.Contracts.Common.Saver;
+using HootOut.Contracts.MediaFile;
 using HootOut.Contracts.MediaFile.Services;
 using HootOut.Contracts.Users.Dtos;
 using HootOut.Contracts.Users.Dtos.Request;
@@ -81,7 +82,7 @@ namespace HootOut.Users.Services
             }
 
             var mediaFile = await mediaFileService.GetMediaFileByIdAsync(mediaFileId, ct);
-            if (mediaFile == null || mediaFile.OwnerId != userId || !AllowedProfilePictureTypes.Contains(mediaFile.ContentType))
+            if (mediaFile == null || mediaFile.OwnerId != userId || !ProfilePictureRules.AllowedContentTypes.Contains(mediaFile.ContentType))
             {
                 throw new ValidationException(new[] { new ValidationFailure("MediaFileId", "Invalid profile picture file") });
             }
@@ -99,15 +100,5 @@ namespace HootOut.Users.Services
 
             return profilePicture;
         }
-
-        private static readonly HashSet<string> AllowedProfilePictureTypes = new(StringComparer.OrdinalIgnoreCase)
-        {
-            // Images (no SVG: it can carry scripts)
-            "image/jpeg",
-            "image/png",
-            "image/webp",
-            "image/tiff",
-            "image/bmp"
-        };
     }
 }

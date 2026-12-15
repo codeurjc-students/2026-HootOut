@@ -56,6 +56,18 @@ export const serverInfoStore = defineStore('serverInfo', () => {
     servers.value.push(chatServer)
   }
 
+  // Name and picture of a server that changed: the open server and the server list show them
+  function updateServerProfile(updated: ChatServer) {
+    const apply = (server: ChatServer | undefined) => {
+      if (server?.id !== updated.id) return
+      server.name = updated.name
+      server.profilePicture = updated.profilePicture
+      server.modifiedAt = updated.modifiedAt
+    }
+    apply(currentServer.value)
+    servers.value.forEach(apply)
+  }
+
   async function setCurrentServer(id: string): Promise<void> {
     // The permissions of the previous server are not valid in this one
     if (currentServer.value?.id !== id) serverPermissions.value = []
@@ -115,6 +127,7 @@ export const serverInfoStore = defineStore('serverInfo', () => {
     setServerChannels,
     getChatServers,
     addChatServer,
+    updateServerProfile,
     setCurrentServer,
     fetchServerChannels,
     setCurrentServerSettings,

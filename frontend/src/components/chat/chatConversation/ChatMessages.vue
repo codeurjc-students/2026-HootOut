@@ -8,11 +8,12 @@
   import { ChatMessageType } from '@/types'
   import type { ChatMessage } from '@/types'
   import { storeToRefs } from 'pinia'
-  import { computed, ref } from 'vue'
+  import { computed, ref, watch } from 'vue'
   import MessageContent from './MessageContent.vue'
   import MessageSticker from './MessageSticker.vue'
 
   const conversation = conversationStore()
+  const endOfList = ref<HTMLDivElement>()
 
   const { currentMessages, pendingMessages, lastPage, currentConversationId } =
     storeToRefs(conversation)
@@ -42,10 +43,15 @@
       loadingOlder.value = false
     }
   }
+
+  function goToEndOfMessages() {
+    endOfList.value!.scrollIntoView()
+  }
 </script>
 
 <template>
   <div id="messages-list" class="flex min-h-full flex-col-reverse overflow-y-auto">
+    <div class="pb-2" ref="endOfList" />
     <div
       class="pending-message px-4 opacity-25"
       v-for="(message, id) in pendingMessagesList"

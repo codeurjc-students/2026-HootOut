@@ -4,7 +4,7 @@
     {
         Undefined = 0,
         SendMessages = 10,
-        //DeleteMessages = 20,
+        ModifyServer = 20,
         AddMembers = 30,
         KickMembers = 40,
         CreateChannels = 50,

@@ -22,6 +22,12 @@ export interface CreateChatServerRequest {
   profilePictureId?: string | undefined
 }
 
+// profilePictureId: media file uploaded by the user. Leave it out to keep the current picture
+export interface UpdateChatServerRequest {
+  name: string
+  profilePictureId?: string | undefined
+}
+
 export enum InvitationStatus {
   Pending = 0,
   Accepted = 10,

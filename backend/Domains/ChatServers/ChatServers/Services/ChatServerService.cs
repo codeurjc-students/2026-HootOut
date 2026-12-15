@@ -11,6 +11,8 @@ using HootOut.Contracts.ChatServers.Services;
 using HootOut.Contracts.Common;
 using HootOut.Contracts.Common.Enums;
 using HootOut.Contracts.Common.Saver;
+using HootOut.Contracts.MediaFile;
+using HootOut.Contracts.MediaFile.Services;
 using HootOut.Contracts.Permissions.Enums;
 using HootOut.Contracts.Permissions.Services;
 using HootOut.Contracts.Users.Dtos;
@@ -30,6 +32,7 @@ namespace HootOut.ChatServers.Services
         private readonly IMediaUrlService mediaUrlService;
         private readonly IPersistenceProvider provider;
         private readonly IPermissionsService permissionsService;
+        private readonly IMediaFileService mediaFileService;
 
         public ChatServerService(
             ISaver<ChatServer> serverSaver,
@@ -41,7 +44,8 @@ namespace HootOut.ChatServers.Services
             IServerMemberRepository memberRepository,
             IMediaUrlService mediaUrlService,
             IPersistenceProvider provider,
-            IPermissionsService permissionsService
+            IPermissionsService permissionsService,
+            IMediaFileService mediaFileService
             )
         {
             this.serverSaver = serverSaver ?? throw new ArgumentNullException(nameof(serverSaver));
@@ -54,6 +58,7 @@ namespace HootOut.ChatServers.Services
             this.mediaUrlService = mediaUrlService ?? throw new ArgumentException(nameof(mediaUrlService));
             this.provider = provider ?? throw new ArgumentNullException(nameof(provider));
             this.permissionsService = permissionsService ?? throw new ArgumentNullException(nameof(permissionsService));
+            this.mediaFileService = mediaFileService ?? throw new ArgumentNullException(nameof(mediaFileService));
         }
 
         public async Task<ChatServerDto> CreateChatServerAsync(CreateChatServerRequest request, Guid ownerId, CancellationToken ct = default)
@@ -92,6 +97,32 @@ namespace HootOut.ChatServers.Services
             }
 
             return server;
+        }
+
+        public async Task<ChatServerDto> UpdateChatServerAsync(Guid serverId, UpdateChatServerRequest request, Guid userId, CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            await ValidateUserIsInServer(serverId, userId, ct);
+            // The permission goes before the request: without it the user learns nothing about the picture
+            await permissionsService.ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.ModifyServer, ct);
+
+            request = request with { Name = request.Name?.Trim() ?? string.Empty };
+            request.Validate();
+
+            if (request.ProfilePictureId.HasValue)
+            {
+                var mediaFile = await mediaFileService.GetMediaFileByIdAsync(request.ProfilePictureId.Value, ct);
+                if (mediaFile == null || mediaFile.OwnerId != userId || !ProfilePictureRules.AllowedContentTypes.Contains(mediaFile.ContentType))
+                {
+                    throw new ValidationException(new[] { new ValidationFailure("ProfilePictureId", "Invalid profile picture file") });
+                }
+            }
+
+            await serverRepository.UpdateServerProfileAsync(serverId, request.Name, request.ProfilePictureId, ct);
+
+            return await GetServerDtoByIdAsync(serverId, userId, ct)
+                ?? throw new ValidationException(new[] { new ValidationFailure("Server", "The server could not be found") });
         }
 
         public async Task<PageResult<ChatServerDto>> GetServerDtosByUserIdAsync(PageRequest request, Guid userId, CancellationToken ct = default)

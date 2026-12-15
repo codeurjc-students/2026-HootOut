@@ -55,6 +55,21 @@ namespace HootOut.HootOutAPI.Controllers
            );
         }
 
+        [HttpPut("{serverId:guid}")]
+        public async Task<ActionResult<ChatServerDto>> UpdateChatServerAsync([FromBody] UpdateChatServerRequest request, [FromRoute] Guid serverId, CancellationToken ct)
+        {
+            var userId = User.FindFirstValue("sub");
+            if (userId is null)
+                return Unauthorized();
+
+            return await CommandLaunchHelper.LaunchAsync(
+               logger,
+               async () => await chatServerService.UpdateChatServerAsync(serverId, request, Guid.Parse(userId), ct),
+               BadRequest,
+               (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
+           );
+        }
+
         [HttpGet("{serverId:guid}/invitations")]
         public async Task<ActionResult<PageResult<ServerInvitationDto>>> GetServerInvitations([FromRoute] Guid serverId, PageRequest request, CancellationToken ct)
         {
