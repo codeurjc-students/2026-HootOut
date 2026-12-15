@@ -1,6 +1,7 @@
 <script setup lang="ts">
+  import { getValidationErrors } from '@/services/common/utils'
   import { useAuthStore } from '@/stores/auth'
-  import { ApiError } from '@/types'
+  import { ApiError, ValidationError } from '@/types'
   import { computed, reactive, ref } from 'vue'
   import { useRouter } from 'vue-router'
 
@@ -10,6 +11,7 @@
   const form = reactive({ username: '', email: '', password: '', confirmPassword: '' })
   const submitting = ref(false)
   const error = ref('')
+  const formErrors = ref(new Map<string, Map<string, string>>())
 
   const passwordsMatch = computed(() => form.password === form.confirmPassword)
   const canSubmit = computed(
@@ -26,6 +28,7 @@
 
     error.value = ''
     submitting.value = true
+    formErrors.value = new Map()
 
     try {
       await auth.register(form.username.trim(), form.email.trim(), form.password)
@@ -36,6 +39,11 @@
         err instanceof ApiError && err.status < 500
           ? err.message
           : 'Something went wrong. Please try again.'
+
+      if (err instanceof ValidationError && err.status == 400) {
+        error.value = 'Please review the form.'
+        formErrors.value = getValidationErrors(err)
+      }
     } finally {
       form.password = ''
       form.confirmPassword = ''
@@ -66,6 +74,13 @@
               placeholder="Username"
             />
           </div>
+          <p
+            v-for="err in formErrors.get('Username')?.values()"
+            :key="err"
+            class="custom-form-error"
+          >
+            {{ err }}
+          </p>
         </div>
         <div class="custom-form-row">
           <div class="custom-form-label-wrapper">
@@ -82,7 +97,11 @@
               placeholder="Email"
             />
           </div>
+          <p v-for="err in formErrors.get('Email')?.values()" :key="err" class="custom-form-error">
+            {{ err }}
+          </p>
         </div>
+
         <div class="custom-form-row">
           <div class="custom-form-label-wrapper">
             <label for="password">Password</label>
@@ -98,6 +117,13 @@
               placeholder="Password"
             />
           </div>
+          <p
+            v-for="err in formErrors.get('Password')?.values()"
+            :key="err"
+            class="custom-form-error"
+          >
+            {{ err }}
+          </p>
         </div>
 
         <div class="custom-form-row">
