@@ -72,7 +72,7 @@
         name: form.name.trim(),
       })
       notify.success(`Updated channel ${updatedChannel.name.trim()}`)
-      form.name = ''
+      form.name = updatedChannel.name
       emit('success', updatedChannel)
     } catch (err) {
       error.value = errorMessage(err)
