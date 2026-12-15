@@ -3,6 +3,7 @@
   import { ApiError, ValidationError, type FriendRequest } from '@/types'
   import { computed, reactive, ref } from 'vue'
   import FriendsService from '@/services/friendsService/FriendsService'
+  import notify from '@/services/notifications/NotificationService'
 
   const emit = defineEmits<{
     (e: 'success', friendRequest: FriendRequest): void
@@ -27,6 +28,7 @@
       const friendRequest = await FriendsService.sendFriendRequest({
         username: form.username.trim(),
       })
+      notify.success(`Friend request sent to ${form.username.trim()}`)
       cleanForm()
       emit('success', friendRequest)
     } catch (err) {

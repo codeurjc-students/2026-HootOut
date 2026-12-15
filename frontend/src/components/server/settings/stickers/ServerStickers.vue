@@ -22,6 +22,7 @@
   import UpdateServerStickerForm from './UpdateServerStickerForm.vue'
   import Modal from '@/components/shared/modal/Modal.vue'
   import CreateServerStickerForm from './CreateServerStickerForm.vue'
+  import notify from '@/services/notifications/NotificationService.ts'
 
   // A row of the table: the sticker is in data
   type StickerRow = { data: ServerSticker }
@@ -105,6 +106,7 @@
     deletingId.value = sticker.id
     try {
       await stickersStore.deleteSticker(serverId, sticker.id)
+      notify.success(`Deleted sticker ${sticker.name.trim()}`)
       await refreshTable(serverId)
     } catch (err) {
       errors.value = [errorMessage(err)]

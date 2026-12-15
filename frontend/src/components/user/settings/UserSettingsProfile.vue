@@ -3,6 +3,7 @@
   import GoBackLink from '@/components/shared/GoBackLink.vue'
   import { dateTimeMapper, getValidationErrors, isValidPicture } from '@/services/common/utils'
   import MediaFileService from '@/services/mediaFile/MediaFileService'
+  import notify from '@/services/notifications/NotificationService'
   import UserService from '@/services/users/UserService'
   import { userInfoStore } from '@/stores/userInfo'
   import { ApiError, ValidationError, type UploadFileResponse } from '@/types'
@@ -41,6 +42,7 @@
       const picture = await UserService.updateProfilePicture({
         mediaFileId: form.profilePictureId,
       })
+      notify.success(`Updated ${user.value?.username} profile`)
       user.value.profilePicture = picture
     } catch (err) {
       error.value =
@@ -69,14 +71,16 @@
         if (!isValidPicture(response.contentType)) {
           const err = new Map<string, string>()
           err.set('error', 'This file type is not valid for the server profile picture')
-          formErrors.value.set('ProfilePicture', err)
+          formErrors.value.set('MediaFileId', err)
         } else {
           profilePicture.value = response
           form.profilePictureId = response.id
         }
       }
     } catch (err) {
-      // TODO: show the error to the user
+      const message = new Map<string, string>()
+      message.set('error', 'The picture could not be uploaded. Please try again.')
+      formErrors.value.set('MediaFileId', message)
     } finally {
       uploading.value = false
       // Lets the same file be selected again
@@ -119,7 +123,21 @@
         >
           Change Profile picture
         </button>
-        <input id="file-input" ref="fileInput" type="file" hidden @change="uploadFile" />
+        <input
+          id="file-input"
+          ref="fileInput"
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/tiff,image/bmp"
+          hidden
+          @change="uploadFile"
+        />
+        <p
+          v-for="err in formErrors.get('MediaFileId')?.values()"
+          :key="err"
+          class="custom-form-error"
+        >
+          {{ err }}
+        </p>
       </div>
 
       <div class="pb-2 border-bottom-1">

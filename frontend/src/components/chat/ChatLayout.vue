@@ -1,12 +1,11 @@
 <script setup lang="ts">
   import ChatSideBar from './ChatSideBar.vue'
-  import { computed, onMounted, watch } from 'vue'
+  import { computed, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { serverInfoStore } from '@/stores/serverInfo'
   import ChatLeftBar from './ChatLeftBar.vue'
   import ChatConversationView from './ChatConversationView.vue'
   import ServerMembersPanel from '../server/members/ServerMembersPanel.vue'
-  import wsMessageService from '@/services/common/websocketsMessage/WebSocketsMessageService'
   import { storeToRefs } from 'pinia'
 
   const serverInfo = serverInfoStore()
@@ -14,10 +13,6 @@
 
   const route = useRoute()
   const router = useRouter()
-
-  onMounted(async () => {
-    await wsMessageService.tryReconnect()
-  })
 
   // On mobile only one side is shown: the channels, or the chat when a channel is open
   const mobileClass = computed(() => (route.params.channelId ? 'view-chat' : 'view-channels'))

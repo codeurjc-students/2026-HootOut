@@ -14,6 +14,7 @@
   import wsMessageService from '@/services/common/websocketsMessage/WebSocketsMessageService.ts'
   import { usePermissions } from '@/composables/usePermissions.ts'
   import SearchInput from '@/components/shared/SearchInput.vue'
+  import notify from '@/services/notifications/NotificationService.ts'
 
   const { currentServer } = storeToRefs(serverInfoStore())
   const { hasPermissions } = usePermissions()
@@ -53,6 +54,7 @@
         role.value!.id,
         memberRole.serverMemberId
       )
+      notify.success(`Member ${memberRole.username?.trim()} removed from role ${role.value?.name}`)
       await table.value?.refresh()
     } catch (err) {}
   }

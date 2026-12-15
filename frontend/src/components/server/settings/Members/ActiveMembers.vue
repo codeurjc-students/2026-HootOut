@@ -17,6 +17,7 @@
   import SearchInput from '@/components/shared/SearchInput.vue'
   import { usePermissions } from '@/composables/usePermissions'
   import { userInfoStore } from '@/stores/userInfo'
+  import notify from '@/services/notifications/NotificationService'
 
   const { currentServer } = storeToRefs(serverInfoStore())
   const { user } = storeToRefs(userInfoStore())
@@ -49,8 +50,10 @@
   async function kickMemberFromServer(member: ServerMember) {
     try {
       await ChatServerService.kickMemberFromServer(currentServer.value!.id, member)
+      notify.success(`Kicked member ${member.username.trim()} from the server`)
       await table.value?.refresh()
     } catch {
+      notify.error(`Error kicking the member ${member.username.trim()} from the server`)
       // The member stays in the table: the backend rejected the kick (e.g. not enough permissions)
     }
   }

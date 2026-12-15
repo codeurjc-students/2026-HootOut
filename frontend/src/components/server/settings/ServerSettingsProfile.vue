@@ -5,6 +5,7 @@
   import ChatServerService from '@/services/chatServer/ChatServerService'
   import { dateTimeMapper, getValidationErrors, isValidPicture } from '@/services/common/utils'
   import MediaFileService from '@/services/mediaFile/MediaFileService'
+  import notify from '@/services/notifications/NotificationService'
   import { serverInfoStore } from '@/stores/serverInfo'
   import { ApiError, ServerPermissionType, ValidationError, type UploadFileResponse } from '@/types'
   import { storeToRefs } from 'pinia'
@@ -60,6 +61,7 @@
         profilePictureId: form.profilePictureId || undefined,
       })
       serverInfo.updateServerProfile(updated)
+      notify.success(`Updated server ${form.name.trim()}`)
       cleanForm()
     } catch (err) {
       error.value =

@@ -5,6 +5,7 @@
   import { ApiError, ValidationError, type ChatServer, type UploadFileResponse } from '@/types'
   import { computed, reactive, ref } from 'vue'
   import RoundedProfilePicture from '../shared/filePreview/RoundedProfilePicture.vue'
+  import notify from '@/services/notifications/NotificationService.ts'
 
   defineExpose({
     cleanForm,
@@ -40,6 +41,7 @@
         description: form.description,
         profilePictureId: form.profilePictureId.length > 0 ? form.profilePictureId : undefined,
       })
+      notify.success(`Created server ${newServer.name.trim()}`)
       cleanForm()
       emit('success', newServer)
     } catch (err) {

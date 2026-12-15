@@ -2,6 +2,7 @@
   import GoBackLink from '@/components/shared/GoBackLink.vue'
   import { usePermissions } from '@/composables/usePermissions'
   import { dateTimeMapper, getValidationErrors } from '@/services/common/utils'
+  import notify from '@/services/notifications/NotificationService'
   import PermissionsService from '@/services/permissions/PermissionsService'
   import { serverInfoStore } from '@/stores/serverInfo'
   import {
@@ -55,6 +56,7 @@
         currentServer.value!.id,
         role.value.id
       )
+      notify.success(`Updated role ${form.name.trim()}`)
       form.name = updatedRole.name
       role.value = updatedRole
     } catch (err) {
@@ -78,6 +80,7 @@
 
     try {
       const id = await PermissionsService.deleteServerRole(currentServer.value?.id, role.value?.id)
+      notify.success(`Deleted role ${form.name.trim()}`)
       router.push({ name: 'serverRoles' })
     } catch (err) {
       error.value = errorMessage(err)

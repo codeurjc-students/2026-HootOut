@@ -22,6 +22,7 @@
   import UpdateServerEmojiForm from './UpdateServerEmojiForm.vue'
   import Modal from '@/components/shared/modal/Modal.vue'
   import CreateServerEmojiForm from './CreateServerEmojiForm.vue'
+  import notify from '@/services/notifications/NotificationService.ts'
 
   // A row of the table: the emoji is in data
   type EmojiRow = { data: ServerEmoji }
@@ -105,6 +106,7 @@
     deletingId.value = emoji.id
     try {
       await emojisStore.deleteEmoji(serverId, emoji.id)
+      notify.success(`Deleted emoji ${emoji.name.trim()}`)
       await refreshTable(serverId)
     } catch (err) {
       errors.value = [errorMessage(err)]

@@ -1,6 +1,7 @@
 <script setup lang="ts">
   import GoBackLink from '@/components/shared/GoBackLink.vue'
   import { usePermissions } from '@/composables/usePermissions'
+  import notify from '@/services/notifications/NotificationService'
   import PermissionsService from '@/services/permissions/PermissionsService'
   import { serverInfoStore } from '@/stores/serverInfo'
   import {
@@ -66,6 +67,8 @@
       currentServer.value?.id,
       role.value?.id
     )
+
+    notify.success(`Updated permissions saved`)
 
     await getServerPermissions()
   }

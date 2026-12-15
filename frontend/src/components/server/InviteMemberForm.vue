@@ -4,6 +4,7 @@
   import { ApiError, ValidationError, type ServerInvitation } from '@/types'
   import { computed, reactive, ref } from 'vue'
   import ValidationErrors from '../shared/ValidationErrors.vue'
+  import notify from '@/services/notifications/NotificationService.ts'
 
   const props = defineProps({
     server: Object,
@@ -35,6 +36,7 @@
         username: form.username,
         chatServerId: props.server?.id,
       })
+      notify.success(`Invited user ${form.username.trim()} to server ${props.server?.name}`)
       await cleanForm()
       emit('success', invitation)
     } catch (err) {

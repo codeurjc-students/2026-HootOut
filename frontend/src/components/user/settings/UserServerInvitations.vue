@@ -3,6 +3,7 @@
   import PaginatedTable from '@/components/shared/table/PaginatedTable.vue'
   import ChatServerService from '@/services/chatServer/ChatServerService'
   import { dateTimeMapper } from '@/services/common/utils'
+  import notify from '@/services/notifications/NotificationService'
   import {
     InvitationStatus,
     type PageRequest,
@@ -22,7 +23,10 @@
   // Ids of the invitations being updated, to disable their buttons and ignore double clicks
   const updating = ref(new Set<string>())
 
-  async function updateInvitation(invitation: { id: string }, status: InvitationStatus) {
+  async function updateInvitation(
+    invitation: { id: string; serverName: any },
+    status: InvitationStatus
+  ) {
     if (updating.value.has(invitation.id)) return
 
     updating.value.add(invitation.id)
@@ -30,22 +34,26 @@
       await ChatServerService.updateServerInvitation({ id: invitation.id, status })
 
       if (status == InvitationStatus.Accepted) {
+        notify.success(`Accepted server ${invitation.serverName?.value?.trim()} invitation`)
         // Reloads the app so the new server appears in the server list
         router.go(0)
       } else {
         // Reloads the current page with the table's own loading state and error handling
+        notify.success(`Rejected server ${invitation.serverName?.value?.trim()} invitation`)
         await table.value?.refresh()
       }
     } catch (err) {
-      // TODO: show the error to the user. The invitation stays as it was.
+      notify.error(`Error updating server ${invitation.serverName?.value?.trim()} invitation`)
     } finally {
       updating.value.delete(invitation.id)
     }
   }
 
   // ReceivedFriendRequests.vue
-  const acceptInvitation = (row: { id: string }) => updateInvitation(row, InvitationStatus.Accepted)
-  const rejectInvitation = (row: { id: string }) => updateInvitation(row, InvitationStatus.Rejected)
+  const acceptInvitation = (row: { id: string; serverName: any }) =>
+    updateInvitation(row, InvitationStatus.Accepted)
+  const rejectInvitation = (row: { id: string; serverName: any }) =>
+    updateInvitation(row, InvitationStatus.Rejected)
 </script>
 
 <template>

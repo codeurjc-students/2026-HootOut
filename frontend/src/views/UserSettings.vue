@@ -1,9 +1,10 @@
 <script setup lang="ts">
   import ChatSideBar from '@/components/chat/ChatSideBar.vue'
   import UserSettingsSections from '@/components/user/settings/UserSettingsSections.vue'
+  import wsMessageService from '@/services/common/websocketsMessage/WebSocketsMessageService'
   import { userInfoStore } from '@/stores/userInfo'
   import { storeToRefs } from 'pinia'
-  import { ref, watch } from 'vue'
+  import { onMounted, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
 
   const route = useRoute()
@@ -25,6 +26,14 @@
       immediate: true,
     }
   )
+
+  onMounted(async () => {
+    try {
+      await wsMessageService.tryReconnect()
+    } catch {
+      // The members are shown offline; the automatic reconnection keeps trying
+    }
+  })
 </script>
 
 <template>

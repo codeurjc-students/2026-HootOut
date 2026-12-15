@@ -3,6 +3,7 @@
   import PaginatedTable from '@/components/shared/table/PaginatedTable.vue'
   import { dateTimeMapper } from '@/services/common/utils'
   import FriendsService from '@/services/friendsService/FriendsService'
+  import notify from '@/services/notifications/NotificationService'
   import {
     InvitationStatus,
     InvitationStatusMapper,
@@ -21,7 +22,7 @@
   // Ids of the friend requests being revoked, to disable their button and ignore double clicks
   const revoking = ref(new Set<string>())
 
-  async function revokeFriendRequest(friendRequest: { id: string }) {
+  async function revokeFriendRequest(friendRequest: { id: string; username: any }) {
     if (revoking.value.has(friendRequest.id)) return
 
     revoking.value.add(friendRequest.id)
@@ -31,9 +32,11 @@
         status: InvitationStatus.Revoked,
       })
       // Reloads the current page with the table's own loading state and error handling
+      notify.success(`Revoked ${friendRequest.username?.value} friend invitation`)
       await table.value?.refresh()
     } catch (err) {
       // TODO: show the error to the user. The friend request stays as it was.
+      notify.error(`Error revoking ${friendRequest.username?.value} friend invitation`)
     } finally {
       revoking.value.delete(friendRequest.id)
     }

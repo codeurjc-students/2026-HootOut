@@ -1,6 +1,7 @@
 <script setup lang="ts">
   import { getValidationErrors } from '@/services/common/utils'
   import MediaFileService from '@/services/mediaFile/MediaFileService'
+  import notify from '@/services/notifications/NotificationService'
   import {
     EMOJI_FILE_ACCEPT,
     emojiFileError,
@@ -61,6 +62,7 @@
 
     try {
       const newEmoji = await emojisStore.createEmoji(props.server!.id, form.name, form.mediaFileId)
+      notify.success(`Uploaded emoji ${newEmoji.name.trim()}`)
       cleanForm()
       emit('success', newEmoji)
     } catch (err) {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import { getValidationErrors } from '@/services/common/utils'
+  import notify from '@/services/notifications/NotificationService'
   import { serverStickersStore } from '@/stores/serverStickers'
   import { ApiError, ValidationError, type ChatServer, type ServerSticker } from '@/types'
   import { computed, reactive, ref, watch } from 'vue'
@@ -48,6 +49,7 @@
         props.sticker.id,
         form.name.trim()
       )
+      notify.success(`Updated sticker ${updatedSticker.name.trim()}`)
       form.name = ''
       emit('success', updatedSticker)
     } catch (err) {

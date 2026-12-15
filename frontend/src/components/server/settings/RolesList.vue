@@ -20,6 +20,7 @@
   import CreateRoleForm from './roles/CreateRoleForm.vue'
   import { usePermissions } from '@/composables/usePermissions.ts'
   import SearchInput from '@/components/shared/SearchInput.vue'
+  import notify from '@/services/notifications/NotificationService.ts'
 
   const { currentServer } = storeToRefs(serverInfoStore())
   const { hasPermissions } = usePermissions()
@@ -50,6 +51,7 @@
   async function deleteRole(role: ServerRole): Promise<void> {
     try {
       await PermissionsService.deleteServerRole(currentServer.value!.id, role.id)
+      notify.success(`Deleted role ${role.name.trim()}`)
       await table.value?.getFirstPage()
     } catch (err) {}
   }
@@ -107,7 +109,7 @@
                 row.data.type == ServerRoleType.Custom &&
                 hasPermissions(ServerPermissionType.DeleteRoles)
               "
-              class="button-action py-1!"
+              class="button-action button-action-danger py-1!"
               @click="async () => await deleteRole(row.data)"
             >
               Delete
