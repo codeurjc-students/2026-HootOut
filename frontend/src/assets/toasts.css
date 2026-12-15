@@ -1,0 +1,54 @@
+.hootout-toaster[data-sonner-toaster][data-sonner-theme='dark'] {
+  /* Can't reuse the app's --border-radius here: the library redefines that same name */
+  --border-radius: 0.4rem;
+  --width: 22rem;
+
+  --normal-bg: rgb(var(--color-background-soft));
+  --normal-bg-hover: rgb(var(--color-background-light));
+  --normal-border: rgb(var(--color-border));
+  --normal-border-hover: rgb(var(--color-border-hover));
+  --normal-text: rgb(var(--color-text));
+
+  /* Same dark background for every type: only the border and the text change */
+  --success-bg: rgb(var(--color-background-soft));
+  --success-border: rgba(var(--color-green), 0.6);
+  --success-text: rgb(var(--color-green));
+
+  --error-bg: rgb(var(--color-background-soft));
+  --error-border: rgba(var(--color-warning-soft), 0.8);
+  --error-text: rgb(var(--color-warning-light));
+
+  --info-bg: rgb(var(--color-background-soft));
+  --info-border: rgb(var(--color-border));
+  --info-text: rgb(var(--color-heading));
+
+  --warning-bg: rgb(var(--color-background-soft));
+  --warning-border: rgba(234, 179, 8, 0.6);
+  --warning-text: rgb(250, 204, 21);
+
+  font-family: inherit;
+}
+
+.hootout-toaster[data-sonner-toaster] [data-sonner-toast][data-styled='true'] {
+  font-size: 14px;
+  box-shadow: 0 4px 12px rgba(var(--c-divider-dark-3), 0.6);
+}
+
+.hootout-toaster[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-title] {
+  font-weight: 500;
+}
+
+.hootout-toaster[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-description] {
+  color: rgb(var(--color-text));
+}
+
+/* The close button keeps the type's colors, like the rest of the toast */
+.hootout-toaster[data-sonner-toaster] [data-sonner-toast] [data-close-button] {
+  background: rgb(var(--color-background-soft));
+  border-color: rgb(var(--color-border));
+  color: rgb(var(--color-text));
+}
+
+.hootout-toaster[data-sonner-toaster] [data-sonner-toast] [data-close-button]:hover {
+  background: rgb(var(--color-background-light));
+}

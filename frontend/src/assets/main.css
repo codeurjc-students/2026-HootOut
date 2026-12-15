@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './base.css';
+@import './toasts.css';
 
 *,
 *::before,

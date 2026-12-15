@@ -5,6 +5,7 @@
   import HomeLayout from '@/components/layouts/HomeLayout.vue'
   import { computed } from 'vue'
   import { useSingleMedia } from '@/composables/useSingleMedia.ts'
+  import { Toaster } from 'vue-sonner'
 
   const layouts = {
     MainLayout,
@@ -28,4 +29,19 @@
       <component :is="Component" :key="$route.fullPath" />
     </RouterView>
   </component>
+
+  <!-- Toasts of the whole app. Shown with notify (services/notifications/NotificationService) -->
+  <Toaster
+    class="hootout-toaster"
+    theme="dark"
+    position="top-right"
+    :offset="{ top: 'calc(var(--navbar-height) + 0.75rem)', right: '1rem' }"
+    :mobile-offset="{ top: 'calc(var(--navbar-height) + 0.5rem)' }"
+    :duration="4000"
+    :visible-toasts="4"
+    rich-colors
+    close-button
+    closeButtonPosition="top-right"
+    container-aria-label="Notifications"
+  />
 </template>
