@@ -33,6 +33,14 @@ import {
   setRolePermissions,
 } from './Common.js'
 import {
+  chooseServerPicture,
+  nameInput as profileNameInput,
+  openServerProfile,
+  profileForm,
+  serverButton,
+  submitServerProfile,
+} from '../serverProfile/Common.js'
+import {
   emojiNames,
   openServerEmojis,
   openUploadButton,
@@ -434,6 +442,54 @@ test.describe('each permission alone', () => {
 
     await gotoAndWaitForData(owner, rolesUrl(server))
     await expect(tableRow(owner, role.name)).toHaveCount(1)
+  })
+
+  test('ModifyServer: can change the name and the picture of the server', async ({
+    page: owner,
+    secondPage: member,
+    secondAccount,
+  }) => {
+    const { server, channel } = await setupChannelWithTwoUsers(
+      owner,
+      member,
+      secondAccount.username
+    )
+    await giveOnlyPermissions(owner, server, secondAccount.username, ['ModifyServer'])
+
+    await expectVisibleActions(member, server, channel, { ...NO_ACTIONS, editServerProfile: true })
+
+    await openServerProfile(member, server)
+    const newName = uniqueName('by-member')
+    await profileNameInput(member).fill(newName)
+    await chooseServerPicture(member)
+    expect((await submitServerProfile(member, server)).status()).toBe(200)
+
+    // The owner sees the new name and picture
+    await openServerProfile(owner, server)
+    await expect(profileNameInput(owner)).toHaveValue(newName)
+    await expect(serverButton(owner, server)).toHaveAttribute('aria-label', newName)
+    await expect(serverButton(owner, server).locator('img')).toBeVisible()
+  })
+
+  test('without ModifyServer the profile of the server is read only', async ({
+    page: owner,
+    secondPage: member,
+    secondAccount,
+  }) => {
+    const { server } = await setupChannelWithTwoUsers(owner, member, secondAccount.username)
+    // Every permission except ModifyServer
+    await giveOnlyPermissions(
+      owner,
+      server,
+      secondAccount.username,
+      ALL_PERMISSIONS.filter((p) => p !== 'ModifyServer')
+    )
+
+    await openServerProfile(member, server)
+    await expect(member.getByText(server.name, { exact: true }).first()).toBeVisible()
+    await expect(profileForm(member)).toHaveCount(0)
+    await expect(profileNameInput(member)).toHaveCount(0)
+    await expect(member.locator('#server-picture-input')).toHaveCount(0)
   })
 
   test('ManageEmojis: sees the emojis section and can upload, rename and delete emojis', async ({

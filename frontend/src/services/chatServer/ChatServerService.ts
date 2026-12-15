@@ -17,7 +17,7 @@ const ChatServerService = {
     return await post('chatServers', request)
   },
 
-  updateChatServerService: async function (
+  updateChatServer: async function (
     serverId: string,
     request: UpdateChatServerRequest
   ): Promise<ChatServer> {

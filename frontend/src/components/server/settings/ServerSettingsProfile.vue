@@ -55,7 +55,7 @@
     submitting.value = true
 
     try {
-      const updated = await ChatServerService.updateChatServerService(server.id, {
+      const updated = await ChatServerService.updateChatServer(server.id, {
         name: form.name.trim(),
         profilePictureId: form.profilePictureId || undefined,
       })

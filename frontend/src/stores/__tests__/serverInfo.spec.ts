@@ -272,6 +272,56 @@ describe('serverInfoStore', () => {
     })
   })
 
+  describe('updateServerProfile', () => {
+    const picture = { mediaFileId: 'f1', fileName: 'owl.png', url: 'https://media.test/owl.png' }
+
+    it('shows the new name and picture in the open server and in the server list', async () => {
+      const store = await storeWithServer()
+      store.addChatServer({ id: 's1', name: 'My Server' } as ChatServer)
+      store.addChatServer({ id: 's2', name: 'Other' } as ChatServer)
+
+      store.updateServerProfile({
+        id: 's1',
+        name: 'Renamed',
+        profilePicture: picture,
+        channels: [],
+        createdAt: '',
+        modifiedAt: '2026-12-15T10:00:00Z',
+      })
+
+      expect(store.currentServer?.name).toBe('Renamed')
+      expect(store.currentServer?.profilePicture).toEqual(picture)
+      expect(store.currentServer?.modifiedAt).toBe('2026-12-15T10:00:00Z')
+      expect(store.servers.map((s) => s.name)).toEqual(['Renamed', 'Other'])
+      expect(store.servers[0]!.profilePicture).toEqual(picture)
+      expect(store.servers[1]!.profilePicture).toBeUndefined()
+    })
+
+    it('keeps the channels of the open server (the response is not used for them)', async () => {
+      const store = await storeWithServer([general, random], 'general')
+
+      store.updateServerProfile({
+        id: 's1',
+        name: 'Renamed',
+        channels: [],
+      } as unknown as ChatServer)
+
+      expect(store.currentServer?.channels).toEqual([general, random])
+      expect(store.channels).toEqual([general, random])
+      expect(store.currentChatChannel?.id).toBe('general')
+    })
+
+    it('does not touch the open server when another server changes', async () => {
+      const store = await storeWithServer()
+      store.addChatServer({ id: 's2', name: 'Other' } as ChatServer)
+
+      store.updateServerProfile({ id: 's2', name: 'Other renamed' } as ChatServer)
+
+      expect(store.currentServer?.name).toBe('My Server')
+      expect(store.servers[0]!.name).toBe('Other renamed')
+    })
+  })
+
   describe('setCurrentServer', () => {
     it('loads the server and shows its channels with none open', async () => {
       serverService.getServerById.mockResolvedValueOnce({ id: 's1', channels: [general, random] })
