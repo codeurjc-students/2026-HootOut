@@ -10,7 +10,7 @@ import { ALL_PERMISSIONS, setPermissions } from '@/test-utils/permissions'
 // ---------- mocks ----------
 
 const mocks = vi.hoisted(() => ({
-  serverService: { updateServer: vi.fn() },
+  serverService: { updateChatServer: vi.fn() },
   mediaFileService: { uploadFile: vi.fn() },
 }))
 vi.mock('@/services/chatServer/ChatServerService', () => ({ default: mocks.serverService }))
@@ -241,11 +241,11 @@ describe('ServerSettingsProfile.vue', () => {
       await flushPromises()
 
       expect(submitButton(wrapper).element.disabled).toBe(true)
-      expect(serverService.updateServer).not.toHaveBeenCalled()
+      expect(serverService.updateChatServer).not.toHaveBeenCalled()
     })
 
     it('saves the trimmed name without a picture and shows it everywhere', async () => {
-      serverService.updateServer.mockResolvedValueOnce({ ...server, name: 'New name' })
+      serverService.updateChatServer.mockResolvedValueOnce({ ...server, name: 'New name' })
       const wrapper = await mountEditable()
       serverInfoStore().addChatServer({ ...server })
 
@@ -253,7 +253,7 @@ describe('ServerSettingsProfile.vue', () => {
       await wrapper.find('form').trigger('submit')
       await flushPromises()
 
-      expect(serverService.updateServer).toHaveBeenCalledExactlyOnceWith('s1', {
+      expect(serverService.updateChatServer).toHaveBeenCalledExactlyOnceWith('s1', {
         name: 'New name',
         profilePictureId: undefined,
       })
@@ -270,7 +270,7 @@ describe('ServerSettingsProfile.vue', () => {
         fileName: 'owl.png',
         url: 'https://media.test/signed-owl.png',
       }
-      serverService.updateServer.mockResolvedValueOnce({ ...server, profilePicture: picture })
+      serverService.updateChatServer.mockResolvedValueOnce({ ...server, profilePicture: picture })
       const wrapper = await mountEditable()
 
       await selectFile(wrapper)
@@ -282,7 +282,7 @@ describe('ServerSettingsProfile.vue', () => {
       await wrapper.find('form').trigger('submit')
       await flushPromises()
 
-      expect(serverService.updateServer).toHaveBeenCalledExactlyOnceWith('s1', {
+      expect(serverService.updateChatServer).toHaveBeenCalledExactlyOnceWith('s1', {
         name: 'My Server',
         profilePictureId: 'file-1',
       })
@@ -340,11 +340,11 @@ describe('ServerSettingsProfile.vue', () => {
       expect(nameInput(wrapper).element.value).toBe('My Server')
       expect(wrapper.find('img').exists()).toBe(false)
       expect(submitButton(wrapper).exists()).toBe(false)
-      expect(serverService.updateServer).not.toHaveBeenCalled()
+      expect(serverService.updateChatServer).not.toHaveBeenCalled()
     })
 
     it('shows the errors of each field when the server rejects the request', async () => {
-      serverService.updateServer.mockRejectedValueOnce(
+      serverService.updateChatServer.mockRejectedValueOnce(
         new ValidationError(
           [
             {
@@ -379,7 +379,7 @@ describe('ServerSettingsProfile.vue', () => {
       ['a server error', new ApiError(500, 'boom'), 'Something went wrong. Please try again.'],
       ['a network error', new Error('network'), 'Something went wrong. Please try again.'],
     ])('shows a general error after %s', async (_, error, message) => {
-      serverService.updateServer.mockRejectedValueOnce(error)
+      serverService.updateChatServer.mockRejectedValueOnce(error)
       const wrapper = await mountEditable()
 
       await nameInput(wrapper).setValue('New name')
@@ -393,7 +393,7 @@ describe('ServerSettingsProfile.vue', () => {
 
     it('disables the form while saving', async () => {
       let resolve!: (value: ChatServer) => void
-      serverService.updateServer.mockReturnValueOnce(new Promise((r) => (resolve = r)))
+      serverService.updateChatServer.mockReturnValueOnce(new Promise((r) => (resolve = r)))
       const wrapper = await mountEditable()
 
       await nameInput(wrapper).setValue('New name')
@@ -402,7 +402,7 @@ describe('ServerSettingsProfile.vue', () => {
 
       expect(submitButton(wrapper).element.disabled).toBe(true)
       expect(nameInput(wrapper).element.disabled).toBe(true)
-      expect(serverService.updateServer).toHaveBeenCalledOnce()
+      expect(serverService.updateChatServer).toHaveBeenCalledOnce()
 
       resolve({ ...server, name: 'New name' })
       await flushPromises()
