@@ -18,7 +18,7 @@ export const serverButton = (page: Page, server: Server) =>
 /** Opens the profile of the server and waits until the page has its data */
 export async function openServerProfile(page: Page, server: Server): Promise<void> {
   await gotoAndWaitForData(page, profileUrl(server))
-  await expect(page.getByText('Server Name:', { exact: true })).toBeVisible()
+  await expect(page.getByText(/^Server Name:( \*)?$/)).toBeVisible()
 }
 
 /** Chooses the picture of the server and waits until it is uploaded */

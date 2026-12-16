@@ -299,7 +299,7 @@ export async function expectVisibleActions(
 
   // Everyone sees the profile of the server, only ModifyServer can change it
   await gotoAndWaitForData(page, `${settingsUrl(server)}/profile`)
-  await expect(page.getByText('Server Name:', { exact: true })).toBeVisible()
+  await expect(page.getByText(/^Server Name:( \*)?$/)).toBeVisible()
   await visible(
     page.locator('#server-profile-form'),
     expected.editServerProfile,
