@@ -107,10 +107,12 @@ namespace HootOut.PostgreSQL.Repositories.ChatServers
                 INNER JOIN "HootOut"."UserInfo" u
                     ON m."InvitedBy" = u."Id"
                 INNER JOIN "HootOut"."ChatServer" s 
-                    ON s."Id" = m."ChatServerId"
+                    ON s."Id" = m."ChatServerId" AND s."Deleted" = FALSE
                 """;
 
-            var invitationsWhere = """ WHERE m."UserId" = @UserId AND m."Status" = @Pending """;
+            var search = request.Search != null ? """ AND s."Name" ILIKE '%' || @Search || '%' """ : "";
+
+            var invitationsWhere = $""" WHERE m."UserId" = @UserId AND m."Status" = @Pending {search}""";
 
             var sql = $"""
                 SELECT 
@@ -131,12 +133,13 @@ namespace HootOut.PostgreSQL.Repositories.ChatServers
                     SELECT COUNT(*)
                     {invitationsFrom}
                     {invitationsWhere};
-                """;
+                """; 
 
             using var multi = await conn.QueryMultipleAsync(new CommandDefinition(sql, new
             {
                 UserId = userId,
                 Pending = InvitationStatus.Pending,
+                Search = request.Search,
                 request.Next,
                 Take = request.Size + 1,
             }, cancellationToken: ct));

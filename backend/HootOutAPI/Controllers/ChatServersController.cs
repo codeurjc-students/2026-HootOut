@@ -86,7 +86,7 @@ namespace HootOut.HootOutAPI.Controllers
         }
 
         [HttpGet("invitations")]
-        public async Task<ActionResult<PageResult<ServerInvitationDto>>> GetUserServerInvitations([FromQuery] string? sortBy, [FromQuery] Guid? next, [FromQuery] bool descending, [FromQuery] int? pageSize, CancellationToken ct)
+        public async Task<ActionResult<PageResult<ServerInvitationDto>>> GetUserServerInvitations([FromQuery] string? sortBy, [FromQuery] Guid? next, [FromQuery] bool descending, [FromQuery] int? pageSize, [FromQuery] string? search, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
             if (userId is null)
@@ -97,7 +97,8 @@ namespace HootOut.HootOutAPI.Controllers
                 Next = next,
                 Descending = descending,
                 PageSize = pageSize ?? 10,
-                SortBy = sortBy
+                SortBy = sortBy,
+                Search = search
             };
 
             return await CommandLaunchHelper.LaunchAsync(

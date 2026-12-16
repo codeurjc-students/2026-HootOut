@@ -16,9 +16,17 @@
 
   const table = ref<InstanceType<typeof PaginatedTable> | null>(null)
   const router = useRouter()
+  const serverName = ref<string | undefined>()
 
   async function getUserInvitations(request: PageRequest): Promise<PageResult<ServerInvitation>> {
+    request.search = serverName.value
     return await ChatServerService.getUserServerInvitations(request)
+  }
+
+  async function searchByServerName(event: InputEvent) {
+    if (!(event.currentTarget instanceof HTMLInputElement)) return
+    serverName.value = event?.currentTarget?.value
+    await table.value?.getFirstPage()
   }
 
   // Ids of the invitations being updated, to disable their buttons and ignore double clicks
@@ -64,6 +72,13 @@
     </GoBackLink>
     <h1 class="mb-4 hidden text-2xl md:block">Server Invitations:</h1>
 
+    <SearchInput
+      class="px-2 py-2"
+      label="Search Invitations:"
+      :value="serverName"
+      @input="searchByServerName"
+      placeholder="Server Name"
+    />
     <div class="h-[80%] max-h-[80%]">
       <PaginatedTable
         :headers="[
