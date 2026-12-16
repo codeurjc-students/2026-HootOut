@@ -14,9 +14,9 @@
   --success-border: rgba(var(--color-green), 0.6);
   --success-text: rgb(var(--color-green));
 
-  --error-bg: rgb(var(--color-background-soft));
-  --error-border: rgba(var(--color-warning-soft), 0.8);
-  --error-text: rgb(var(--color-warning-light));
+  --error-bg: rgb(var(--color-warning-soft));
+  --error-border: rgba(var(--color-warning-light), 0.8);
+  --error-text: rgb(var(--color-text));
 
   --info-bg: rgb(var(--color-background-soft));
   --info-border: rgb(var(--color-border));

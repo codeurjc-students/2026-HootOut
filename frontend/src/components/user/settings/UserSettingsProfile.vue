@@ -105,7 +105,7 @@
       User Profile:
     </GoBackLink>
     <h1 class="mt-2 ml-2 hidden text-2xl font-semibold md:block">User Profile:</h1>
-    <div class="flex flex-col px-4 py-2 text-lg md:p-4" v-if="user">
+    <div class="flex flex-col px-4 py-2 text-lg md:p-4 xl:max-w-[720px]" v-if="user">
       <div class="flex flex-col py-2 border-bottom-1">
         <div class="font-semibold">User Profile Picture:</div>
         <RoundedProfilePicture

@@ -96,15 +96,16 @@
       Role Settings:
     </GoBackLink>
     <h1 class="mt-2 ml-2 hidden text-2xl font-semibold md:block">Role Settings:</h1>
-    <div class="flex flex-col px-2 text-lg md:p-4" v-if="role">
+
+    <div class="flex flex-col px-2 text-lg md:p-4 xl:max-w-[720px]" v-if="role">
       <p v-if="error" class="custom-form-error" role="alert">{{ error }}</p>
       <form class="custom-form" id="update-role-form" novalidate @submit.prevent="onSubmit">
-        <div class="custom-form-row">
+        <div class="custom-form-row border-bottom-1">
           <div class="custom-form-label-wrapper">
-            <label for="update-role-name">Role Name *</label>
+            <label for="update-role-name">Role Name: * </label>
           </div>
           <div
-            class="custom-form-input-wrapper"
+            class="custom-form-input-wrapper mb-2"
             v-if="canEditRole && hasPermissions(ServerPermissionType.ModifyRoles)"
           >
             <input
@@ -119,7 +120,7 @@
               autocomplete="off"
             />
           </div>
-          <div class="font-semibold" v-else>
+          <div class="mb-2" v-else>
             {{ role.name }}
           </div>
 
@@ -127,9 +128,9 @@
             {{ err }}
           </p>
         </div>
-        <div class="pointer relative py-2" v-if="role.type">
+        <div class="pointer relative py-2 border-bottom-1" v-if="role.type">
           <div class="font-semibold">Role Type:</div>
-          <div v-tooltip:bottom="'Only Custom roles can be modified'">
+          <div class="w-fit" v-tooltip:bottom="'Only Custom roles can be modified'">
             {{ ServerRoleTypeMapper(role.type) }}
           </div>
         </div>
@@ -142,24 +143,26 @@
           <div>{{ dateTimeMapper(role.modifiedAt) }}</div>
         </div>
 
-        <button
-          v-if="canEditRole && hasPermissions(ServerPermissionType.ModifyRoles)"
-          class="button-action"
-          type="submit"
-          :disabled="!canSubmit"
-        >
-          Update Role
-        </button>
+        <div class="flex flex-col md:flex-row md:gap-4">
+          <button
+            v-if="canEditRole && hasPermissions(ServerPermissionType.ModifyRoles)"
+            class="button-action mt-4"
+            type="submit"
+            :disabled="!canSubmit"
+          >
+            Update Role
+          </button>
 
-        <button
-          v-if="canEditRole && hasPermissions(ServerPermissionType.DeleteRoles)"
-          class="button-action button-action-danger"
-          type="button"
-          :disabled="!canDelete"
-          @click="deleteRole"
-        >
-          Delete Role
-        </button>
+          <button
+            v-if="canEditRole && hasPermissions(ServerPermissionType.DeleteRoles)"
+            class="button-action button-action-danger mt-4"
+            type="button"
+            :disabled="!canDelete"
+            @click="deleteRole"
+          >
+            Delete Role
+          </button>
+        </div>
       </form>
     </div>
   </div>

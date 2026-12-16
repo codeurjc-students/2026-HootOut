@@ -28,25 +28,31 @@
   async function getServerPermissions() {
     if (!currentServer.value || !role.value) return
 
-    await serverInfo.getCurrentServerPermissions()
+    try {
+      await serverInfo.getCurrentServerPermissions()
 
-    const rolePermissions = await PermissionsService.getRolePermissions(
-      currentServer.value.id,
-      role.value.id
-    )
+      const rolePermissions = await PermissionsService.getRolePermissions(
+        currentServer.value.id,
+        role.value.id
+      )
 
-    const allPermissions = Object.values(ServerPermissionType).filter((v) => typeof v === 'number')
+      const allPermissions = Object.values(ServerPermissionType).filter(
+        (v) => typeof v === 'number'
+      )
 
-    permissionsToEdit.value = []
+      permissionsToEdit.value = []
 
-    allPermissions.forEach((permission) => {
-      if (permission == ServerPermissionType.Undefined) return
-      permissionsToEdit.value!.push({
-        value: permission,
-        enabled: rolePermissions.includes(permission),
-        disabled: !serverPermissions.value.includes(permission),
+      allPermissions.forEach((permission) => {
+        if (permission == ServerPermissionType.Undefined) return
+        permissionsToEdit.value!.push({
+          value: permission,
+          enabled: rolePermissions.includes(permission),
+          disabled: !serverPermissions.value.includes(permission),
+        })
       })
-    })
+    } catch (err) {
+      notify.error(`Error getting the permissions from the server`)
+    }
   }
 
   async function updatePermissions() {
@@ -62,13 +68,16 @@
       canEditPermissions?.filter((x) => !x.enabled).map((x) => x.value as ServerPermissionType) ??
       []
 
-    await PermissionsService.updateRolePermissions(
-      { addPermissions, removePermissions },
-      currentServer.value?.id,
-      role.value?.id
-    )
-
-    notify.success(`Updated permissions saved`)
+    try {
+      await PermissionsService.updateRolePermissions(
+        { addPermissions, removePermissions },
+        currentServer.value?.id,
+        role.value?.id
+      )
+      notify.success(`Updated permissions saved`)
+    } catch (err) {
+      notify.error(`Error updating permissions`)
+    }
 
     await getServerPermissions()
   }
@@ -84,7 +93,10 @@
       class="mt-2 flex flex-1 flex-col overflow-y-auto rounded-xl border-1 background-primary p-2 text-lg md:h-[80%] md:p-4"
       v-if="role && hasPermissions(ServerPermissionType.ModifyRoles)"
     >
-      <div v-for="permission in permissionsToEdit" class="flex justify-between p-4 border-bottom-1">
+      <div
+        v-for="permission in permissionsToEdit"
+        class="flex justify-between p-4 border-bottom-1 hover:background-light"
+      >
         <div>
           {{ ServerPermissionTypeMapper(permission.value) }}
         </div>

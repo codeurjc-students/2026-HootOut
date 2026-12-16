@@ -129,8 +129,8 @@
     <!-- With ModifyServer: the name and the picture can be changed -->
     <form
       v-if="currentServer && canModify"
-      id="server-profile-form"
-      class="flex flex-col p-2 text-lg md:p-4"
+      id="server-profile-form "
+      class="flex flex-col p-2 text-lg md:p-4 xl:max-w-[720px]"
       novalidate
       @submit.prevent="onSubmit"
     >
