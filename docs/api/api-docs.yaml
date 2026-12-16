@@ -253,12 +253,36 @@ paths:
               schema:
                 type: string
                 format: uuid
-  /api/v1/ChatMessages/channelMessages:
+  '/api/v1/ChatConversations/direct/{id}':
+    get:
+      tags:
+        - ChatConversations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/DirectConversationDto'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DirectConversationDto'
+            text/json:
+              schema:
+                $ref: '#/components/schemas/DirectConversationDto'
+  /api/v1/ChatMessages:
     get:
       tags:
         - ChatMessages
       parameters:
-        - name: channelId
+        - name: chatConversationId
           in: query
           schema:
             type: string
@@ -309,6 +333,10 @@ paths:
           schema:
             type: integer
             format: int32
+        - name: Search
+          in: query
+          schema:
+            type: string
         - name: Size
           in: query
           schema:
@@ -355,35 +383,28 @@ paths:
             text/json:
               schema:
                 $ref: '#/components/schemas/ChatServerDto'
-  '/api/v1/ChatServers/{id}/invitations':
-    get:
+  '/api/v1/ChatServers/{serverId}':
+    put:
       tags:
         - ChatServers
       parameters:
-        - name: id
+        - name: serverId
           in: path
           required: true
           schema:
             type: string
             format: uuid
-        - name: sortBy
-          in: query
-          schema:
-            type: string
-        - name: next
-          in: query
-          schema:
-            type: string
-            format: uuid
-        - name: descending
-          in: query
-          schema:
-            type: boolean
-        - name: pageSize
-          in: query
-          schema:
-            type: integer
-            format: int32
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateChatServerRequest'
+          text/json:
+            schema:
+              $ref: '#/components/schemas/UpdateChatServerRequest'
+          application/*+json:
+            schema:
+              $ref: '#/components/schemas/UpdateChatServerRequest'
       responses:
         '200':
           description: OK
@@ -397,17 +418,62 @@ paths:
             text/json:
               schema:
                 $ref: '#/components/schemas/ChatServerDto'
+  '/api/v1/ChatServers/{serverId}/invitations':
+    get:
+      tags:
+        - ChatServers
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Next
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: SortBy
+          in: query
+          schema:
+            type: string
+        - name: Descending
+          in: query
+          schema:
+            type: boolean
+        - name: PageSize
+          in: query
+          schema:
+            type: integer
+            format: int32
+        - name: Search
+          in: query
+          schema:
+            type: string
+        - name: Size
+          in: query
+          schema:
+            type: integer
+            format: int32
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/ServerInvitationDtoPageResult'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerInvitationDtoPageResult'
+            text/json:
+              schema:
+                $ref: '#/components/schemas/ServerInvitationDtoPageResult'
   /api/v1/ChatServers/invitations:
     get:
       tags:
         - ChatServers
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
         - name: sortBy
           in: query
           schema:
@@ -432,13 +498,13 @@ paths:
           content:
             text/plain:
               schema:
-                $ref: '#/components/schemas/ChatServerDto'
+                $ref: '#/components/schemas/ServerInvitationDtoPageResult'
             application/json:
               schema:
-                $ref: '#/components/schemas/ChatServerDto'
+                $ref: '#/components/schemas/ServerInvitationDtoPageResult'
             text/json:
               schema:
-                $ref: '#/components/schemas/ChatServerDto'
+                $ref: '#/components/schemas/ServerInvitationDtoPageResult'
   /api/v1/ChatServers/invitation:
     post:
       tags:
@@ -474,7 +540,102 @@ paths:
       responses:
         '200':
           description: OK
-  '/api/v1/ChatServers/{id}/members':
+  '/api/v1/ChatServers/{serverId}/members':
+    get:
+      tags:
+        - ChatServers
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Next
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: SortBy
+          in: query
+          schema:
+            type: string
+        - name: Descending
+          in: query
+          schema:
+            type: boolean
+        - name: PageSize
+          in: query
+          schema:
+            type: integer
+            format: int32
+        - name: Search
+          in: query
+          schema:
+            type: string
+        - name: Size
+          in: query
+          schema:
+            type: integer
+            format: int32
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/ServerMemberDtoPageResult'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerMemberDtoPageResult'
+            text/json:
+              schema:
+                $ref: '#/components/schemas/ServerMemberDtoPageResult'
+  '/api/v1/ChatServers/{serverId}/members/{memberId}':
+    delete:
+      tags:
+        - ChatServers
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: memberId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+  '/api/v1/ChatServers/{id}/members/online':
+    get:
+      tags:
+        - ChatServers
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/OnlineServerMembersDto'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnlineServerMembersDto'
+            text/json:
+              schema:
+                $ref: '#/components/schemas/OnlineServerMembersDto'
+  '/api/v1/ChatServers/{id}/members/offline':
     get:
       tags:
         - ChatServers
@@ -569,6 +730,914 @@ paths:
             text/json:
               schema:
                 $ref: '#/components/schemas/UploadFileResponse'
+  /api/v1/Friends/requests/sent:
+    get:
+      tags:
+        - Friends
+      parameters:
+        - name: Next
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: SortBy
+          in: query
+          schema:
+            type: string
+        - name: Descending
+          in: query
+          schema:
+            type: boolean
+        - name: PageSize
+          in: query
+          schema:
+            type: integer
+            format: int32
+        - name: Search
+          in: query
+          schema:
+            type: string
+        - name: Size
+          in: query
+          schema:
+            type: integer
+            format: int32
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/FriendRequestDtoPageResult'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FriendRequestDtoPageResult'
+            text/json:
+              schema:
+                $ref: '#/components/schemas/FriendRequestDtoPageResult'
+  /api/v1/Friends/requests/received:
+    get:
+      tags:
+        - Friends
+      parameters:
+        - name: Next
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: SortBy
+          in: query
+          schema:
+            type: string
+        - name: Descending
+          in: query
+          schema:
+            type: boolean
+        - name: PageSize
+          in: query
+          schema:
+            type: integer
+            format: int32
+        - name: Search
+          in: query
+          schema:
+            type: string
+        - name: Size
+          in: query
+          schema:
+            type: integer
+            format: int32
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/FriendRequestDtoPageResult'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FriendRequestDtoPageResult'
+            text/json:
+              schema:
+                $ref: '#/components/schemas/FriendRequestDtoPageResult'
+  /api/v1/Friends/requests:
+    post:
+      tags:
+        - Friends
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendFriendRequest'
+          text/json:
+            schema:
+              $ref: '#/components/schemas/SendFriendRequest'
+          application/*+json:
+            schema:
+              $ref: '#/components/schemas/SendFriendRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/FriendRequestDto'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FriendRequestDto'
+            text/json:
+              schema:
+                $ref: '#/components/schemas/FriendRequestDto'
+    put:
+      tags:
+        - Friends
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateFriendRequest'
+          text/json:
+            schema:
+              $ref: '#/components/schemas/UpdateFriendRequest'
+          application/*+json:
+            schema:
+              $ref: '#/components/schemas/UpdateFriendRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/FriendRequestDto'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FriendRequestDto'
+            text/json:
+              schema:
+                $ref: '#/components/schemas/FriendRequestDto'
+  /api/v1/Friends:
+    get:
+      tags:
+        - Friends
+      parameters:
+        - name: Next
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: SortBy
+          in: query
+          schema:
+            type: string
+        - name: Descending
+          in: query
+          schema:
+            type: boolean
+        - name: PageSize
+          in: query
+          schema:
+            type: integer
+            format: int32
+        - name: Search
+          in: query
+          schema:
+            type: string
+        - name: Size
+          in: query
+          schema:
+            type: integer
+            format: int32
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/UserFriendResponsePageResult'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserFriendResponsePageResult'
+            text/json:
+              schema:
+                $ref: '#/components/schemas/UserFriendResponsePageResult'
+  '/api/v1/ServerEmoji/{serverId}/emojis':
+    get:
+      tags:
+        - ServerEmoji
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ServerEmojiDto'
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ServerEmojiDto'
+            text/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ServerEmojiDto'
+  '/api/v1/ServerEmoji/{serverId}/emoji':
+    post:
+      tags:
+        - ServerEmoji
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateServerEmojiRequest'
+          text/json:
+            schema:
+              $ref: '#/components/schemas/CreateServerEmojiRequest'
+          application/*+json:
+            schema:
+              $ref: '#/components/schemas/CreateServerEmojiRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/ServerEmojiDto'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerEmojiDto'
+            text/json:
+              schema:
+                $ref: '#/components/schemas/ServerEmojiDto'
+  '/api/v1/ServerEmoji/{serverId}/emoji/{emojiId}':
+    put:
+      tags:
+        - ServerEmoji
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: emojiId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateServerEmojiRequest'
+          text/json:
+            schema:
+              $ref: '#/components/schemas/UpdateServerEmojiRequest'
+          application/*+json:
+            schema:
+              $ref: '#/components/schemas/UpdateServerEmojiRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/ServerEmojiDto'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerEmojiDto'
+            text/json:
+              schema:
+                $ref: '#/components/schemas/ServerEmojiDto'
+    delete:
+      tags:
+        - ServerEmoji
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: emojiId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+  '/api/v1/ServerRole/{serverId}/role':
+    post:
+      tags:
+        - ServerRole
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRoleRequest'
+          text/json:
+            schema:
+              $ref: '#/components/schemas/CreateRoleRequest'
+          application/*+json:
+            schema:
+              $ref: '#/components/schemas/CreateRoleRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/ServerRoleDto'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerRoleDto'
+            text/json:
+              schema:
+                $ref: '#/components/schemas/ServerRoleDto'
+  '/api/v1/ServerRole/{serverId}/role/{roleId}':
+    put:
+      tags:
+        - ServerRole
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: roleId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRoleRequest'
+          text/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRoleRequest'
+          application/*+json:
+            schema:
+              $ref: '#/components/schemas/UpdateRoleRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/ServerRoleDto'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerRoleDto'
+            text/json:
+              schema:
+                $ref: '#/components/schemas/ServerRoleDto'
+    delete:
+      tags:
+        - ServerRole
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: roleId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+    get:
+      tags:
+        - ServerRole
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: roleId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/ServerRoleDto'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerRoleDto'
+            text/json:
+              schema:
+                $ref: '#/components/schemas/ServerRoleDto'
+  '/api/v1/ServerRole/{serverId}/roles':
+    get:
+      tags:
+        - ServerRole
+      parameters:
+        - name: Next
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: SortBy
+          in: query
+          schema:
+            type: string
+        - name: Descending
+          in: query
+          schema:
+            type: boolean
+        - name: PageSize
+          in: query
+          schema:
+            type: integer
+            format: int32
+        - name: Search
+          in: query
+          schema:
+            type: string
+        - name: Size
+          in: query
+          schema:
+            type: integer
+            format: int32
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/ServerRoleDtoPageResult'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerRoleDtoPageResult'
+            text/json:
+              schema:
+                $ref: '#/components/schemas/ServerRoleDtoPageResult'
+  '/api/v1/ServerRole/{serverId}/role/{roleId}/member':
+    post:
+      tags:
+        - ServerRole
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: roleId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddMemberToRoleRequest'
+          text/json:
+            schema:
+              $ref: '#/components/schemas/AddMemberToRoleRequest'
+          application/*+json:
+            schema:
+              $ref: '#/components/schemas/AddMemberToRoleRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/MemberRoleDto'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberRoleDto'
+            text/json:
+              schema:
+                $ref: '#/components/schemas/MemberRoleDto'
+  '/api/v1/ServerRole/{serverId}/role/{roleId}/members':
+    get:
+      tags:
+        - ServerRole
+      parameters:
+        - name: Next
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: SortBy
+          in: query
+          schema:
+            type: string
+        - name: Descending
+          in: query
+          schema:
+            type: boolean
+        - name: PageSize
+          in: query
+          schema:
+            type: integer
+            format: int32
+        - name: Search
+          in: query
+          schema:
+            type: string
+        - name: Size
+          in: query
+          schema:
+            type: integer
+            format: int32
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: roleId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/MemberRoleDtoPageResult'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberRoleDtoPageResult'
+            text/json:
+              schema:
+                $ref: '#/components/schemas/MemberRoleDtoPageResult'
+  '/api/v1/ServerRole/{serverId}/role/{roleId}/nonMembers':
+    get:
+      tags:
+        - ServerRole
+      parameters:
+        - name: Next
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: SortBy
+          in: query
+          schema:
+            type: string
+        - name: Descending
+          in: query
+          schema:
+            type: boolean
+        - name: PageSize
+          in: query
+          schema:
+            type: integer
+            format: int32
+        - name: Search
+          in: query
+          schema:
+            type: string
+        - name: Size
+          in: query
+          schema:
+            type: integer
+            format: int32
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: roleId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/ServerMemberDtoPageResult'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerMemberDtoPageResult'
+            text/json:
+              schema:
+                $ref: '#/components/schemas/ServerMemberDtoPageResult'
+  '/api/v1/ServerRole/{serverId}/role/{roleId}/member/{memberId}':
+    delete:
+      tags:
+        - ServerRole
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: roleId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: memberId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+  '/api/v1/ServerRole/{serverId}/role/{roleId}/permissions':
+    get:
+      tags:
+        - ServerRole
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: roleId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RolePermissionDto'
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RolePermissionDto'
+            text/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RolePermissionDto'
+    post:
+      tags:
+        - ServerRole
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: roleId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRolePermissionsRequest'
+          text/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRolePermissionsRequest'
+          application/*+json:
+            schema:
+              $ref: '#/components/schemas/UpdateRolePermissionsRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RolePermissionDto'
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RolePermissionDto'
+            text/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RolePermissionDto'
+  '/api/v1/ServerRole/{serverId}/permissions':
+    get:
+      tags:
+        - ServerRole
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ServerPermissionType'
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ServerPermissionType'
+            text/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ServerPermissionType'
+  '/api/v1/ServerSticker/{serverId}/stickers':
+    get:
+      tags:
+        - ServerSticker
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ServerStickerDto'
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ServerStickerDto'
+            text/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ServerStickerDto'
+  '/api/v1/ServerSticker/{serverId}/sticker':
+    post:
+      tags:
+        - ServerSticker
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateServerStickerRequest'
+          text/json:
+            schema:
+              $ref: '#/components/schemas/CreateServerStickerRequest'
+          application/*+json:
+            schema:
+              $ref: '#/components/schemas/CreateServerStickerRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/ServerStickerDto'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerStickerDto'
+            text/json:
+              schema:
+                $ref: '#/components/schemas/ServerStickerDto'
+  '/api/v1/ServerSticker/{serverId}/sticker/{stickerId}':
+    put:
+      tags:
+        - ServerSticker
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: stickerId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateServerStickerRequest'
+          text/json:
+            schema:
+              $ref: '#/components/schemas/UpdateServerStickerRequest'
+          application/*+json:
+            schema:
+              $ref: '#/components/schemas/UpdateServerStickerRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/ServerStickerDto'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerStickerDto'
+            text/json:
+              schema:
+                $ref: '#/components/schemas/ServerStickerDto'
+    delete:
+      tags:
+        - ServerSticker
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: stickerId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
   /api/v1/Users/me:
     get:
       tags:
@@ -586,8 +1655,43 @@ paths:
             text/json:
               schema:
                 $ref: '#/components/schemas/UserDto'
+  /api/v1/Users/profile/picture:
+    put:
+      tags:
+        - Users
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfilePictureRequest'
+          text/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfilePictureRequest'
+          application/*+json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfilePictureRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/PictureDto'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PictureDto'
+            text/json:
+              schema:
+                $ref: '#/components/schemas/PictureDto'
 components:
   schemas:
+    AddMemberToRoleRequest:
+      type: object
+      properties:
+        serverMemberId:
+          type: string
+          format: uuid
+      additionalProperties: false
     AuthRefreshRequest:
       type: object
       properties:
@@ -643,6 +1747,9 @@ components:
         chatServerId:
           type: string
           format: uuid
+        chatConversationId:
+          type: string
+          format: uuid
         name:
           type: string
           nullable: true
@@ -695,7 +1802,7 @@ components:
         content:
           type: string
           nullable: true
-        chatChannelId:
+        chatConversationId:
           type: string
           format: uuid
         attachments:
@@ -703,6 +1810,15 @@ components:
           items:
             $ref: '#/components/schemas/ChatMessageAttachmentDto'
           nullable: true
+        customEmojis:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomEmojiDto'
+          nullable: true
+        type:
+          $ref: '#/components/schemas/ChatMessageType'
+        sticker:
+          $ref: '#/components/schemas/MessageStickerDto'
       additionalProperties: false
     ChatMessageDtoPageResult:
       type: object
@@ -724,6 +1840,12 @@ components:
           format: int32
           nullable: true
       additionalProperties: false
+    ChatMessageType:
+      enum:
+        - 10
+        - 20
+      type: integer
+      format: int32
     ChatServerDto:
       type: object
       properties:
@@ -744,6 +1866,8 @@ components:
           items:
             $ref: '#/components/schemas/ChatChannelDto'
           nullable: true
+        profilePicture:
+          $ref: '#/components/schemas/PictureDto'
         createdAt:
           type: string
           format: date-time
@@ -790,7 +1914,123 @@ components:
         description:
           type: string
           nullable: true
+        profilePictureId:
+          type: string
+          format: uuid
+          nullable: true
       additionalProperties: false
+    CreateRoleRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          nullable: true
+      additionalProperties: false
+    CreateServerEmojiRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          nullable: true
+        mediaFileId:
+          type: string
+          format: uuid
+      additionalProperties: false
+    CreateServerStickerRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          nullable: true
+        mediaFileId:
+          type: string
+          format: uuid
+      additionalProperties: false
+    CustomEmojiDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          nullable: true
+        url:
+          type: string
+          nullable: true
+      additionalProperties: false
+    DirectConversationDto:
+      required:
+        - user1
+        - user2
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user1:
+          $ref: '#/components/schemas/UserDto'
+        user2:
+          $ref: '#/components/schemas/UserDto'
+        chatConversationId:
+          type: string
+          format: uuid
+      additionalProperties: false
+    FriendRequestDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+          nullable: true
+        invitedById:
+          type: string
+          format: uuid
+        invitedByUsername:
+          type: string
+          nullable: true
+        status:
+          $ref: '#/components/schemas/InvitationStatus'
+        createdAt:
+          type: string
+          format: date-time
+        modifiedAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+    FriendRequestDtoPageResult:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FriendRequestDto'
+          nullable: true
+        next:
+          type: string
+          format: uuid
+          nullable: true
+        pageSize:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int32
+          nullable: true
+      additionalProperties: false
+    InvitationStatus:
+      enum:
+        - 0
+        - 10
+        - 20
+        - 30
+      type: integer
+      format: int32
     InviteServerMemberRequest:
       type: object
       properties:
@@ -801,14 +2041,192 @@ components:
           type: string
           nullable: true
       additionalProperties: false
-    ServerInvitationStatus:
-      enum:
-        - 0
-        - 10
-        - 20
-        - 30
-      type: integer
-      format: int32
+    MemberRoleDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        serverRoleId:
+          type: string
+          format: uuid
+        serverMemberId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+          nullable: true
+        profilePicture:
+          $ref: '#/components/schemas/PictureDto'
+        username:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        modifiedAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+    MemberRoleDtoPageResult:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberRoleDto'
+          nullable: true
+        next:
+          type: string
+          format: uuid
+          nullable: true
+        pageSize:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int32
+          nullable: true
+      additionalProperties: false
+    MessageStickerDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          nullable: true
+        url:
+          type: string
+          nullable: true
+      additionalProperties: false
+    OnlineServerMembersDto:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServerMemberDto'
+          nullable: true
+        total:
+          type: integer
+          format: int32
+      additionalProperties: false
+    PictureDto:
+      type: object
+      properties:
+        mediaFileId:
+          type: string
+          format: uuid
+        url:
+          type: string
+          nullable: true
+        fileName:
+          type: string
+          nullable: true
+        contentType:
+          type: string
+          nullable: true
+      additionalProperties: false
+    RolePermissionDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        permission:
+          $ref: '#/components/schemas/ServerPermissionType'
+      additionalProperties: false
+    SendFriendRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          nullable: true
+      additionalProperties: false
+    ServerEmojiDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          nullable: true
+        chatServerId:
+          type: string
+          format: uuid
+        creatorId:
+          type: string
+          format: uuid
+        mediaFileId:
+          type: string
+          format: uuid
+        fileName:
+          type: string
+          nullable: true
+        contentType:
+          type: string
+          nullable: true
+        url:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        modifiedAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+    ServerInvitationDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        chatServerId:
+          type: string
+          format: uuid
+        serverName:
+          type: string
+          nullable: true
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+          nullable: true
+        status:
+          $ref: '#/components/schemas/InvitationStatus'
+        createdAt:
+          type: string
+          format: date-time
+        modifiedAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+    ServerInvitationDtoPageResult:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServerInvitationDto'
+          nullable: true
+        next:
+          type: string
+          format: uuid
+          nullable: true
+        pageSize:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int32
+          nullable: true
+      additionalProperties: false
     ServerMemberDto:
       type: object
       properties:
@@ -821,6 +2239,8 @@ components:
         userId:
           type: string
           format: uuid
+        profilePicture:
+          $ref: '#/components/schemas/PictureDto'
         createdAt:
           type: string
           format: date-time
@@ -845,12 +2265,167 @@ components:
           format: int32
           nullable: true
       additionalProperties: false
+    ServerPermissionType:
+      enum:
+        - 0
+        - 10
+        - 20
+        - 30
+        - 40
+        - 50
+        - 60
+        - 70
+        - 80
+        - 90
+        - 100
+        - 110
+        - 120
+        - 130
+      type: integer
+      format: int32
+    ServerRoleDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        chatServerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          nullable: true
+        type:
+          $ref: '#/components/schemas/ServerRoleType'
+        createdAt:
+          type: string
+          format: date-time
+        modifiedAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+    ServerRoleDtoPageResult:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServerRoleDto'
+          nullable: true
+        next:
+          type: string
+          format: uuid
+          nullable: true
+        pageSize:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int32
+          nullable: true
+      additionalProperties: false
+    ServerRoleType:
+      enum:
+        - 10
+        - 20
+        - 30
+      type: integer
+      format: int32
+    ServerStickerDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          nullable: true
+        chatServerId:
+          type: string
+          format: uuid
+        creatorId:
+          type: string
+          format: uuid
+        mediaFileId:
+          type: string
+          format: uuid
+        fileName:
+          type: string
+          nullable: true
+        contentType:
+          type: string
+          nullable: true
+        url:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        modifiedAt:
+          type: string
+          format: date-time
+      additionalProperties: false
     UpdateChatChannelRequest:
       type: object
       properties:
         id:
           type: string
           format: uuid
+        name:
+          type: string
+          nullable: true
+      additionalProperties: false
+    UpdateChatServerRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          nullable: true
+        profilePictureId:
+          type: string
+          format: uuid
+          nullable: true
+      additionalProperties: false
+    UpdateFriendRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/InvitationStatus'
+      additionalProperties: false
+    UpdateProfilePictureRequest:
+      type: object
+      properties:
+        mediaFileId:
+          type: string
+          format: uuid
+      additionalProperties: false
+    UpdateRolePermissionsRequest:
+      type: object
+      properties:
+        addPermissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServerPermissionType'
+          nullable: true
+        removePermissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServerPermissionType'
+          nullable: true
+      additionalProperties: false
+    UpdateRoleRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          nullable: true
+      additionalProperties: false
+    UpdateServerEmojiRequest:
+      type: object
+      properties:
         name:
           type: string
           nullable: true
@@ -862,7 +2437,14 @@ components:
           type: string
           format: uuid
         status:
-          $ref: '#/components/schemas/ServerInvitationStatus'
+          $ref: '#/components/schemas/InvitationStatus'
+      additionalProperties: false
+    UpdateServerStickerRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          nullable: true
       additionalProperties: false
     UploadFileResponse:
       type: object
@@ -898,9 +2480,48 @@ components:
         email:
           type: string
           nullable: true
+        profilePicture:
+          $ref: '#/components/schemas/PictureDto'
         createdAt:
           type: string
           format: date-time
+      additionalProperties: false
+    UserFriendResponse:
+      required:
+        - friend
+      type: object
+      properties:
+        friendRelationId:
+          type: string
+          format: uuid
+        friend:
+          $ref: '#/components/schemas/UserDto'
+        chatConversationId:
+          type: string
+          format: uuid
+        directConversationId:
+          type: string
+          format: uuid
+      additionalProperties: false
+    UserFriendResponsePageResult:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserFriendResponse'
+          nullable: true
+        next:
+          type: string
+          format: uuid
+          nullable: true
+        pageSize:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int32
+          nullable: true
       additionalProperties: false
     WSTicketResponse:
       type: object
@@ -915,7 +2536,12 @@ components:
 tags:
   - name: Authentication
   - name: ChatChannels
+  - name: ChatConversations
   - name: ChatMessages
   - name: ChatServers
   - name: Files
+  - name: Friends
+  - name: ServerEmoji
+  - name: ServerRole
+  - name: ServerSticker
   - name: Users
