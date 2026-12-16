@@ -5,6 +5,7 @@
   import { ApiError, ValidationError, type ChatServer, type UploadFileResponse } from '@/types'
   import { computed, reactive, ref } from 'vue'
   import RoundedProfilePicture from '../shared/filePreview/RoundedProfilePicture.vue'
+  import notify from '@/services/notifications/NotificationService.ts'
 
   defineExpose({
     cleanForm,
@@ -25,6 +26,8 @@
 
   const formErrors = ref(new Map<string, Map<string, string>>())
 
+  const serverFirsLetter = computed(() => form.name?.at(0) ?? 'S')
+
   async function onSubmit() {
     if (!canSubmit.value) return
 
@@ -38,6 +41,7 @@
         description: form.description,
         profilePictureId: form.profilePictureId.length > 0 ? form.profilePictureId : undefined,
       })
+      notify.success(`Created server ${newServer.name.trim()}`)
       cleanForm()
       emit('success', newServer)
     } catch (err) {
@@ -105,9 +109,9 @@
         <label for="file-input">Profile Picture</label>
       </div>
       <RoundedProfilePicture
-        class="pointer mx-auto h-40 w-40"
+        class="pointer mx-auto h-40 w-40 text-[3rem]!"
         :img-url="profilePicture?.url"
-        alt="S"
+        :alt="serverFirsLetter"
         @click="selectFile"
       ></RoundedProfilePicture>
 

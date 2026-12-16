@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import { getValidationErrors } from '@/services/common/utils'
+  import notify from '@/services/notifications/NotificationService'
   import { serverEmojisStore } from '@/stores/serverEmojis'
   import { ApiError, ValidationError, type ChatServer, type ServerEmoji } from '@/types'
   import { computed, reactive, ref, watch } from 'vue'
@@ -44,6 +45,7 @@
 
     try {
       const updatedEmoji = await emojisStore.renameEmoji(props.server.id, props.emoji.id, form.name)
+      notify.success(`Updated emoji ${updatedEmoji.name.trim()}`)
       form.name = ''
       emit('success', updatedEmoji)
     } catch (err) {

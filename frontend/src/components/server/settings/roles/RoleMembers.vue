@@ -14,6 +14,7 @@
   import wsMessageService from '@/services/common/websocketsMessage/WebSocketsMessageService.ts'
   import { usePermissions } from '@/composables/usePermissions.ts'
   import SearchInput from '@/components/shared/SearchInput.vue'
+  import notify from '@/services/notifications/NotificationService.ts'
 
   const { currentServer } = storeToRefs(serverInfoStore())
   const { hasPermissions } = usePermissions()
@@ -53,6 +54,7 @@
         role.value!.id,
         memberRole.serverMemberId
       )
+      notify.success(`Member ${memberRole.username?.trim()} removed from role ${role.value?.name}`)
       await table.value?.refresh()
     } catch (err) {}
   }
@@ -71,8 +73,8 @@
   <div
     class="flex h-full w-full flex-col background-primary p-0 md:border-1 md:background-soft md:p-4"
   >
-    <GoBackLink class="p-2 text-sm font-semibold" :to="{ name: 'serverSettings' }">
-      Role Members:
+    <GoBackLink class="p-2 text-sm font-semibold" :to="{ name: 'roleSettingsSections' }">
+      Role Members: {{ role?.name }}
     </GoBackLink>
     <h2 class="px-4 pt-0 text-sm font-semibold md:hidden">Server: {{ currentServer?.name }}</h2>
 
@@ -88,7 +90,7 @@
       <PaginatedTable
         :headers="[
           { key: 'username', name: 'Username', canSort: true, default: true },
-          { key: 'createdAt', name: 'Added To Rol', canSort: true, mapper: dateTimeMapper },
+          { key: 'createdAt', name: 'Added To Role', canSort: true, mapper: dateTimeMapper },
         ]"
         :query-function="getMembersInRole"
         :has-actions="true"

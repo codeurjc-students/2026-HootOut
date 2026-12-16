@@ -2,6 +2,7 @@
   import { usePermissions } from '@/composables/usePermissions'
   import ChatChannelService from '@/services/chatChannel/ChatChannelService'
   import { getValidationErrors } from '@/services/common/utils'
+  import notify from '@/services/notifications/NotificationService'
   import {
     ApiError,
     ServerPermissionType,
@@ -70,6 +71,7 @@
         id: props.channel.id,
         name: form.name.trim(),
       })
+      notify.success(`Updated channel ${updatedChannel.name.trim()}`)
       form.name = updatedChannel.name
       emit('success', updatedChannel)
     } catch (err) {
@@ -101,6 +103,7 @@
 
     try {
       const id = await ChatChannelService.deleteChatChannel(props.channel.id)
+      notify.success(`Deleted channel ${props.channel.name.trim()}`)
       emit('deleted', id)
     } catch (err) {
       error.value = errorMessage(err)

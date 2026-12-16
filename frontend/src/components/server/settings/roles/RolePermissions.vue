@@ -1,6 +1,7 @@
 <script setup lang="ts">
   import GoBackLink from '@/components/shared/GoBackLink.vue'
   import { usePermissions } from '@/composables/usePermissions'
+  import notify from '@/services/notifications/NotificationService'
   import PermissionsService from '@/services/permissions/PermissionsService'
   import { serverInfoStore } from '@/stores/serverInfo'
   import {
@@ -27,25 +28,31 @@
   async function getServerPermissions() {
     if (!currentServer.value || !role.value) return
 
-    await serverInfo.getCurrentServerPermissions()
+    try {
+      await serverInfo.getCurrentServerPermissions()
 
-    const rolePermissions = await PermissionsService.getRolePermissions(
-      currentServer.value.id,
-      role.value.id
-    )
+      const rolePermissions = await PermissionsService.getRolePermissions(
+        currentServer.value.id,
+        role.value.id
+      )
 
-    const allPermissions = Object.values(ServerPermissionType).filter((v) => typeof v === 'number')
+      const allPermissions = Object.values(ServerPermissionType).filter(
+        (v) => typeof v === 'number'
+      )
 
-    permissionsToEdit.value = []
+      permissionsToEdit.value = []
 
-    allPermissions.forEach((permission) => {
-      if (permission == ServerPermissionType.Undefined) return
-      permissionsToEdit.value!.push({
-        value: permission,
-        enabled: rolePermissions.includes(permission),
-        disabled: !serverPermissions.value.includes(permission),
+      allPermissions.forEach((permission) => {
+        if (permission == ServerPermissionType.Undefined) return
+        permissionsToEdit.value!.push({
+          value: permission,
+          enabled: rolePermissions.includes(permission),
+          disabled: !serverPermissions.value.includes(permission),
+        })
       })
-    })
+    } catch (err) {
+      notify.error(`Error getting the permissions from the server`)
+    }
   }
 
   async function updatePermissions() {
@@ -61,27 +68,41 @@
       canEditPermissions?.filter((x) => !x.enabled).map((x) => x.value as ServerPermissionType) ??
       []
 
-    await PermissionsService.updateRolePermissions(
-      { addPermissions, removePermissions },
-      currentServer.value?.id,
-      role.value?.id
-    )
+    try {
+      await PermissionsService.updateRolePermissions(
+        { addPermissions, removePermissions },
+        currentServer.value?.id,
+        role.value?.id
+      )
+      notify.success(`Updated permissions saved`)
+    } catch (err) {
+      notify.error(`Error updating permissions`)
+    }
 
     await getServerPermissions()
   }
 </script>
 
 <template>
-  <div class="flex h-full flex-col p-4">
-    <GoBackLink class="text-sm font-semibold" :to="{ name: 'roleSettingsSections' }">
-      Role Settings: {{ role?.name }}</GoBackLink
+  <div
+    class="flex h-full w-full flex-col background-primary p-0 md:border-1 md:background-soft md:p-4"
+  >
+    <GoBackLink class="p-2 text-sm font-semibold" :to="{ name: 'roleSettingsSections' }">
+      Role Permissions: {{ role?.name }}</GoBackLink
     >
-    <h1 class="mt-2 ml-2 hidden pb-4 text-2xl font-semibold md:block">Role Settings:</h1>
+    <h1 class="hidden text-2xl md:block">Role Permissions:</h1>
+    <h2 class="px-4 pt-0 pb-2 text-sm font-semibold md:hidden">
+      Server: {{ currentServer?.name }}
+    </h2>
+
     <div
-      class="mt-2 flex flex-1 flex-col overflow-y-auto rounded-xl border-1 background-primary p-2 text-lg md:h-[80%] md:p-4"
+      class="mt-0 flex flex-1 flex-col overflow-y-auto rounded-xl border-1 background-primary p-2 text-lg md:mt-4 md:h-[80%] md:p-4"
       v-if="role && hasPermissions(ServerPermissionType.ModifyRoles)"
     >
-      <div v-for="permission in permissionsToEdit" class="flex justify-between p-4 border-bottom-1">
+      <div
+        v-for="permission in permissionsToEdit"
+        class="flex justify-between p-4 border-bottom-1 hover:background-light"
+      >
         <div>
           {{ ServerPermissionTypeMapper(permission.value) }}
         </div>

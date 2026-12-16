@@ -1,6 +1,7 @@
 <script setup lang="ts">
   import { getValidationErrors } from '@/services/common/utils'
   import MediaFileService from '@/services/mediaFile/MediaFileService'
+  import notify from '@/services/notifications/NotificationService'
   import {
     STICKER_FILE_ACCEPT,
     stickerFileError,
@@ -63,6 +64,7 @@
         form.name.trim(),
         form.mediaFileId
       )
+      notify.success(`Uploaded sticker ${newSticker.name.trim()}`)
       cleanForm()
       emit('success', newSticker)
     } catch (err) {

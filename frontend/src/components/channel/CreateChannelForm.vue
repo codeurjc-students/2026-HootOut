@@ -1,6 +1,7 @@
 <script setup lang="ts">
   import ChatChannelService from '@/services/chatChannel/ChatChannelService'
   import { getValidationErrors } from '@/services/common/utils'
+  import notify from '@/services/notifications/NotificationService'
   import { ApiError, ValidationError, type ChatChannel, type ChatServer } from '@/types'
   import { computed, reactive, ref } from 'vue'
 
@@ -38,6 +39,7 @@
         name: form.name.trim(),
         chatServerId: props.server.id,
       })
+      notify.success(`Created channel ${newChannel.name.trim()}`)
       form.name = ''
       emit('success', newChannel)
     } catch (err) {

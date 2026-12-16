@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import { getValidationErrors } from '@/services/common/utils'
+  import notify from '@/services/notifications/NotificationService'
   import PermissionsService from '@/services/permissions/PermissionsService'
   import { ApiError, ValidationError, type ChatServer, type ServerRole } from '@/types'
   import { computed, reactive, ref } from 'vue'
@@ -38,6 +39,7 @@
         { name: form.name.trim() },
         props.server.id
       )
+      notify.success(`Created role ${newRole.name.trim()}`)
       form.name = ''
       emit('success', newRole)
     } catch (err) {

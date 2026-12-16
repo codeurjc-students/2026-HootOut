@@ -20,6 +20,7 @@
   import CreateRoleForm from './roles/CreateRoleForm.vue'
   import { usePermissions } from '@/composables/usePermissions.ts'
   import SearchInput from '@/components/shared/SearchInput.vue'
+  import notify from '@/services/notifications/NotificationService.ts'
 
   const { currentServer } = storeToRefs(serverInfoStore())
   const { hasPermissions } = usePermissions()
@@ -50,6 +51,7 @@
   async function deleteRole(role: ServerRole): Promise<void> {
     try {
       await PermissionsService.deleteServerRole(currentServer.value!.id, role.id)
+      notify.success(`Deleted role ${role.name.trim()}`)
       await table.value?.getFirstPage()
     } catch (err) {}
   }
@@ -65,16 +67,15 @@
 
 <template>
   <div class="h-full w-full background-primary p-0 md:border-1 md:background-soft md:p-4">
-    <GoBackLink class="p-2 text-sm font-semibold" :to="{ name: 'serverSettings' }">
-      Roles:
+    <GoBackLink class="p-2 text-sm font-semibold border-top-1" :to="{ name: 'serverSettings' }">
+      Roles: {{ currentServer?.name }}
     </GoBackLink>
 
-    <h2 class="px-4 pt-0 text-sm font-semibold md:hidden">Server: {{ currentServer?.name }}</h2>
+    <h1 class="mb-2 hidden text-2xl md:block">Roles:</h1>
 
-    <h1 class="mb-4 hidden text-2xl md:block">Roles:</h1>
     <div class="h-[60%] max-h-[70%] md:h-[70%]">
       <SearchInput
-        class="p-2"
+        class="mb-2 px-2 md:p-0"
         label="Search Roles:"
         :value="roleName"
         @input="searchByRoleName"
@@ -107,7 +108,7 @@
                 row.data.type == ServerRoleType.Custom &&
                 hasPermissions(ServerPermissionType.DeleteRoles)
               "
-              class="button-action py-1!"
+              class="button-action button-action-danger py-1!"
               @click="async () => await deleteRole(row.data)"
             >
               Delete

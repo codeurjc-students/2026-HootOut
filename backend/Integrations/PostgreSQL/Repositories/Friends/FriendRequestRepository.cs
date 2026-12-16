@@ -81,7 +81,9 @@ namespace HootOut.PostgreSQL.Repositories.Friends
                     ON m."InvitedBy" = u."Id"
                 """;
 
-            var invitationsWhere = """ WHERE m."UserId" = @UserId AND m."Status" = @Pending """;
+            var search = request.Search != null ? """ AND u."Username" ILIKE '%' || @Search || '%' """ : "";
+
+            var invitationsWhere = $""" WHERE m."UserId" = @UserId AND m."Status" = @Pending {search} """;
 
             var sql = $"""
                 SELECT 
@@ -103,6 +105,7 @@ namespace HootOut.PostgreSQL.Repositories.Friends
             {
                 UserId = userId,
                 Pending = InvitationStatus.Pending,
+                Search = request.Search,
                 request.Next,
                 Take = request.Size + 1,
             }, cancellationToken: ct));
@@ -128,7 +131,9 @@ namespace HootOut.PostgreSQL.Repositories.Friends
                     ON m."UserId" = u."Id"
                 """;
 
-            var invitationsWhere = """ WHERE m."InvitedBy" = @UserId AND m."Status" = @Pending """;
+            var search = request.Search != null ? """ AND u."Username" ILIKE '%' || @Search || '%' """ : "";
+
+            var invitationsWhere = $""" WHERE m."InvitedBy" = @UserId AND m."Status" = @Pending {search} """;
 
             var sql = $"""
                 SELECT 
@@ -150,6 +155,7 @@ namespace HootOut.PostgreSQL.Repositories.Friends
             {
                 UserId = userId,
                 Pending = InvitationStatus.Pending,
+                Search = request.Search,
                 request.Next,
                 Take = request.Size + 1,
             }, cancellationToken: ct));

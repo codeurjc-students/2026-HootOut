@@ -1,8 +1,10 @@
 <script setup lang="ts">
   import GoBackLink from '@/components/shared/GoBackLink.vue'
+  import SearchInput from '@/components/shared/SearchInput.vue'
   import PaginatedTable from '@/components/shared/table/PaginatedTable.vue'
   import { dateTimeMapper } from '@/services/common/utils'
   import FriendsService from '@/services/friendsService/FriendsService'
+  import notify from '@/services/notifications/NotificationService'
   import {
     InvitationStatus,
     InvitationStatusMapper,
@@ -13,10 +15,18 @@
   import { ref } from 'vue'
 
   const table = ref<InstanceType<typeof PaginatedTable> | null>(null)
+  const username = ref<string | undefined>()
+
+  async function searchByUsername(event: InputEvent) {
+    if (!(event.currentTarget instanceof HTMLInputElement)) return
+    username.value = event?.currentTarget?.value
+    await table.value?.getFirstPage()
+  }
 
   async function getReceivedFriendRequests(
     request: PageRequest
   ): Promise<PageResult<FriendRequest>> {
+    request.search = username.value
     return await FriendsService.getReceivedFriendRequests(request)
   }
 
@@ -24,24 +34,32 @@
   const updating = ref(new Set<string>())
 
   // The friends list loads again when the direct messages view is opened: no reload needed
-  async function updateFriendRequest(friendRequest: { id: string }, status: InvitationStatus) {
+  async function updateFriendRequest(
+    friendRequest: { id: string; invitedByUsername: any },
+    status: InvitationStatus
+  ) {
     if (updating.value.has(friendRequest.id)) return
 
     updating.value.add(friendRequest.id)
+    const invitedBy = friendRequest.invitedByUsername?.value?.trim()
     try {
       await FriendsService.updateFriendRequest({ id: friendRequest.id, status })
+      if (status == InvitationStatus.Accepted)
+        notify.success(`Accepted ${invitedBy} friend invitation`)
+      else notify.success(`Rejected ${invitedBy} friend invitation`)
       // Reloads the current page with the table's own loading state and error handling
       await table.value?.refresh()
     } catch (err) {
       // TODO: show the error to the user. The friend request stays as it was.
+      notify.error(`Error updating ${invitedBy} friend invitation`)
     } finally {
       updating.value.delete(friendRequest.id)
     }
   }
 
-  const acceptFriendRequest = (row: { id: string }) =>
+  const acceptFriendRequest = (row: { id: string; invitedByUsername: any }) =>
     updateFriendRequest(row, InvitationStatus.Accepted)
-  const rejectFriendRequest = (row: { id: string }) =>
+  const rejectFriendRequest = (row: { id: string; invitedByUsername: any }) =>
     updateFriendRequest(row, InvitationStatus.Rejected)
 </script>
 
@@ -52,6 +70,13 @@
     </GoBackLink>
 
     <h1 class="mb-4 hidden text-2xl md:block">Received Friend Requests:</h1>
+    <SearchInput
+      class="px-2 py-2"
+      label="Search Invitations:"
+      :value="username"
+      @input="searchByUsername"
+      placeholder="User Name"
+    />
     <div class="h-[80%] max-h-[80%]">
       <PaginatedTable
         :headers="[

@@ -98,10 +98,11 @@ describe('ServerSettingsMember.vue', () => {
     it('shows the name of the current server and the title', async () => {
       const wrapper = await mountAt(MEMBERS)
 
+      expect(link(wrapper, 'Server Members:').text()).toContain('Server Members: My Server')
       const titles = sideBar(wrapper)
         .findAll('h2')
         .map((h2) => h2.text())
-      expect(titles).toEqual(['Server: My Server', 'Server Members:'])
+      expect(titles).toEqual(['Server Members:'])
     })
 
     it('links to the active members and the invitations of the same server', async () => {

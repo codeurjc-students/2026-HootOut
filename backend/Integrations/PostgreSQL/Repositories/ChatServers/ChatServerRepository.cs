@@ -1,4 +1,5 @@
 ﻿using Dapper;
+using HootOut.ChatServers.Entities;
 using HootOut.ChatServers.Repositories;
 using HootOut.CommonDomain.Persistence;
 using HootOut.Contracts.ChatChannels.Dtos;
@@ -18,7 +19,7 @@ namespace HootOut.PostgreSQL.Repositories.ChatServers
             this.provider = provider ?? throw new ArgumentNullException(nameof(provider));
         }
         private const string serverColumns =
-            """ m."Id", m."Name", m."Description", m."OwnerId", m."CreatedAt", m."ModifiedAt" """;
+            """ m."Id", m."Name", m."Description", m."OwnerId", m."ProfilePictureId", m."CreatedAt", m."ModifiedAt" """;
 
         private Dictionary<string, string> sortColumns = new()
         {
@@ -134,6 +135,24 @@ namespace HootOut.PostgreSQL.Repositories.ChatServers
             }, splitOn: "Id, MediaFileId");
 
             return result;
+        } 
+        public async Task UpdateServerProfileAsync(Guid serverId, string name, Guid? profilePictureId, CancellationToken ct)
+        {
+            await using var conn = await provider.OpenConnectionAsync(ct);
+
+            await conn.ExecuteAsync(new CommandDefinition("""
+                UPDATE "HootOut"."ChatServer"
+                    SET "Name" = @Name,
+                        "ProfilePictureId" = COALESCE(@ProfilePictureId, "ProfilePictureId"),
+                        "ModifiedAt" = @ModifiedAt
+                WHERE "Id" = @ServerId AND "Deleted" = FALSE;
+                """, new
+            {
+                ServerId = serverId,
+                Name = name,
+                ProfilePictureId = profilePictureId,
+                ModifiedAt = DateTime.UtcNow
+            }, cancellationToken: ct));
         }
 
         public async Task<Guid?> GetServerIdByConversationAndUserIdAsync(Guid conversationId, Guid userId, CancellationToken ct)
@@ -141,23 +160,23 @@ namespace HootOut.PostgreSQL.Repositories.ChatServers
             await using var conn = await provider.OpenConnectionAsync(ct);
 
             return await conn.QueryFirstOrDefaultAsync<Guid?>(new CommandDefinition("""
-        WITH channel AS (
-            SELECT channel."Id", channel."ChatServerId"
-            FROM "HootOut"."ChatConversation" conversation
-            INNER JOIN "HootOut"."ChatChannel" channel
-                ON conversation."Id" = channel."ChatConversationId"
-            WHERE conversation."Id" = @ConversationId
-              AND channel."Deleted" = FALSE
-        )
-        SELECT 
-            s."Id"
-        FROM "HootOut"."ChatServer" s
-        INNER JOIN "HootOut"."ServerMember" m
-            ON s."Id" = m."ChatServerId" AND m."UserId" = @UserId AND m."Deleted" = FALSE
-        INNER JOIN channel
-            ON s."Id" = channel."ChatServerId"
-        WHERE s."Deleted" = FALSE
-        """
+                WITH channel AS ( 
+                SELECT channel."Id", channel."ChatServerId"
+                FROM "HootOut"."ChatConversation" conversation
+                INNER JOIN "HootOut"."ChatChannel" channel
+                    ON conversation."Id" = channel."ChatConversationId"
+                WHERE conversation."Id" = @ConversationId
+                  AND channel."Deleted" = FALSE
+            )
+            SELECT 
+                s."Id"
+            FROM "HootOut"."ChatServer" s
+            INNER JOIN "HootOut"."ServerMember" m
+                ON s."Id" = m."ChatServerId" AND m."UserId" = @UserId AND m."Deleted" = FALSE
+            INNER JOIN channel
+                ON s."Id" = channel."ChatServerId"
+            WHERE s."Deleted" = FALSE
+            """
                 , new
                 {
                     ConversationId = conversationId,

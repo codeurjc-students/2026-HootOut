@@ -34,6 +34,7 @@ function createTestRouter(): Router {
         name: 'serverSettings',
         component: defineComponent({ render: () => h(RouterView) }),
         children: [
+          { path: 'roles', name: 'serverRoles', component: RoleView('ServerRoles') },
           {
             path: 'roles/:roleId',
             name: 'roleSettingsSections',
@@ -104,7 +105,15 @@ describe('RoleSettingsSections.vue', () => {
     const wrapper = await mountAt(ROLE)
 
     expect(permissionsService.getServerRole).toHaveBeenCalledExactlyOnceWith('s1', 'mods')
-    expect(wrapper.find('h2').text()).toBe('Role: Mods')
+    const titles = wrapper.findAll('h2').map((h2) => h2.text())
+    expect(titles).toEqual(['Server: My Server', 'Role: Mods'])
+  })
+
+  it('links back to the list of roles of the server', async () => {
+    const wrapper = await mountAt(ROLE)
+
+    const back = wrapper.findAll('a').find((a) => a.text().includes('Role: Mods'))!
+    expect(back.attributes('href')).toBe('/settings/server/s1/roles')
   })
 
   it('gives the role to the child view', async () => {

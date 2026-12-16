@@ -5,6 +5,7 @@
   import { usePermissions } from '@/composables/usePermissions'
   import ChatServerService from '@/services/chatServer/ChatServerService'
   import { dateTimeMapper } from '@/services/common/utils'
+  import notify from '@/services/notifications/NotificationService'
   import { serverInfoStore } from '@/stores/serverInfo'
   import {
     InvitationStatus,
@@ -40,15 +41,18 @@
     if (revoking.value.has(invitation.id)) return
 
     revoking.value.add(invitation.id)
+    console.log(invitation)
     try {
       await ChatServerService.updateServerInvitation({
         id: invitation.id,
         status: InvitationStatus.Revoked,
       })
+      notify.success(`Revoked invitation for user ${invitation.username?.value?.trim()}`)
       // Reloads the current page with the table's own loading state and error handling
       await table.value?.refresh()
     } catch (err) {
-      // TODO: show the error to the user. The invitation stays as it was.
+      // The invitation stays as it was.
+      notify.error(`Error revoking invitation for user ${invitation.username?.value?.trim()}`)
     } finally {
       revoking.value.delete(invitation.id)
     }
@@ -56,16 +60,15 @@
 </script>
 
 <template>
-  <div class="h-full w-full background-soft p-0 md:border-1 md:p-4">
+  <div class="h-full w-full background-primary p-0 md:border-1 md:background-soft md:p-4">
     <GoBackLink class="p-2 text-sm font-semibold" :to="{ name: 'serverMembers' }">
-      Server Invitations:
+      Server Invitations: {{ currentServer?.name }}
     </GoBackLink>
-    <h2 class="px-4 pt-0 text-sm font-semibold md:hidden">Server: {{ currentServer?.name }}</h2>
 
     <h1 class="mb-4 hidden text-2xl md:block">Server Invitations:</h1>
 
     <SearchInput
-      class="px-2 md:py-2!"
+      class="px-2 py-2"
       label="Search Invitations:"
       :value="username"
       @input="searchByUsername"

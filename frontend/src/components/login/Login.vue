@@ -1,6 +1,6 @@
 <script setup lang="ts">
   import { useAuthStore } from '@/stores/auth'
-  import { ApiError } from '@/types'
+  import { ApiError, ValidationError } from '@/types'
   import { computed, reactive, ref } from 'vue'
   import { useRouter } from 'vue-router'
 
@@ -25,8 +25,9 @@
       await auth.login(form.email.trim(), form.password)
       await router.push({ name: 'chat' }) // registering also signs the user in
     } catch (err) {
+      console.log(err)
       error.value =
-        err instanceof ApiError && (err.status === 400 || err.status === 401)
+        err instanceof ValidationError && (err.status === 400 || err.status === 401)
           ? 'Invalid username or password.'
           : 'Something went wrong. Please try again.'
     } finally {

@@ -3,6 +3,7 @@
   import GoBackLink from '@/components/shared/GoBackLink.vue'
   import { dateTimeMapper, getValidationErrors, isValidPicture } from '@/services/common/utils'
   import MediaFileService from '@/services/mediaFile/MediaFileService'
+  import notify from '@/services/notifications/NotificationService'
   import UserService from '@/services/users/UserService'
   import { userInfoStore } from '@/stores/userInfo'
   import { ApiError, ValidationError, type UploadFileResponse } from '@/types'
@@ -41,6 +42,7 @@
       const picture = await UserService.updateProfilePicture({
         mediaFileId: form.profilePictureId,
       })
+      notify.success(`Updated ${user.value?.username} profile`)
       user.value.profilePicture = picture
     } catch (err) {
       error.value =
@@ -69,14 +71,16 @@
         if (!isValidPicture(response.contentType)) {
           const err = new Map<string, string>()
           err.set('error', 'This file type is not valid for the server profile picture')
-          formErrors.value.set('ProfilePicture', err)
+          formErrors.value.set('MediaFileId', err)
         } else {
           profilePicture.value = response
           form.profilePictureId = response.id
         }
       }
     } catch (err) {
-      // TODO: show the error to the user
+      const message = new Map<string, string>()
+      message.set('error', 'The picture could not be uploaded. Please try again.')
+      formErrors.value.set('MediaFileId', message)
     } finally {
       uploading.value = false
       // Lets the same file be selected again
@@ -96,12 +100,17 @@
 </script>
 
 <template>
-  <form class="p-4" novalidate @submit.prevent="onSubmit">
-    <GoBackLink class="text-sm font-semibold" :to="{ name: 'userSettings' }">
+  <form
+    class="flex h-full w-full flex-col background-primary p-0 md:border-1 md:p-4"
+    novalidate
+    @submit.prevent="onSubmit"
+  >
+    <GoBackLink class="p-2 text-sm font-semibold border-top-1" :to="{ name: 'userSettings' }">
       User Profile:
     </GoBackLink>
-    <h1 class="mt-2 ml-2 hidden text-2xl font-semibold md:block">User Profile:</h1>
-    <div class="flex flex-col px-4 py-2 text-lg md:p-4" v-if="user">
+    <h1 class="hidden text-2xl md:block">User Profile:</h1>
+
+    <div class="flex flex-col px-4 text-lg md:p-0 xl:max-w-[720px]" v-if="user">
       <div class="flex flex-col py-2 border-bottom-1">
         <div class="font-semibold">User Profile Picture:</div>
         <RoundedProfilePicture
@@ -114,12 +123,26 @@
         <button
           type="button"
           @submit=""
-          class="pointer button-action w-fit py-1!"
+          class="pointer button-action py-1! md:w-fit"
           @click="async () => await selectFile()"
         >
           Change Profile picture
         </button>
-        <input id="file-input" ref="fileInput" type="file" hidden @change="uploadFile" />
+        <input
+          id="file-input"
+          ref="fileInput"
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/tiff,image/bmp"
+          hidden
+          @change="uploadFile"
+        />
+        <p
+          v-for="err in formErrors.get('MediaFileId')?.values()"
+          :key="err"
+          class="custom-form-error"
+        >
+          {{ err }}
+        </p>
       </div>
 
       <div class="pb-2 border-bottom-1">
@@ -137,7 +160,7 @@
 
       <div>
         <p
-          v-for="err in formErrors.get('Description')?.values()"
+          v-for="err in formErrors.get('MediaFileId')?.values()"
           :key="err"
           class="custom-form-error"
         >

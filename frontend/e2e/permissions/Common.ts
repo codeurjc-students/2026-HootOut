@@ -14,6 +14,7 @@ import {
 // Same values as ServerPermissionType (src/types/permissions.ts)
 export const Permission = {
   SendMessages: 10,
+  ModifyServer: 20,
   AddMembers: 30,
   KickMembers: 40,
   CreateChannels: 50,
@@ -221,6 +222,7 @@ export type VisibleActions = {
   emojis: boolean
   stickers: boolean
   invitations: boolean
+  editServerProfile: boolean
 }
 
 export const NO_ACTIONS: VisibleActions = {
@@ -232,6 +234,7 @@ export const NO_ACTIONS: VisibleActions = {
   emojis: false,
   stickers: false,
   invitations: false,
+  editServerProfile: false,
 }
 
 export const ALL_ACTIONS: VisibleActions = {
@@ -243,6 +246,7 @@ export const ALL_ACTIONS: VisibleActions = {
   emojis: true,
   stickers: true,
   invitations: true,
+  editServerProfile: true,
 }
 
 /** Checks the actions shown in the channel and in the settings of the server */
@@ -291,6 +295,15 @@ export async function expectVisibleActions(
     page.getByRole('link', { name: 'Stickers', exact: true }),
     expected.stickers,
     'stickers link'
+  )
+
+  // Everyone sees the profile of the server, only ModifyServer can change it
+  await gotoAndWaitForData(page, `${settingsUrl(server)}/profile`)
+  await expect(page.getByText(/^Server Name:( \*)?$/)).toBeVisible()
+  await visible(
+    page.locator('#server-profile-form'),
+    expected.editServerProfile,
+    'server profile form'
   )
 
   await gotoAndWaitForData(page, `${settingsUrl(server)}/members`)

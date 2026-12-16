@@ -13,6 +13,7 @@
   import UserTag from '@/components/shared/UserTag.vue'
   import { ref } from 'vue'
   import SearchInput from '@/components/shared/SearchInput.vue'
+  import notify from '@/services/notifications/NotificationService'
 
   const { currentServer } = storeToRefs(serverInfoStore())
   const role = defineModel<ServerRole>('role')
@@ -44,6 +45,7 @@
       currentServer.value!.id,
       role.value!.id
     )
+    notify.success(`Member ${member.username.trim()} added to role ${role.value?.name}`)
     emit('success', memberRole)
   }
 </script>
@@ -51,6 +53,7 @@
 <template>
   <div class="flex h-[80vh] flex-col pt-4 md:h-[60vh]">
     <SearchInput
+      class="mb-2"
       label="Search Members:"
       :value="username"
       @input="searchByUsername"

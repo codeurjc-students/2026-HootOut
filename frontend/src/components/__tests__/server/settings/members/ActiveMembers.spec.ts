@@ -21,7 +21,9 @@ const serverService = vi.hoisted(() => ({
   getServerMembers: vi.fn(),
   kickMemberFromServer: vi.fn(),
 }))
-vi.mock('@/services/chatServer/ChatServerService', () => ({ default: serverService }))
+vi.mock('@/services/chatServer/ChatServerService', () => ({
+  default: serverService,
+}))
 
 const wsMessageService = vi.hoisted(() => ({ tryReconnect: vi.fn() }))
 vi.mock('@/services/common/websocketsMessage/WebSocketsMessageService', () => ({
@@ -111,7 +113,8 @@ describe('ActiveMembers.vue', () => {
     it('shows the name of the current server', async () => {
       const wrapper = await mountActiveMembers()
 
-      expect(wrapper.find('h2').text()).toBe('Server: My Server')
+      const link = wrapper.findComponent(RouterLinkStub)
+      expect(link.text()).toContain('Active Members: My Server')
     })
 
     it('shows the page title', async () => {
@@ -180,7 +183,11 @@ describe('ActiveMembers.vue', () => {
 
       expect(serverService.getServerMembers).toHaveBeenLastCalledWith(
         'server-1',
-        expect.objectContaining({ sortBy: 'createdat', descending: true, next: null })
+        expect.objectContaining({
+          sortBy: 'createdat',
+          descending: true,
+          next: null,
+        })
       )
     })
 
@@ -209,7 +216,7 @@ describe('ActiveMembers.vue', () => {
 
       expect(serverService.getServerMembers).not.toHaveBeenCalled()
       expect(rows(wrapper)).toHaveLength(0)
-      expect(wrapper.find('h2').text()).toBe('Server:')
+      expect(wrapper.findComponent(RouterLinkStub).text()).toMatch(/Active Members:$/)
     })
   })
 

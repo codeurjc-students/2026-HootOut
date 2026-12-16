@@ -22,6 +22,7 @@
   import UpdateServerEmojiForm from './UpdateServerEmojiForm.vue'
   import Modal from '@/components/shared/modal/Modal.vue'
   import CreateServerEmojiForm from './CreateServerEmojiForm.vue'
+  import notify from '@/services/notifications/NotificationService.ts'
 
   // A row of the table: the emoji is in data
   type EmojiRow = { data: ServerEmoji }
@@ -105,6 +106,7 @@
     deletingId.value = emoji.id
     try {
       await emojisStore.deleteEmoji(serverId, emoji.id)
+      notify.success(`Deleted emoji ${emoji.name.trim()}`)
       await refreshTable(serverId)
     } catch (err) {
       errors.value = [errorMessage(err)]
@@ -147,8 +149,8 @@
   <div
     class="flex h-full w-full flex-col background-primary p-0 md:border-1 md:background-soft md:p-4"
   >
-    <GoBackLink class="p-2 text-sm font-semibold" :to="{ name: 'serverSettings' }">
-      Emojis:
+    <GoBackLink class="p-2 text-sm font-semibold border-top-1" :to="{ name: 'serverSettings' }">
+      Emojis: {{ currentServer?.name }}
     </GoBackLink>
     <h1 class="mb-2 hidden text-2xl md:block">Emojis:</h1>
 

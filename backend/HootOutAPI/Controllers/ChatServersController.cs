@@ -55,6 +55,21 @@ namespace HootOut.HootOutAPI.Controllers
            );
         }
 
+        [HttpPut("{serverId:guid}")]
+        public async Task<ActionResult<ChatServerDto>> UpdateChatServerAsync([FromBody] UpdateChatServerRequest request, [FromRoute] Guid serverId, CancellationToken ct)
+        {
+            var userId = User.FindFirstValue("sub");
+            if (userId is null)
+                return Unauthorized();
+
+            return await CommandLaunchHelper.LaunchAsync(
+               logger,
+               async () => await chatServerService.UpdateChatServerAsync(serverId, request, Guid.Parse(userId), ct),
+               BadRequest,
+               (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
+           );
+        }
+
         [HttpGet("{serverId:guid}/invitations")]
         public async Task<ActionResult<PageResult<ServerInvitationDto>>> GetServerInvitations([FromRoute] Guid serverId, PageRequest request, CancellationToken ct)
         {
@@ -71,7 +86,7 @@ namespace HootOut.HootOutAPI.Controllers
         }
 
         [HttpGet("invitations")]
-        public async Task<ActionResult<PageResult<ServerInvitationDto>>> GetUserServerInvitations([FromQuery] string? sortBy, [FromQuery] Guid? next, [FromQuery] bool descending, [FromQuery] int? pageSize, CancellationToken ct)
+        public async Task<ActionResult<PageResult<ServerInvitationDto>>> GetUserServerInvitations([FromQuery] string? sortBy, [FromQuery] Guid? next, [FromQuery] bool descending, [FromQuery] int? pageSize, [FromQuery] string? search, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
             if (userId is null)
@@ -82,7 +97,8 @@ namespace HootOut.HootOutAPI.Controllers
                 Next = next,
                 Descending = descending,
                 PageSize = pageSize ?? 10,
-                SortBy = sortBy
+                SortBy = sortBy,
+                Search = search
             };
 
             return await CommandLaunchHelper.LaunchAsync(

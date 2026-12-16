@@ -39,3 +39,41 @@ describe('ChatServerService.kickMemberFromServer', () => {
     await expect(ChatServerService.kickMemberFromServer('s1', member)).rejects.toThrow('403')
   })
 })
+
+describe('ChatServerService.updateServer', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+  })
+
+  it('puts the new name and picture of that server and returns the updated server', async () => {
+    const updated = { id: 's1', name: 'Renamed' }
+    api.put.mockResolvedValueOnce(updated)
+
+    const result = await ChatServerService.updateChatServer('s1', {
+      name: 'Renamed',
+      profilePictureId: 'file-1',
+    })
+
+    expect(api.put).toHaveBeenCalledExactlyOnceWith('chatServers/s1', {
+      name: 'Renamed',
+      profilePictureId: 'file-1',
+    })
+    expect(result).toBe(updated)
+  })
+
+  it('sends only the name when the picture does not change', async () => {
+    api.put.mockResolvedValueOnce({ id: 's1', name: 'Renamed' })
+
+    await ChatServerService.updateChatServer('s1', { name: 'Renamed' })
+
+    expect(api.put).toHaveBeenCalledExactlyOnceWith('chatServers/s1', { name: 'Renamed' })
+  })
+
+  it('propagates the errors (e.g. 403 without ModifyServer)', async () => {
+    api.put.mockRejectedValueOnce(new Error('403'))
+
+    await expect(ChatServerService.updateChatServer('s1', { name: 'Renamed' })).rejects.toThrow(
+      '403'
+    )
+  })
+})

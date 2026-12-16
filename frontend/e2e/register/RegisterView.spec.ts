@@ -47,8 +47,8 @@ test('test register user bad request', async ({ page }) => {
   await page.getByLabel('Confirm Password', { exact: true }).fill('password123')
   await page.getByRole('button', { name: 'Create Account' }).click()
 
-  await expect(page.locator('.custom-form-error')).toHaveText(
-    'Something went wrong. Please try again.'
+  await expect(page.locator('.custom-form-error:not([role="alert"])')).toHaveText(
+    `'Email' is not a valid email address.`
   )
 })
 
