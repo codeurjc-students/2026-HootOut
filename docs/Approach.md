@@ -2,7 +2,6 @@
 
 This project is designed as a two-parts project. The first one is the development of the Instant Messaging application, and the second part is the cloud deployment of the application, ensuring scalability, and continuous deployment.
 
-
 This is the approach and planning of the first project:
 
 - Phase 1: Definition of functionalities and Screens of the application (September 15)
@@ -17,9 +16,9 @@ This is the approach and planning of the first project:
 gantt
     title Project Timeline: Sep 2026 - Jan 2027
     dateFormat  YYYY-MM-DD
-    axisFormat  %b %d 
+    axisFormat  %b %d
 
-    section Phase 1 
+    section Phase 1
     Requirements and Screens    :a1, 2026-09-04, 2026-09-15
 
     section Phase 2

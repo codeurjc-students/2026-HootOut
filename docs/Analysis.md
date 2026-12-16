@@ -16,7 +16,8 @@ Home page of the application. From here users can Login or Register.
 ![Register Page](</docs/images/analysis/Register Page.png>)
 
 ### Direct Message:
-After Login or Registration, they get to the Direct Messages page. 
+
+After Login or Registration, they get to the Direct Messages page.
 Here users can chat with the users on their Friend List, by selecting them on their friend list.
 ![Direct Message List](</docs/images/analysis/Direct Messages List.png>)
 Before selecting any friend to chat.
@@ -25,6 +26,7 @@ Before selecting any friend to chat.
 Direct Message with a friend.
 
 ### Friend Requests:
+
 Users can send friend requests and see their friend requests by clicking on the icons to the right of "Friends: "
 
 ![Send Friend Request](</docs/images/analysis/Send Friend Request.png>)
@@ -34,6 +36,7 @@ Send Friend Request.
 Accept Friend Requests.
 
 ### User Profile:
+
 By clicking on their username and profile picture at the top right, users can go to their profile. There they can update their profile picture or delete their account.
 
 ![View Profile](</docs/images/analysis/View profile.png>)
@@ -43,6 +46,7 @@ Clicking their username or profile picture. They can also Log out.
 User profile.
 
 ### Servers:
+
 At the left, there will be the Server list. The profile picture of the Server will be shwon there. At the bottom there will be a button to create a new Server.
 
 ![Create Server](</docs/images/analysis/Create Server.png>)
@@ -54,13 +58,15 @@ Server messages chat. A list of Channels will be at the left, with a button to c
 ![Add Channel](</docs/images/analysis/Add Channel.png>)
 
 ### Server Configuration:
+
 Clicking on the Server Settings icon, will open the Server configuration. Here users can change the Server profile picture, the Server name, the description and manage Roles, Server Members, Emojis and Stickers.
 
 #### Server Settings:
+
 ![Server Settings](</docs/images/analysis/Server settings.png>)
 Server settings.
 
-#### Server Roles: 
+#### Server Roles:
 
 ![Server Roles](</docs/images/analysis/Server Roles.png>)
 List of roles on a Server.
@@ -105,6 +111,7 @@ Add or Edit an existing Sticker
 
 The aim of this section is to identify the primary entities that will be used on the application, their attributes and their relations.
 Here is a short description of the main entities:
+
 - User: Registered user of the platform, with unique username and email.
 - Server: Group chat that has Channels.
 - Channel: Where users send messages inside a Server. Belongs to a Server.
@@ -117,78 +124,92 @@ Here is a short description of the main entities:
 - UserRelation: Used to represent if two users are friends. The status is if a friend request is pending, accepted or rejected.
 - ServerRol: Rol created on a Server.
 - UserRol: Rol assigned to a User on a Server.
-- RolPermission: Each entry is a permission assigned to a Rol. 
+- RolPermission: Each entry is a permission assigned to a Rol.
 - Permission: The list of permissions that can be assigned to a Rol. These are the same for the whole application and cannot be changed by users.
 - ServerEmoji: Emojis uploaded to a Server.
 - ServerSticker: Stickers uploaded to a Server.
 
 ### Entity attributes:
 
-#### User: 
+#### User:
 
-| Id | UserName | Email | Password | ProfilePictureId | Deleted | CreatedAt | ModifiedAt |
-|----|----------|-------|----------|------------------|---------|-----------|------------|
+| Id  | UserName | Email | Password | ProfilePictureId | Deleted | CreatedAt | ModifiedAt |
+| --- | -------- | ----- | -------- | ---------------- | ------- | --------- | ---------- |
 
-#### Server: 
+#### Server:
 
-| Id | Name | Description | ProfilePictureId | OwnerId | Deleted | CreatedAt | ModifiedAt |
-|----|------|-------------|------------------|---------|---------|-----------|------------|
+| Id  | Name | Description | ProfilePictureId | OwnerId | Deleted | CreatedAt | ModifiedAt |
+| --- | ---- | ----------- | ---------------- | ------- | ------- | --------- | ---------- |
 
 #### Channel:
-| Id | Name | ServerId | Deleted | CreatedAt | ModifiedAt |
-|----|------|----------|---------|-----------|------------|
 
-#### DirectMessage: 
-| Id | SenderId | ReceiverId | MessageId | CreatedAt |
-|----|----------|------------|-----------|-----------|
+| Id  | Name | ServerId | Deleted | CreatedAt | ModifiedAt |
+| --- | ---- | -------- | ------- | --------- | ---------- |
 
-#### ChannelMessage: 
-| Id | SenderId | ChannelId | MessageId | CreatedAt |
-|----|----------|------------|-----------|-----------|
+#### DirectMessage:
 
-#### Message: 
-| Id | Content | Deleted | CreatedAt | ModifiedAt |
-|----|---------|---------|-----------|------------|
+| Id  | SenderId | ReceiverId | MessageId | CreatedAt |
+| --- | -------- | ---------- | --------- | --------- |
+
+#### ChannelMessage:
+
+| Id  | SenderId | ChannelId | MessageId | CreatedAt |
+| --- | -------- | --------- | --------- | --------- |
+
+#### Message:
+
+| Id  | Content | Deleted | CreatedAt | ModifiedAt |
+| --- | ------- | ------- | --------- | ---------- |
 
 #### MessageAttachment:
-| Id | MessageId | MediaFileId | MediaType | CreatedAt |
-|----|-----------|-------------|-----------|-----------|
+
+| Id  | MessageId | MediaFileId | MediaType | CreatedAt |
+| --- | --------- | ----------- | --------- | --------- |
 
 #### MediaFile:
-| Id | FileName | FileSize | Md5 | FileLocation | OwnerId | CreatedAt | ModifiedAt |
-|----|----------|----------|-----|--------------|---------|-----------|------------|
+
+| Id  | FileName | FileSize | Md5 | FileLocation | OwnerId | CreatedAt | ModifiedAt |
+| --- | -------- | -------- | --- | ------------ | ------- | --------- | ---------- |
 
 #### ServerMember:
-| Id | UserId | ServerId | Deleted | CreatedAt | ModifiedAt |
-|----|--------|----------|---------|-----------|------------|
+
+| Id  | UserId | ServerId | Deleted | CreatedAt | ModifiedAt |
+| --- | ------ | -------- | ------- | --------- | ---------- |
 
 #### UserRelation:
-| Id | User1Id | User2Id | Status | CreatedAt | ModifiedAt |
-|----|---------|---------|----------|-----------|------------|
+
+| Id  | User1Id | User2Id | Status | CreatedAt | ModifiedAt |
+| --- | ------- | ------- | ------ | --------- | ---------- |
 
 #### ServerRol:
-| Id | ServerId | Name | Deleted | CreatedAt | ModifiedAt |
-|----|----------|------|---------|-----------|------------|
+
+| Id  | ServerId | Name | Deleted | CreatedAt | ModifiedAt |
+| --- | -------- | ---- | ------- | --------- | ---------- |
 
 #### UserRol:
-| Id | UserId | RolId | CreatedAt | ModifiedAt |
-|----|--------|-------|-----------|------------|
+
+| Id  | UserId | RolId | CreatedAt | ModifiedAt |
+| --- | ------ | ----- | --------- | ---------- |
 
 #### RolPermission:
-| Id | ServerRolId | PermissionId | ModifiedAt |
-|----|-------------|--------------|------------|
+
+| Id  | ServerRolId | PermissionId | ModifiedAt |
+| --- | ----------- | ------------ | ---------- |
 
 #### Permission:
-| Id | Name | Value | CreatedAt | ModifiedAt |
-|----|------|-------|-----------|------------|
+
+| Id  | Name | Value | CreatedAt | ModifiedAt |
+| --- | ---- | ----- | --------- | ---------- |
 
 #### ServerEmoji:
-| Id | Name | ServerId | MediaFileId | CreatedAt | ModifiedAt |
-|----|------|----------|-------------|-----------|------------|
+
+| Id  | Name | ServerId | MediaFileId | CreatedAt | ModifiedAt |
+| --- | ---- | -------- | ----------- | --------- | ---------- |
 
 #### ServerSticker:
-| Id | Name | ServerId | MediaFileId | CreatedAt | ModifiedAt |
-|----|------|----------|-------------|-----------|------------|
+
+| Id  | Name | ServerId | MediaFileId | CreatedAt | ModifiedAt |
+| --- | ---- | -------- | ----------- | --------- | ---------- |
 
 ### Entity Relations:
 
@@ -304,21 +325,21 @@ erDiagram
   }
 
   SERVER_EMOJI {
-    int Id 
-    string Name 
-    int ServerId 
-    int MediaFileId 
-    date CreatedAt 
-    date ModifiedAt 
+    int Id
+    string Name
+    int ServerId
+    int MediaFileId
+    date CreatedAt
+    date ModifiedAt
   }
 
   SERVER_STICKER {
-    int Id 
-    string Name 
-    int ServerId 
-    int MediaFileId 
-    date CreatedAt 
-    date ModifiedAt 
+    int Id
+    string Name
+    int ServerId
+    int MediaFileId
+    date CreatedAt
+    date ModifiedAt
   }
 
   SERVER_MEMBER {
@@ -327,7 +348,7 @@ erDiagram
     int ServerId
     boolean Deleted
     date CreatedAt
-    date ModifiedAt 
+    date ModifiedAt
   }
 
   SERVER_ROL {
@@ -336,7 +357,7 @@ erDiagram
     string Name
     boolean Deleted
     date CreatedAt
-    date ModifiedAt 
+    date ModifiedAt
   }
 
   USER_ROL {
@@ -344,7 +365,7 @@ erDiagram
     int UserId
     int RolId
     date CreatedAt
-    date ModifiedAt 
+    date ModifiedAt
   }
 
   PERMISSION {
@@ -352,7 +373,7 @@ erDiagram
     string Name
     int Value
     date CreatedAt
-    date ModifiedAt 
+    date ModifiedAt
   }
 
 ```
@@ -366,15 +387,16 @@ What a user can do will depend on what permissions have on each server.
 ### Unregistered user:
 
 Unregistered users won't be able to access the application, they can login or register.
-  - Access to public facing pages (Landing page, Login, Register)
-  - Create a user account
-  
+
+- Access to public facing pages (Landing page, Login, Register)
+- Create a user account
+
 ### Registered User:
 
 - RUD a user account
 - Send friend requests, accept friend requests and see their friend list.
 - CRUD messages on direct messages.
-- CRUD a Server
+- CRU a Server
 - CRUD Channels in a Server
 - CRUD messages in a Server
 - Invite and kick members from a Server. See the members of a Server.
@@ -398,8 +420,4 @@ For managing backend services communication, as well as infrastructure scalabili
 
 We will use MinIO as a High Performance Object Storage to store user uploaded files. Its API is compatible with Amazon S3
 
-Elasticsearch for message querying.
-
-## Advanced Query:
-
-Users messages querying and filtering will be done with Elasticsearch. Users can search old messages by the content of the message, both in direct messages and in Server Channels. Those results will be paginated.
+Redis for in-memory cache.

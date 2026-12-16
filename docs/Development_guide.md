@@ -6,15 +6,17 @@ HootOut is a distributed web application, the client application is called front
 
 The frontend is a Single Page Application ([SPA](https://developer.mozilla.org/en-US/docs/Glossary/SPA)) with [Vue.js 3](https://vuejs.org/).
 
-The backend will consist of two applications built with [ASP.NET Core 10](https://dotnet.microsoft.com/en-us/apps/aspnet). One will be a REST API server and the other a WebSocket server. We will use RabbitMQ as a message broker to handle communication between servers. The main database will be PostgreSQL and later we will include Elasticsearch for searchs.
+The backend will consist of two applications built with [ASP.NET Core 10](https://dotnet.microsoft.com/en-us/apps/aspnet). One will be a REST API server and the other a WebSocket server. We will use RabbitMQ as a message broker to handle communication between servers. The main database will be PostgreSQL
 
-| Servcie            | Type             | Technologies                   | Tools                             | Quality Assurance                                             | Deployment                      | Development Proccess                                       |
-| ------------------ | ---------------- | ------------------------------ | --------------------------------- | ------------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------- |
-| Fronted            | SPA              | Vue.js 3, HTML, CSS, JS and TS | Visual Studio Code                | Vitest, Playwright, Sonar                                     | HTML, CSS and JS artifact       | Iterative and incremental with git, CI with Github Actions |
-| Backend API        | REST API         | ASP.NET Core 10                | Visual Studio, Visual Studio Code | XUnit, TestContainers, Microsoft.AspNetCore.Mvc.Testing Sonar | Docker Image                    | Iterative and incremental with git, CI with Github Actions |
-| Backend WebSockets | WebSocket Server | ASP.NET Core 10                | Visual Studio, Visual Studio Code | XUnit, TestContainers, Microsoft.AspNetCore.Mvc.Testing Sonar | Docker Image                    | Iterative and incremental with git, CI with Github Actions |
-| PostgreSQL DB      | Relational DB    | PostgreSQL v18.6               | pgadmin 4                         |                                                               | Docker Image, dedicated service | Iterative and Incremental                                  |
-| RabbitMQ           | Message Broker   | RabbitMQ 4.3.6                 | Management Plugin                 |                                                               | Docker Image, dedicated service | Iterative and Incremental                                  |
+| Servcie            | Type                  | Technologies                   | Tools                             | Quality Assurance                                             | Deployment                      | Development Proccess                                       |
+| ------------------ | --------------------- | ------------------------------ | --------------------------------- | ------------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------- |
+| Fronted            | SPA                   | Vue.js 3, HTML, CSS, JS and TS | Visual Studio Code                | Vitest, Playwright, Sonar                                     | HTML, CSS and JS artifact       | Iterative and incremental with git, CI with Github Actions |
+| Backend API        | REST API              | ASP.NET Core 10                | Visual Studio, Visual Studio Code | XUnit, TestContainers, Microsoft.AspNetCore.Mvc.Testing Sonar | Docker Image                    | Iterative and incremental with git, CI with Github Actions |
+| Backend WebSockets | WebSocket Server      | ASP.NET Core 10                | Visual Studio, Visual Studio Code | XUnit, TestContainers, Microsoft.AspNetCore.Mvc.Testing Sonar | Docker Image                    | Iterative and incremental with git, CI with Github Actions |
+| PostgreSQL DB      | Relational DB         | PostgreSQL v18.6               | pgadmin 4                         |                                                               | Docker Image, dedicated service | Iterative and Incremental                                  |
+| RabbitMQ           | Message Broker        | RabbitMQ 4.3.6                 | Management Plugin                 |                                                               | Docker Image, dedicated service | Iterative and Incremental                                  |
+| RedisDB            | In Memory DB          | valkey 8                       |                                   |                                                               | Docker Image, dedicated service | Iterative and Incremental                                  |
+| RustFS             | S3 Compatible Storage | rustfs:1.0.3 8                 |                                   |                                                               | Docker Image, dedicated service | Iterative and Incremental                                  |
 
 ## Technologies:
 
@@ -33,6 +35,10 @@ TypeScript is a strongly typed programming language that builds on JavaScript. W
 #### [Vite](https://vite.dev/)
 
 Vite is a build tool that aims to provide a faster and leaner development experience for modern web projects. Consists on a dev server that provides rich feature enhancements over native ES modules, for example extremely fast Hot Module Replacement (HMR) and a build command that bundles the code to output highly optimized static assets for production.
+
+#### [Playwright](https://playwright.dev/)
+
+Playwright is a framework for web automation and testing. It drives Chromium, Firefox, and WebKit with a single API — in your tests, in your scripts, and as a tool for AI agents.
 
 ### Backend:
 
@@ -65,6 +71,15 @@ Dapper is lightweight and fast, making it an ideal choice for applications that 
 #### [RabbitMQ](https://www.rabbitmq.com/)
 
 RabbitMQ is a powerful, enterprise grade open source messaging and streaming broker that enables efficient, reliable and versatile communication for applications — perfect for distributed microservices, real-time data, and IoT. RabbitMQ is Free and Open Source
+
+#### [RustFS](https://github.com/rustfs/rustfs)
+
+RustFS is a high-performance, distributed object storage system built in Rust. It offers broad S3 API compatibility for supported features, is completely open-source, and is optimized for data lakes, AI, and big data workloads.
+
+#### [Redis](https://github.com/redis/redis)
+
+Redis is an in-memory key–value database, used as a distributed cache and message broker, with optional durability.
+Redis offers low-latency reads and writes, making it particularly suitable for use cases that require a cache.
 
 ## Tools:
 
@@ -111,9 +126,8 @@ flowchart TD
     A[Vue.js client] <-->|HTTPS| B[HootOut REST API]
     A[Vue.js client] <-->|HTTPS, WSS| C[HootOut WSS]
 
-    B <-->  D[RabbitMQ]
     C <-->D
-    C1[HootOut WSS] <-->  D
+    C1[HootOut WSS] <-->  D[RabbitMQ]
     C2[HootOut WSS] <-->  D
 
     A1[Vue.js client 2] <--> |HTTPS, WSS| C1
@@ -126,6 +140,13 @@ flowchart TD
     C --> E
     C1 --> E
     C2 --> E
+
+    B --> F[Redis]
+    C --> F
+    C1 --> F
+    C2 --> F
+
+    B --> G[S3]
 ```
 
 ### REST API Documentation
