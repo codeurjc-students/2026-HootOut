@@ -105,15 +105,792 @@ The OpenAPI Specification (OAS) defines a standard, programming language-agnosti
 
 ### Domain Model:
 
-![Domain Model](/docs/images/development-process/DomainModel.png)
+```mermaid
+---
+config:
+  layout: elk
+---
+erDiagram
+    UserInfo {
+        uuid Id PK
+        string Username
+        string Email
+        string PasswordHash
+        uuid ProfilePictureId
+    }
+    MediaFile {
+        uuid Id
+        string FileName
+        string Checksum
+        long BytesSize
+        string ContentType
+        string Url
+        uuid OwnerId
+    }
+    ChatServer {
+        uuid Id PK
+        string Name
+        string Description "nullable"
+        uuid OwnerId FK
+        uuid ProfilePictureId FK "nullable"
+    }
+    ChatChannel {
+        uuid Id PK
+        string Name
+        uuid ChatServerId FK
+        uuid ChatConversationId FK "unique"
+    }
+    ChatConversation {
+        uuid Id PK
+        ChatConversationType ConversationType "Direct | Channel"
+    }
+    DirectConversation {
+        uuid Id PK
+        uuid ChatConversationId FK "unique"
+        uuid User1Id FK "User1Id < User2Id"
+        uuid User2Id FK
+    }
+    ChatMessage {
+        uuid Id PK
+        uuid AuthorId FK
+        uuid ChatConversationId FK
+        ChatMessageType Type "Text | Sticker"
+        string Content
+    }
+    ChatMessageAttachment {
+        uuid Id PK
+        uuid MessageId FK
+        uuid MediaFileId FK
+    }
+    ChatMessageSticker {
+        uuid Id PK
+        uuid MessageId FK "unique"
+        uuid StickerId FK
+    }
+    ServerInvitation {
+        uuid Id PK
+        uuid ChatServerId FK
+        uuid InvitedBy FK
+        uuid UserId FK
+        InvitationStatus Status "Pending | Accepted | Rejected | Revoked"
+    }
+    ServerMember {
+        uuid Id PK
+        uuid ChatServerId FK
+        uuid UserId FK
+        uuid InvitationId FK "nullable"
+    }
+    ServerRole {
+        uuid Id PK
+        string Name
+        uuid ChatServerId FK
+        ServerRoleType Type "Custom | Default | Admin"
+    }
+    RolePermission {
+        uuid Id PK
+        uuid ServerRoleId FK
+        ServerPermissionType Permission
+    }
+    MemberRole {
+        uuid Id PK
+        uuid ServerMemberId FK
+        uuid ServerRoleId FK
+    }
+    ServerEmoji {
+        uuid Id PK
+        string Name
+        uuid ChatServerId FK
+        uuid MediaFileId FK
+        uuid CreatorId FK
+    }
+    ServerSticker {
+        uuid Id PK
+        string Name
+        uuid ChatServerId FK
+        uuid MediaFileId FK
+        uuid CreatorId FK
+    }
+    FriendRequest {
+        uuid Id PK
+        uuid InvitedBy FK
+        uuid UserId FK
+        InvitationStatus Status "Pending | Accepted | Rejected | Cancelled"
+    }
+    FriendRelation {
+        uuid Id PK
+        uuid User1Id FK "User1Id < User2Id"
+        uuid User2Id FK
+        uuid FriendRequestId FK "nullable"
+    }
+
+    %% Users and files
+    UserInfo ||--o{ MediaFile : uploads
+    MediaFile |o--o{ UserInfo : "profile picture of"
+
+    %% Servers
+    UserInfo ||--o{ ChatServer : owns
+    MediaFile |o--o{ ChatServer : "profile picture of"
+    ChatServer ||--o{ ChatChannel : has
+    ChatServer ||--o{ ServerMember : "has members"
+    UserInfo ||--o{ ServerMember : "is member"
+    ChatServer ||--o{ ServerInvitation : "has invitations"
+    UserInfo ||--o{ ServerInvitation : invites
+    UserInfo ||--o{ ServerInvitation : "is invited"
+    ServerInvitation |o--o| ServerMember : "accepted as"
+
+    %% Roles and permissions
+    ChatServer ||--o{ ServerRole : has
+    ServerRole ||--o{ RolePermission : grants
+    ServerRole ||--o{ MemberRole : "assigned in"
+    ServerMember ||--o{ MemberRole : has
+
+    %% Emojis and stickers
+    ChatServer ||--o{ ServerEmoji : has
+    ChatServer ||--o{ ServerSticker : has
+    MediaFile ||--o{ ServerEmoji : "image of"
+    MediaFile ||--o{ ServerSticker : "image of"
+    UserInfo ||--o{ ServerEmoji : creates
+    UserInfo ||--o{ ServerSticker : creates
+
+    %% Conversations and messages
+    ChatConversation ||--o| ChatChannel : "messages of"
+    ChatConversation ||--o| DirectConversation : "messages of"
+    UserInfo ||--o{ DirectConversation : "user 1"
+    UserInfo ||--o{ DirectConversation : "user 2"
+    ChatConversation ||--o{ ChatMessage : contains
+    UserInfo ||--o{ ChatMessage : writes
+    ChatMessage ||--o{ ChatMessageAttachment : has
+    MediaFile ||--o{ ChatMessageAttachment : "is attached as"
+    ChatMessage ||--o| ChatMessageSticker : shows
+    ServerSticker ||--o{ ChatMessageSticker : "used in"
+
+    %% Friends
+    UserInfo ||--o{ FriendRequest : sends
+    UserInfo ||--o{ FriendRequest : receives
+    UserInfo ||--o{ FriendRelation : "user 1"
+    UserInfo ||--o{ FriendRelation : "user 2"
+    FriendRequest |o--o| FriendRelation : creates
+```
 
 ### Backend Architecture:
 
-![Backend Architecture](/docs/images/development-process/BackendArchitecture.jpg)
+```mermaid
+---
+config:
+  flowchart:
+    curve: step
+---
+flowchart LR
+    subgraph Controllers
+        direction TB
+        AuthenticationController
+        UsersController
+        FriendsController
+        ChatServersController
+        ServerRoleController
+        ServerEmojiController
+        ServerStickerController
+        ChatChannelsController
+        ChatConversationsController
+        ChatMessagesController
+        FilesController
+        WebSocketController
+    end
+
+    subgraph Services
+        direction TB
+        AuthenticationService
+        AuthTokenService
+        PasswordHasherService
+        RsaKeyProvider
+        UserService
+        FriendsService
+        ChatServerService
+        ServerMemberPresenceService
+        PermissionsService
+        ServerEmojiService
+        ServerStickerService
+        ChatChannelsService
+        DirectConversationsService
+        ChatConversationsService
+        ChatMessageService
+        ChatMessageAttachmentService
+        MediaFileService
+        FileStorageService
+        MediaUrlService
+        WSServices["WSConnectionManager<br/>WSConnectionHandler<br/>WSMessageDeserializer + WS handlers<br/>WSPubSubService<br/>PresenceTracker<br/>PresenceBackgroundService<br/>PubSubQueueConsumerService"]
+    end
+
+    subgraph Repositories["Repositories and Savers"]
+        direction TB
+        AuthData["RefreshTokenService<br/>WSTicketService<br/>(direct SQL)"]
+        UserData["UserRepository<br/>UserSaver"]
+        FriendData["FriendRequestRepository<br/>FriendRelationRepository<br/>FriendRequestSaver"]
+        ServerData["ChatServerRepository<br/>ChatServerSaver<br/>ServerInvitationRepository<br/>ServerInvitationSaver<br/>ServerMemberRepository<br/>ServerMemberSaver"]
+        PermissionData["PermissionsRepository<br/>ServerRoleSaver<br/>PermissionsSaver<br/>RoleMemberSaver"]
+        EmojiData["ServerEmojiRepository<br/>ServerEmojiSaver"]
+        StickerData["ServerStickerRepository<br/>ServerStickerSaver"]
+        ChannelData["ChatChannelRepository<br/>ChatChannelsSaver"]
+        ConversationData["ChatConversationRepository<br/>DirectConversationsRepository"]
+        MessageData["ChatMessageRepository<br/>ChatMessageSaver<br/>ChatMessageStickerSaver"]
+        AttachmentData["ChatMessageAttachmentRepository<br/>ChatMessageAttachmentSaver"]
+        MediaData["MediaFileRepository<br/>MediaFileSaver"]
+        RabbitPubSubService
+        RedisPresenceStore
+    end
+
+    subgraph Providers
+        direction TB
+        PostgreSQLProvider[("PostgreSQLProvider<br/>IPersistenceProvider")]
+        S3ClientProvider[("S3ClientProvider")]
+        RabbitEnvironmentConnectionFactory[("RabbitEnvironment<br/>ConnectionFactory")]
+        RedisEnvironmentConnectionFactory[("RedisEnvironment<br/>ConnectionFactory")]
+    end
+
+    %% Controllers -> services
+    AuthenticationController --> AuthenticationService
+    UsersController --> UserService
+    FriendsController --> FriendsService
+    ChatServersController --> ChatServerService
+    ChatServersController --> ServerMemberPresenceService
+    ServerRoleController --> PermissionsService
+    ServerEmojiController --> ServerEmojiService
+    ServerStickerController --> ServerStickerService
+    ChatChannelsController --> ChatChannelsService
+    ChatConversationsController --> DirectConversationsService
+    ChatMessagesController --> ChatMessageService
+    FilesController --> FileStorageService
+    WebSocketController --> WSServices
+
+    %% Services -> services (dashed)
+    AuthenticationService -.-> UserService
+    AuthenticationService -.-> AuthTokenService
+    AuthenticationService -.-> PasswordHasherService
+    AuthTokenService -.-> RsaKeyProvider
+    UserService -.-> MediaFileService
+    FriendsService -.-> UserService
+    ChatServerService -.-> UserService
+    ChatServerService -.-> PermissionsService
+    ChatServerService -.-> MediaFileService
+    ServerEmojiService -.-> ChatServerService
+    ServerEmojiService -.-> PermissionsService
+    ServerStickerService -.-> ChatServerService
+    ServerStickerService -.-> PermissionsService
+    ChatChannelsService -.-> ChatServerService
+    ChatChannelsService -.-> PermissionsService
+    ChatMessageService -.-> ChatServerService
+    ChatMessageService -.-> FriendsService
+    ChatMessageService -.-> ChatConversationsService
+    ChatMessageService -.-> ChatMessageAttachmentService
+    ChatMessageService -.-> ServerEmojiService
+    ChatMessageService -.-> ServerStickerService
+    WSServices -.-> ChatMessageService
+    WSServices -.-> UserService
+    WSServices -.-> FriendsService
+    WSServices -.-> ChatServerService
+
+    %% Services -> repositories and savers
+    AuthenticationService --> AuthData
+    AuthenticationService --> UserData
+    UserService --> UserData
+    FriendsService --> FriendData
+    ChatServerService --> ServerData
+    ServerMemberPresenceService --> ServerData
+    PermissionsService --> PermissionData
+    ServerEmojiService --> EmojiData
+    ServerStickerService --> StickerData
+    ChatChannelsService --> ChannelData
+    DirectConversationsService --> ConversationData
+    ChatConversationsService --> ConversationData
+    ChatMessageService --> MessageData
+    ChatMessageAttachmentService --> AttachmentData
+    MediaFileService --> MediaData
+    FileStorageService --> MediaData
+    WSServices --> RabbitPubSubService
+    WSServices --> RedisPresenceStore
+    WebSocketController --> AuthData
+    ServerMemberPresenceService --> RedisPresenceStore
+
+    %% Repositories -> providers
+    AuthData & UserData & FriendData & ServerData & PermissionData & EmojiData & StickerData & ChannelData & ConversationData & MessageData & AttachmentData & MediaData --> PostgreSQLProvider
+    ChatServerService -- transactions --> PostgreSQLProvider
+    FileStorageService --> S3ClientProvider
+    MediaUrlService --> S3ClientProvider
+    RabbitPubSubService --> RabbitEnvironmentConnectionFactory
+    RedisPresenceStore --> RedisEnvironmentConnectionFactory
+
+    classDef controller fill:#c8f08f,stroke:#333,color:#000
+    classDef service fill:#ffc9d4,stroke:#333,color:#000
+    classDef data fill:#a7c8f0,stroke:#333,color:#000
+    classDef provider fill:#7b7bff,stroke:#333,color:#fff
+    class AuthenticationController,UsersController,FriendsController,ChatServersController,ServerRoleController,ServerEmojiController,ServerStickerController,ChatChannelsController,ChatConversationsController,ChatMessagesController,FilesController,WebSocketController controller
+    class AuthenticationService,AuthTokenService,PasswordHasherService,RsaKeyProvider,UserService,FriendsService,ChatServerService,ServerMemberPresenceService,PermissionsService,ServerEmojiService,ServerStickerService,ChatChannelsService,DirectConversationsService,ChatConversationsService,ChatMessageService,ChatMessageAttachmentService,MediaFileService,FileStorageService,MediaUrlService,WSServices service
+    class AuthData,UserData,FriendData,ServerData,PermissionData,EmojiData,StickerData,ChannelData,ConversationData,MessageData,AttachmentData,MediaData,RabbitPubSubService,RedisPresenceStore data
+    class PostgreSQLProvider,S3ClientProvider,RabbitEnvironmentConnectionFactory,RedisEnvironmentConnectionFactory provider
+```
 
 ### Client Architecture:
 
-![Client Architecture](/docs/images/development-process/FrontendArchitecture.png)
+Home, login and register
+
+```mermaid
+---
+config:
+  flowchart:
+    curve: step
+---
+flowchart LR
+    subgraph Views
+        direction TB
+        HomeView
+        LoginView
+        RegisterView
+    end
+    subgraph Layouts
+        direction TB
+        HomeLayout
+    end
+    subgraph Components
+        direction TB
+        Login
+        Register
+    end
+    subgraph Stores
+        direction TB
+        AuthStore
+    end
+
+    %% Renders (imports, layouts and router children)
+    RegisterView --> HomeLayout
+    LoginView --> HomeLayout
+    HomeView --> HomeLayout
+    LoginView --> Login
+    RegisterView --> Register
+
+    %% Uses stores and services
+    Login -.-> AuthStore
+    Register -.-> AuthStore
+
+    classDef view fill:#c8f08f,stroke:#333,color:#000
+    classDef component fill:#e98bb4,stroke:#333,color:#000
+    classDef store fill:#f0c430,stroke:#333,color:#000
+    classDef service fill:#a7c8f0,stroke:#333,color:#000
+    classDef infra fill:#7b7bff,stroke:#333,color:#fff
+    class HomeView,LoginView,RegisterView view
+    class Login,Register,HomeLayout component
+    class AuthStore store
+```
+
+Chat (servers and direct conversations)
+
+```mermaid
+---
+config:
+  flowchart:
+    curve: step
+---
+flowchart LR
+    subgraph Views
+        direction TB
+        ChatView
+        DirectConversationView
+    end
+    subgraph Layouts
+        direction TB
+        MainLayout
+    end
+    subgraph Components
+        direction TB
+        ChannelsList
+        ChatConversationView
+        ChatInfo
+        ChatLayout
+        ChatLeftBar
+        ChatMessageBar
+        ChatMessages
+        ChatSideBar
+        CreateChannel
+        CreateChannelForm
+        CreateServerForm
+        FriendsBar
+        FriendsList
+        InviteMemberForm
+        SendFriendRequestForm
+        ServerChannelsBar
+        ServerList
+        ServerMembersPanel
+        ServerName
+        UpdateChannelForm
+    end
+    subgraph Stores
+        direction TB
+        ConversationStore
+        DirectConversationStore
+        PresenceStore
+        ServerEmojisStore
+        ServerInfoStore
+        ServerMembersStore
+        ServerStickersStore
+    end
+    subgraph Services
+        direction TB
+        ChatChannelService
+        ChatServerService
+        FriendsService
+        MediaFileService
+        WebSocketsMessageService
+    end
+
+    %% Renders (imports, layouts and router children)
+    DirectConversationView --> MainLayout
+    ChatView --> MainLayout
+    ChatView --> ChatLayout
+    DirectConversationView --> ChatConversationView
+    DirectConversationView --> ChatSideBar
+    DirectConversationView --> FriendsBar
+    ChatLayout --> ChatConversationView
+    ChatLayout --> ChatLeftBar
+    ChatLayout --> ChatSideBar
+    ChatLayout --> ServerMembersPanel
+    ChatConversationView --> ChatInfo
+    ChatConversationView --> ChatMessageBar
+    ChatConversationView --> ChatMessages
+    ChatSideBar --> CreateServerForm
+    ChatSideBar --> ServerList
+    FriendsBar --> FriendsList
+    FriendsBar --> SendFriendRequestForm
+    ChatLeftBar --> ServerChannelsBar
+    ServerChannelsBar --> ChannelsList
+    ServerChannelsBar --> CreateChannel
+    ServerChannelsBar --> ServerName
+    ChannelsList --> UpdateChannelForm
+    CreateChannel --> CreateChannelForm
+    ServerName --> InviteMemberForm
+
+    %% Uses stores and services
+    ChannelsList -.-> ServerInfoStore
+    ChatConversationView -.-> ServerInfoStore
+    ChatLayout -.-> ServerInfoStore
+    ChatLayout -.-> WebSocketsMessageService
+    ChatLeftBar -.-> ServerInfoStore
+    ChatMessageBar -.-> ConversationStore
+    ChatMessageBar -.-> MediaFileService
+    ChatMessageBar -.-> ServerEmojisStore
+    ChatMessageBar -.-> ServerInfoStore
+    ChatMessageBar -.-> ServerStickersStore
+    ChatMessageBar -.-> WebSocketsMessageService
+    ChatMessages -.-> ConversationStore
+    ChatMessages -.-> ServerEmojisStore
+    ChatMessages -.-> ServerInfoStore
+    ChatSideBar -.-> ServerInfoStore
+    ChatView -.-> WebSocketsMessageService
+    CreateChannel -.-> ServerInfoStore
+    CreateChannelForm -.-> ChatChannelService
+    CreateServerForm -.-> ChatServerService
+    CreateServerForm -.-> MediaFileService
+    DirectConversationView -.-> ConversationStore
+    DirectConversationView -.-> DirectConversationStore
+    DirectConversationView -.-> ServerInfoStore
+    DirectConversationView -.-> WebSocketsMessageService
+    FriendsList -.-> DirectConversationStore
+    FriendsList -.-> FriendsService
+    InviteMemberForm -.-> ChatServerService
+    SendFriendRequestForm -.-> FriendsService
+    ServerList -.-> ServerInfoStore
+    ServerMembersPanel -.-> PresenceStore
+    ServerMembersPanel -.-> ServerMembersStore
+    ServerName -.-> ServerInfoStore
+    UpdateChannelForm -.-> ChatChannelService
+    UpdateChannelForm -.-> ServerInfoStore
+
+    classDef view fill:#c8f08f,stroke:#333,color:#000
+    classDef component fill:#e98bb4,stroke:#333,color:#000
+    classDef store fill:#f0c430,stroke:#333,color:#000
+    classDef service fill:#a7c8f0,stroke:#333,color:#000
+    classDef infra fill:#7b7bff,stroke:#333,color:#fff
+    class ChatView,DirectConversationView view
+    class ChannelsList,ChatConversationView,ChatInfo,ChatLayout,ChatLeftBar,ChatMessageBar,ChatMessages,ChatSideBar,CreateChannel,CreateChannelForm,CreateServerForm,FriendsBar,FriendsList,InviteMemberForm,SendFriendRequestForm,ServerChannelsBar,ServerList,ServerMembersPanel,ServerName,UpdateChannelForm,MainLayout component
+    class ConversationStore,DirectConversationStore,PresenceStore,ServerEmojisStore,ServerInfoStore,ServerMembersStore,ServerStickersStore store
+    class ChatChannelService,ChatServerService,FriendsService,MediaFileService,WebSocketsMessageService service
+```
+
+Server settings
+
+```mermaid
+---
+config:
+  flowchart:
+    curve: step
+---
+flowchart LR
+    subgraph Views
+        direction TB
+        ServerSettingsView
+    end
+    subgraph Layouts
+        direction TB
+        MainLayout
+    end
+    subgraph Components
+        direction TB
+        ActiveMembers
+        AddMemberToRole
+        ChatSideBar
+        CreateRoleForm
+        CreateServerEmojiForm
+        CreateServerStickerForm
+        InviteMemberForm
+        RoleMembers
+        RolePermissions
+        RoleSettings
+        RoleSettingsSections
+        RolesList
+        ServerEmojis
+        ServerInvitations
+        ServerName
+        ServerSettingsMember
+        ServerSettingsProfile
+        ServerSettingsSections
+        ServerStickers
+        UpdateServerEmojiForm
+        UpdateServerStickerForm
+    end
+    subgraph Stores
+        direction TB
+        ServerEmojisStore
+        ServerInfoStore
+        ServerStickersStore
+    end
+    subgraph Services
+        direction TB
+        ChatServerService
+        MediaFileService
+        PermissionsService
+        WebSocketsMessageService
+    end
+
+    %% Renders (imports, layouts and router children)
+    ServerSettingsView --> MainLayout
+    ServerSettingsView --> ChatSideBar
+    ServerSettingsView --> RoleSettingsSections
+    ServerSettingsView --> RolesList
+    ServerSettingsView --> ServerEmojis
+    ServerSettingsView --> ServerSettingsMember
+    ServerSettingsView --> ServerSettingsProfile
+    ServerSettingsView --> ServerSettingsSections
+    ServerSettingsView --> ServerStickers
+    RoleSettingsSections --> RoleMembers
+    RoleSettingsSections --> RolePermissions
+    RoleSettingsSections --> RoleSettings
+    RolesList --> CreateRoleForm
+    ServerEmojis --> CreateServerEmojiForm
+    ServerEmojis --> UpdateServerEmojiForm
+    ServerSettingsMember --> ActiveMembers
+    ServerSettingsMember --> ServerInvitations
+    ServerSettingsSections --> ServerName
+    ServerStickers --> CreateServerStickerForm
+    ServerStickers --> UpdateServerStickerForm
+    RoleMembers --> AddMemberToRole
+    ServerName --> InviteMemberForm
+
+    %% Uses stores and services
+    ActiveMembers -.-> ChatServerService
+    ActiveMembers -.-> ServerInfoStore
+    ActiveMembers -.-> WebSocketsMessageService
+    AddMemberToRole -.-> PermissionsService
+    AddMemberToRole -.-> ServerInfoStore
+    CreateRoleForm -.-> PermissionsService
+    CreateServerEmojiForm -.-> MediaFileService
+    CreateServerEmojiForm -.-> ServerEmojisStore
+    CreateServerStickerForm -.-> MediaFileService
+    CreateServerStickerForm -.-> ServerStickersStore
+    InviteMemberForm -.-> ChatServerService
+    RoleMembers -.-> PermissionsService
+    RoleMembers -.-> ServerInfoStore
+    RoleMembers -.-> WebSocketsMessageService
+    RolePermissions -.-> PermissionsService
+    RolePermissions -.-> ServerInfoStore
+    RoleSettings -.-> PermissionsService
+    RoleSettings -.-> ServerInfoStore
+    RoleSettingsSections -.-> PermissionsService
+    RoleSettingsSections -.-> ServerInfoStore
+    RolesList -.-> PermissionsService
+    RolesList -.-> ServerInfoStore
+    RolesList -.-> WebSocketsMessageService
+    ServerEmojis -.-> ServerEmojisStore
+    ServerEmojis -.-> ServerInfoStore
+    ServerInvitations -.-> ChatServerService
+    ServerInvitations -.-> ServerInfoStore
+    ServerName -.-> ServerInfoStore
+    ServerSettingsMember -.-> ServerInfoStore
+    ServerSettingsProfile -.-> ChatServerService
+    ServerSettingsProfile -.-> MediaFileService
+    ServerSettingsProfile -.-> ServerInfoStore
+    ServerSettingsSections -.-> ServerInfoStore
+    ServerSettingsView -.-> ServerInfoStore
+    ServerSettingsView -.-> WebSocketsMessageService
+    ServerStickers -.-> ServerInfoStore
+    ServerStickers -.-> ServerStickersStore
+    UpdateServerEmojiForm -.-> ServerEmojisStore
+    UpdateServerStickerForm -.-> ServerStickersStore
+
+    classDef view fill:#c8f08f,stroke:#333,color:#000
+    classDef component fill:#e98bb4,stroke:#333,color:#000
+    classDef store fill:#f0c430,stroke:#333,color:#000
+    classDef service fill:#a7c8f0,stroke:#333,color:#000
+    classDef infra fill:#7b7bff,stroke:#333,color:#fff
+    class ServerSettingsView view
+    class ActiveMembers,AddMemberToRole,ChatSideBar,CreateRoleForm,CreateServerEmojiForm,CreateServerStickerForm,InviteMemberForm,RoleMembers,RolePermissions,RoleSettings,RoleSettingsSections,RolesList,ServerEmojis,ServerInvitations,ServerName,ServerSettingsMember,ServerSettingsProfile,ServerSettingsSections,ServerStickers,UpdateServerEmojiForm,UpdateServerStickerForm,MainLayout component
+    class ServerEmojisStore,ServerInfoStore,ServerStickersStore store
+    class ChatServerService,MediaFileService,PermissionsService,WebSocketsMessageService service
+```
+
+User settings
+
+```mermaid
+---
+config:
+  flowchart:
+    curve: step
+---
+flowchart LR
+    subgraph Views
+        direction TB
+        UserSettings
+    end
+    subgraph Layouts
+        direction TB
+        MainLayout
+    end
+    subgraph Components
+        direction TB
+        ChatSideBar
+        FriendRequestsSettings
+        ReceivedFriendRequests
+        SentFriendRequests
+        UserServerInvitations
+        UserSettingsProfile
+        UserSettingsSections
+    end
+    subgraph Stores
+        direction TB
+        ServerInfoStore
+    end
+    subgraph Services
+        direction TB
+        ChatServerService
+        FriendsService
+        MediaFileService
+        UserService
+        WebSocketsMessageService
+    end
+
+    %% Renders (imports, layouts and router children)
+    UserSettings --> MainLayout
+    UserSettings --> ChatSideBar
+    UserSettings --> FriendRequestsSettings
+    UserSettings --> UserServerInvitations
+    UserSettings --> UserSettingsProfile
+    UserSettings --> UserSettingsSections
+    FriendRequestsSettings --> ReceivedFriendRequests
+    FriendRequestsSettings --> SentFriendRequests
+
+    %% Uses stores and services
+    ReceivedFriendRequests -.-> FriendsService
+    SentFriendRequests -.-> FriendsService
+    UserServerInvitations -.-> ChatServerService
+    UserSettings -.-> ServerInfoStore
+    UserSettings -.-> WebSocketsMessageService
+    UserSettingsProfile -.-> MediaFileService
+    UserSettingsProfile -.-> UserService
+
+    classDef view fill:#c8f08f,stroke:#333,color:#000
+    classDef component fill:#e98bb4,stroke:#333,color:#000
+    classDef store fill:#f0c430,stroke:#333,color:#000
+    classDef service fill:#a7c8f0,stroke:#333,color:#000
+    classDef infra fill:#7b7bff,stroke:#333,color:#fff
+    class UserSettings view
+    class ChatSideBar,FriendRequestsSettings,ReceivedFriendRequests,SentFriendRequests,UserServerInvitations,UserSettingsProfile,UserSettingsSections,MainLayout component
+    class ServerInfoStore store
+    class ChatServerService,FriendsService,MediaFileService,UserService,WebSocketsMessageService service
+```
+
+Stores and services
+
+```mermaid
+---
+config:
+  flowchart:
+    curve: step
+---
+flowchart LR
+    subgraph Stores
+        direction TB
+        AuthStore
+        ConversationStore
+        DirectConversationStore
+        PresenceStore
+        ServerEmojisStore
+        ServerInfoStore
+        ServerMembersStore
+        ServerStickersStore
+    end
+    subgraph Services
+        direction TB
+        ChatChannelService
+        ChatMessageService
+        ChatServerService
+        ConversationService
+        FriendsService
+        MediaFileService
+        PermissionsService
+        ServerEmojiService
+        ServerStickerService
+        UserService
+        WebSocketsMessageService
+        PresenceSync
+        ApiService
+        WebSocketService
+    end
+
+    %% Uses stores and services
+    ApiService -.-> AuthStore
+    AuthStore -.-> ApiService
+    ChatChannelService -.-> ApiService
+    ChatMessageService -.-> ApiService
+    ChatServerService -.-> ApiService
+    ConversationService -.-> ApiService
+    ConversationStore -.-> ChatMessageService
+    ConversationStore -.-> WebSocketsMessageService
+    DirectConversationStore -.-> ConversationService
+    FriendsService -.-> ApiService
+    MediaFileService -.-> ApiService
+    PermissionsService -.-> ApiService
+    PresenceSync -.-> PresenceStore
+    PresenceSync -.-> WebSocketsMessageService
+    ServerEmojiService -.-> ApiService
+    ServerEmojisStore -.-> ServerEmojiService
+    ServerInfoStore -.-> ChatChannelService
+    ServerInfoStore -.-> ChatServerService
+    ServerInfoStore -.-> ConversationStore
+    ServerInfoStore -.-> PermissionsService
+    ServerMembersStore -.-> ChatServerService
+    ServerMembersStore -.-> PresenceStore
+    ServerStickerService -.-> ApiService
+    ServerStickersStore -.-> ServerStickerService
+    UserService -.-> ApiService
+    WebSocketsMessageService -.-> ApiService
+    WebSocketsMessageService -.-> WebSocketService
+
+    classDef view fill:#c8f08f,stroke:#333,color:#000
+    classDef component fill:#e98bb4,stroke:#333,color:#000
+    classDef store fill:#f0c430,stroke:#333,color:#000
+    classDef service fill:#a7c8f0,stroke:#333,color:#000
+    classDef infra fill:#7b7bff,stroke:#333,color:#fff
+    class AuthStore,ConversationStore,DirectConversationStore,PresenceStore,ServerEmojisStore,ServerInfoStore,ServerMembersStore,ServerStickersStore store
+    class ChatChannelService,ChatMessageService,ChatServerService,ConversationService,FriendsService,MediaFileService,PermissionsService,ServerEmojiService,ServerStickerService,UserService,WebSocketsMessageService,PresenceSync service
+    class ApiService,WebSocketService infra
+```
 
 ### Deployment:
 
