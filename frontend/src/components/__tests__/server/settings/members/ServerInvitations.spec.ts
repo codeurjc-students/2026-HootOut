@@ -117,7 +117,9 @@ describe('ServerInvitations.vue', () => {
     it('shows the name of the current server and the page title', async () => {
       const wrapper = await mountServerInvitations()
 
-      expect(wrapper.find('h2').text()).toBe('Server: My Server')
+      expect(wrapper.findComponent(RouterLinkStub).text()).toContain(
+        'Server Invitations: My Server'
+      )
       expect(wrapper.find('h1').text()).toBe('Server Invitations:')
     })
   })

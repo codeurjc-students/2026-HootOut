@@ -609,10 +609,24 @@ namespace HootOut.Permissions.IntegrationTests.Services
 
             await FluentActions.Awaiting(() => permissionsService.UpdateRolePermissionsAsync(new UpdateRolePermissionsRequest
             {
-                AddPermissions = [ServerPermissionType.Undefined, (ServerPermissionType)20, ServerPermissionType.CreateChannels]
+                // 25 is not a permission (20 was free until ModifyServer took it)
+                AddPermissions = [ServerPermissionType.Undefined, (ServerPermissionType)25, ServerPermissionType.CreateChannels]
             }, server.Id, role.Id, owner.Id, ct)).Should().NotThrowAsync();
 
             (await permissionsService.GetRolePermissionsAsync(server.Id, role.Id, owner.Id, ct)).Should().Equal(ServerPermissionType.CreateChannels);
+        }
+
+        /// <summary>ModifyServer reuses the value 20, which the CHECK of RolePermission already allowed: it can be stored in a role.</summary>
+        [Fact]
+        public async Task UpdateRolePermissions_ModifyServer_IsStored()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var owner = await helper.CreateUserAsync(ct: ct);
+            var server = await helper.CreateServerAsync(owner.Id, ct: ct);
+            var role = await helper.CreateRoleAsync(server.Id, owner.Id, [ServerPermissionType.ModifyServer], ct: ct);
+
+            ((short)ServerPermissionType.ModifyServer).Should().Be(20);
+            (await permissionsService.GetRolePermissionsAsync(server.Id, role.Id, owner.Id, ct)).Should().Equal(ServerPermissionType.ModifyServer);
         }
 
         [Fact]
@@ -907,6 +921,8 @@ namespace HootOut.Permissions.IntegrationTests.Services
                         var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "send", ChatServerId = server.Id }, owner.Id, ct);
                         return () => chatMessageService.ValidateUserCanSendMessagesInConversationAsync(channel.ChatConversationId, actor.Id, ct);
                     }
+                case ServerPermissionType.ModifyServer:
+                    return () => helper.ChatServerService.UpdateChatServerAsync(server.Id, new UpdateChatServerRequest { Name = $"renamed {Guid.NewGuid():N}"[..20] }, actor.Id, ct);
                 case ServerPermissionType.AddMembers:
                     {
                         var invited = await helper.CreateUserAsync(ct: ct);

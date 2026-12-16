@@ -67,7 +67,7 @@ describe('ServerSettingsProfile.vue', () => {
 
       const link = wrapper.findComponent(RouterLinkStub)
       expect(link.props('to')).toEqual({ name: 'serverSettings' })
-      expect(link.text()).toContain('Server Profile:')
+      expect(link.text()).toContain('Server Settings: My Server')
     })
 
     it('shows the page title', () => {
