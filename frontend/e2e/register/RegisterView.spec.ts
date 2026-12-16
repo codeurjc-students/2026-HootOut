@@ -48,7 +48,7 @@ test('test register user bad request', async ({ page }) => {
   await page.getByRole('button', { name: 'Create Account' }).click()
 
   await expect(page.locator('.custom-form-error')).toHaveText(
-    'Something went wrong. Please try again.'
+    `'Email' is not a valid email address.`
   )
 })
 

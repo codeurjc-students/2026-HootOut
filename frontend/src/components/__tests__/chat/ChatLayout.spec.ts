@@ -150,6 +150,12 @@ describe('ChatLayout.vue', () => {
     messageService.getMessagesByConversationId.mockResolvedValue(emptyPage())
   })
 
+  it('connects the websocket when it is mounted', async () => {
+    await mountAt('/chat')
+
+    expect(ws.tryReconnect).toHaveBeenCalledTimes(1)
+  })
+
   describe('without a server', () => {
     it('does not load any server', async () => {
       await mountAt('/chat')

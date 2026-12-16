@@ -33,9 +33,7 @@ test('test login user bad request', async ({ page }) => {
   await expect(logInBtn).toBeEnabled()
   await logInBtn.click()
 
-  await expect(page.locator('.custom-form-error')).toHaveText(
-    'Something went wrong. Please try again.'
-  )
+  await expect(page.locator('.custom-form-error')).toHaveText('Invalid username or password.')
 })
 
 test('test login user ok', async ({ page, request }) => {
