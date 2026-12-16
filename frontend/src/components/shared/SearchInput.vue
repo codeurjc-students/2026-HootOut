@@ -11,7 +11,7 @@
 </script>
 
 <template>
-  <div class="search-input py-4">
+  <div class="search-input">
     <div class="custom-form-label-wrapper text-left">
       <label for="search-member-name">{{ label }}</label>
     </div>

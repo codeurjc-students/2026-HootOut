@@ -84,13 +84,19 @@
 </script>
 
 <template>
-  <div class="flex h-full flex-col p-4">
-    <GoBackLink class="text-sm font-semibold" :to="{ name: 'roleSettingsSections' }">
-      Role Settings: {{ role?.name }}</GoBackLink
+  <div
+    class="flex h-full w-full flex-col background-primary p-0 md:border-1 md:background-soft md:p-4"
+  >
+    <GoBackLink class="p-2 text-sm font-semibold" :to="{ name: 'roleSettingsSections' }">
+      Role Permissions: {{ role?.name }}</GoBackLink
     >
-    <h1 class="mt-2 ml-2 hidden pb-4 text-2xl font-semibold md:block">Role Settings:</h1>
+    <h1 class="hidden text-2xl md:block">Role Permissions:</h1>
+    <h2 class="px-4 pt-0 pb-2 text-sm font-semibold md:hidden">
+      Server: {{ currentServer?.name }}
+    </h2>
+
     <div
-      class="mt-2 flex flex-1 flex-col overflow-y-auto rounded-xl border-1 background-primary p-2 text-lg md:h-[80%] md:p-4"
+      class="mt-0 flex flex-1 flex-col overflow-y-auto rounded-xl border-1 background-primary p-2 text-lg md:mt-4 md:h-[80%] md:p-4"
       v-if="role && hasPermissions(ServerPermissionType.ModifyRoles)"
     >
       <div

@@ -53,6 +53,7 @@
 <template>
   <div class="flex h-[80vh] flex-col pt-4 md:h-[60vh]">
     <SearchInput
+      class="mb-2"
       label="Search Members:"
       :value="username"
       @input="searchByUsername"

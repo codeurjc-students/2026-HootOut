@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import GoBackLink from '@/components/shared/GoBackLink.vue'
+  import SearchInput from '@/components/shared/SearchInput.vue'
   import PaginatedTable from '@/components/shared/table/PaginatedTable.vue'
   import ChatServerService from '@/services/chatServer/ChatServerService'
   import { dateTimeMapper } from '@/services/common/utils'
@@ -57,11 +58,12 @@
 </script>
 
 <template>
-  <div class="h-full w-full p-4">
+  <div class="h-full w-full background-primary p-0 md:border-1 md:background-soft md:p-4">
     <GoBackLink class="p-2 text-sm font-semibold" :to="{ name: 'userSettings' }">
       Server Invitations:
     </GoBackLink>
-    <h1 class="mt-2 ml-2 hidden text-2xl font-semibold md:block">Server Invitations:</h1>
+    <h1 class="mb-4 hidden text-2xl md:block">Server Invitations:</h1>
+
     <div class="h-[80%] max-h-[80%]">
       <PaginatedTable
         :headers="[

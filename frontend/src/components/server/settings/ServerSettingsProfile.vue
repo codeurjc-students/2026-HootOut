@@ -122,15 +122,17 @@
 </script>
 
 <template>
-  <div class="p-4">
-    <GoBackLink :to="{ name: 'serverSettings' }"> Server Profile: </GoBackLink>
-    <h1 class="mt-2 ml-2 hidden text-2xl font-semibold md:block">Server Settings:</h1>
+  <div class="flex h-full w-full flex-col background-primary p-0 md:border-1 md:p-4">
+    <GoBackLink class="p-2 text-sm font-semibold border-top-1" :to="{ name: 'serverSettings' }">
+      Server Settings: {{ currentServer?.name }}
+    </GoBackLink>
+    <h1 class="hidden text-2xl md:block">Server Settings:</h1>
 
     <!-- With ModifyServer: the name and the picture can be changed -->
     <form
       v-if="currentServer && canModify"
-      id="server-profile-form "
-      class="flex flex-col p-2 text-lg md:p-4 xl:max-w-[720px]"
+      id="server-profile-form"
+      class="flex flex-col px-4 text-lg md:p-0 xl:max-w-[720px]"
       novalidate
       @submit.prevent="onSubmit"
     >
@@ -148,7 +150,7 @@
 
         <button
           type="button"
-          class="pointer button-action w-fit py-1!"
+          class="pointer button-action py-1! md:w-fit"
           id="change-server-picture"
           :disabled="uploading || submitting"
           @click="selectFile"
@@ -173,7 +175,7 @@
       </div>
 
       <div class="py-2 border-bottom-1">
-        <label for="server-name" class="font-semibold">Server Name:</label>
+        <label for="server-name" class="font-semibold">Server Name: *</label>
         <div class="custom-form-input-wrapper">
           <input
             id="server-name"

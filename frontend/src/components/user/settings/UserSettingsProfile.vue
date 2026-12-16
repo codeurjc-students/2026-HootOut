@@ -100,12 +100,17 @@
 </script>
 
 <template>
-  <form class="p-4" novalidate @submit.prevent="onSubmit">
-    <GoBackLink class="text-sm font-semibold" :to="{ name: 'userSettings' }">
+  <form
+    class="flex h-full w-full flex-col background-primary p-0 md:border-1 md:p-4"
+    novalidate
+    @submit.prevent="onSubmit"
+  >
+    <GoBackLink class="p-2 text-sm font-semibold border-top-1" :to="{ name: 'userSettings' }">
       User Profile:
     </GoBackLink>
-    <h1 class="mt-2 ml-2 hidden text-2xl font-semibold md:block">User Profile:</h1>
-    <div class="flex flex-col px-4 py-2 text-lg md:p-4 xl:max-w-[720px]" v-if="user">
+    <h1 class="hidden text-2xl md:block">User Profile:</h1>
+
+    <div class="flex flex-col px-4 text-lg md:p-0 xl:max-w-[720px]" v-if="user">
       <div class="flex flex-col py-2 border-bottom-1">
         <div class="font-semibold">User Profile Picture:</div>
         <RoundedProfilePicture
@@ -118,7 +123,7 @@
         <button
           type="button"
           @submit=""
-          class="pointer button-action w-fit py-1!"
+          class="pointer button-action py-1! md:w-fit"
           @click="async () => await selectFile()"
         >
           Change Profile picture

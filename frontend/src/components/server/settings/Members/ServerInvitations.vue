@@ -60,16 +60,15 @@
 </script>
 
 <template>
-  <div class="h-full w-full background-soft p-0 md:border-1 md:p-4">
+  <div class="h-full w-full background-primary p-0 md:border-1 md:background-soft md:p-4">
     <GoBackLink class="p-2 text-sm font-semibold" :to="{ name: 'serverMembers' }">
-      Server Invitations:
+      Server Invitations: {{ currentServer?.name }}
     </GoBackLink>
-    <h2 class="px-4 pt-0 text-sm font-semibold md:hidden">Server: {{ currentServer?.name }}</h2>
 
     <h1 class="mb-4 hidden text-2xl md:block">Server Invitations:</h1>
 
     <SearchInput
-      class="px-2 md:py-2!"
+      class="px-2 py-2"
       label="Search Invitations:"
       :value="username"
       @input="searchByUsername"

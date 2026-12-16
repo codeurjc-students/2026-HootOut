@@ -149,8 +149,8 @@
   <div
     class="flex h-full w-full flex-col background-primary p-0 md:border-1 md:background-soft md:p-4"
   >
-    <GoBackLink class="p-2 text-sm font-semibold" :to="{ name: 'serverSettings' }">
-      Emojis:
+    <GoBackLink class="p-2 text-sm font-semibold border-top-1" :to="{ name: 'serverSettings' }">
+      Emojis: {{ currentServer?.name }}
     </GoBackLink>
     <h1 class="mb-2 hidden text-2xl md:block">Emojis:</h1>
 

@@ -62,13 +62,12 @@
 <template>
   <div class="h-full w-full background-primary p-0 md:border-1 md:background-soft md:p-4">
     <GoBackLink class="p-2 text-sm font-semibold" :to="{ name: 'serverMembers' }">
-      Active Members:
+      Active Members: {{ currentServer?.name }}
     </GoBackLink>
-    <h2 class="px-4 pt-0 text-sm font-semibold md:hidden">Server: {{ currentServer?.name }}</h2>
     <h1 class="mb-4 hidden text-2xl md:block">Active Members:</h1>
 
     <SearchInput
-      class="px-4 md:py-2!"
+      class="px-2 py-2 md:px-4"
       label="Search Members:"
       :value="username"
       @input="searchByUsername"

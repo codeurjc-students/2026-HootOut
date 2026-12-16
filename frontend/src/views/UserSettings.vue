@@ -2,6 +2,7 @@
   import ChatSideBar from '@/components/chat/ChatSideBar.vue'
   import UserSettingsSections from '@/components/user/settings/UserSettingsSections.vue'
   import wsMessageService from '@/services/common/websocketsMessage/WebSocketsMessageService'
+  import { serverInfoStore } from '@/stores/serverInfo'
   import { userInfoStore } from '@/stores/userInfo'
   import { storeToRefs } from 'pinia'
   import { onMounted, ref, watch } from 'vue'
@@ -10,12 +11,14 @@
   const route = useRoute()
   const userInfo = userInfoStore()
   const { user } = storeToRefs(userInfo)
+  const serverInfo = serverInfoStore()
 
   const mobileClass = ref('settings-list')
 
   watch(
     () => route.name,
     async (name) => {
+      serverInfo.setCurrentServer
       if (name == 'userSettings') {
         mobileClass.value = 'settings-list'
       } else {
@@ -30,6 +33,7 @@
   onMounted(async () => {
     try {
       await wsMessageService.tryReconnect()
+      serverInfo.setCurrentServerSettings(undefined)
     } catch {
       // The members are shown offline; the automatic reconnection keeps trying
     }

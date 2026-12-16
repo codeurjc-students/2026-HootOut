@@ -91,16 +91,21 @@
 </script>
 
 <template>
-  <div class="p-4">
-    <GoBackLink class="text-sm font-semibold" :to="{ name: 'roleSettingsSections' }">
-      Role Settings:
+  <div
+    class="flex h-full w-full flex-col background-primary p-0 md:border-1 md:background-soft md:p-4"
+  >
+    <GoBackLink class="p-2 text-sm font-semibold" :to="{ name: 'roleSettingsSections' }">
+      Role Settings: {{ role?.name }}
     </GoBackLink>
-    <h1 class="mt-2 ml-2 hidden text-2xl font-semibold md:block">Role Settings:</h1>
+    <h2 class="px-4 pt-0 pb-2 text-sm font-semibold md:hidden">
+      Server: {{ currentServer?.name }}
+    </h2>
+    <h1 class="hidden text-2xl md:block">Role Settings:</h1>
 
-    <div class="flex flex-col px-2 text-lg md:p-4 xl:max-w-[720px]" v-if="role">
+    <div class="flex flex-col px-4 text-lg md:p-0 xl:max-w-[720px]" v-if="role">
       <p v-if="error" class="custom-form-error" role="alert">{{ error }}</p>
       <form class="custom-form" id="update-role-form" novalidate @submit.prevent="onSubmit">
-        <div class="custom-form-row border-bottom-1">
+        <div class="custom-form-row mt-0! border-bottom-1">
           <div class="custom-form-label-wrapper">
             <label for="update-role-name">Role Name: * </label>
           </div>
