@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import GoBackLink from '@/components/shared/GoBackLink.vue'
+  import SearchInput from '@/components/shared/SearchInput.vue'
   import PaginatedTable from '@/components/shared/table/PaginatedTable.vue'
   import { dateTimeMapper } from '@/services/common/utils'
   import FriendsService from '@/services/friendsService/FriendsService'
@@ -14,8 +15,16 @@
   import { ref } from 'vue'
 
   const table = ref<InstanceType<typeof PaginatedTable> | null>(null)
+  const username = ref<string | undefined>()
+
+  async function searchByUsername(event: InputEvent) {
+    if (!(event.currentTarget instanceof HTMLInputElement)) return
+    username.value = event?.currentTarget?.value
+    await table.value?.getFirstPage()
+  }
 
   async function getSentFriendRequests(request: PageRequest): Promise<PageResult<FriendRequest>> {
+    request.search = username.value
     return await FriendsService.getSentFriendRequests(request)
   }
 
@@ -50,6 +59,13 @@
     </GoBackLink>
 
     <h1 class="mb-4 hidden text-2xl md:block">Sent Friend Requests:</h1>
+    <SearchInput
+      class="px-2 py-2"
+      label="Search Invitations:"
+      :value="username"
+      @input="searchByUsername"
+      placeholder="User Name"
+    />
     <div class="h-[80%] max-h-[80%]">
       <PaginatedTable
         :headers="[
