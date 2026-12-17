@@ -50,7 +50,7 @@ then
 	SET "ChatConversationId" = gen_random_uuid();
 
 	INSERT INTO "HootOut"."ChatConversation" ("Id", "ConversationType", "CreatedAt", "ModifiedAt")
-	SELECT c."ChatConversationId", 0, c."CreatedAt", c."ModifiedAt"
+	SELECT c."ChatConversationId", 10, c."CreatedAt", c."ModifiedAt"
 	FROM "HootOut"."ChatChannel" c;
 
 	ALTER TABLE "HootOut"."ChatChannel"

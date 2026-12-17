@@ -213,3 +213,17 @@ Users will be able to insert emojis on a message. User will be able to send a st
 ##### Usage:
 
 Chat with Claude planning the feature, the scope, the permissions and making decisions on implementation details. Iterating with Claude on the implementation of the emoji functionallity, since it was more complex. Writing some tests to validate the behaviour.
+
+#### Objective: Update documentation
+
+##### Date:
+
+17/12/2026
+
+##### Tool:
+
+Claude Chat, Opus 5.5 Medium
+
+##### Usage:
+
+Updated domain model, backend and frontend diagrams in development guide to reflect the updates made.

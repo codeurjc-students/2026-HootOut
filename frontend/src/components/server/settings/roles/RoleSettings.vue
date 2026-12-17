@@ -100,7 +100,7 @@
     <h2 class="px-4 pt-0 pb-2 text-sm font-semibold md:hidden">
       Server: {{ currentServer?.name }}
     </h2>
-    <h1 class="hidden text-2xl md:block">Role Settings:</h1>
+    <h1 class="mb-2 hidden text-2xl md:block">Role Settings:</h1>
 
     <div class="flex flex-col px-4 text-lg md:p-0 xl:max-w-[720px]" v-if="role">
       <p v-if="error" class="custom-form-error" role="alert">{{ error }}</p>

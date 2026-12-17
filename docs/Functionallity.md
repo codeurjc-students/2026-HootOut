@@ -30,7 +30,7 @@ After creating a Channel, users can update the Channel name and delete the Chann
 ## Sending Messages:
 
 ![Send Messages](/docs/images/functionallity/8-SendMessages.png)
-Users can send messages in the Channels of the Server they are part of. Each channel has their own separate messages.
+Users can send messages in the Channels of the Server they are part of. Each channel has their own separate messages. They can also send direct messages to their friends
 
 ![Preview Files](/docs/images/functionallity/9-PreviewSendFiles.png)
 Inside a Channel, Users can also add attachments to their messages. They can attach images, videos, audio and document files. They can preview, add or remove them to the message.
@@ -67,14 +67,66 @@ After joining the Server, Users can send messages in real time
 ## Server Profile:
 
 ![Server Profile](/docs/images/functionallity/12-ServerProfile.png)
-On the Server settings, Users can see the Server profile
+On the Server settings, Users can see the Server profile. If they have permissions, they can modify the picture and Server name
+
+## Server Roles and Permissions:
+
+![Server Roles](/docs/images/functionallity/23-ServerRoles.png)
+When creating a Server, the Role Admin is created and assigned to the Server Owner. The Admin Role has all the permissions. The Role Member is also created, and new members will have this default Role. Admin and Member Role name cannot be modified.
+
+## Create a new Role:
+
+![Create Role](/docs/images/functionallity/24-CreateRole.png)
+Users with permissions can create a new Role.
+
+## Role Settings:
+
+![Role Settings](/docs/images/functionallity/25-RoleSettings.png)
+Users with permissions can modify the Role name of non-default Roles (Admin and Member)
+
+## Role Permissions:
+
+![Role Permissions](/docs/images/functionallity/26-RolePermissions.png)
+Users with permissions modify the permissions of a Role (except to the Admin Role).
+
+## Role Members:
+
+![Role Members](/docs/images/functionallity/27-RoleMembers.png)
+![Add Member to Role](/docs/images/functionallity/28-AddmemberToRole.png)
+Users with permissions can add or remove members from a Role.
+
+## Server Emojis:
+
+![Server Emojis](/docs/images/functionallity/29-ServerEmojis.png)
+![Add Emoji to Server](/docs/images/functionallity/30-AddServerEmoji.png)
+![Send Server Emojis](/docs/images/functionallity/33-CustomEmojis.png)
+Users with permissions can upload stickers to the Server. There is a limit of 50 emojis in a Server. Users can rename the emoji and delete them.
+
+## Server Stickers:
+
+![Server Sticker](/docs/images/functionallity/31-ServerStickers.png)
+![Add Sticker to Server](/docs/images/functionallity/32-AddServerSticker.png)
+![Send Server Stickers](/docs/images/functionallity/34-CustomStickers.png)
+Users with permissions can upload emojis to the Server. There is a limit of 50 emojis in a Server. Users can rename the emoji and delete them.
+
+## Direct Messages:
+
+![Direct Messages](/docs/images/functionallity/35-DirectMessages.png)
+![Direct Messages Conversation](/docs/images/functionallity/39-DirectMessagesConversation.png)
+![Add Friend](/docs/images/functionallity/36-AddFriends.png)
+![Received Friend Requests](/docs/images/functionallity/37-ReceivedFriendRequests.png)
+![Sent Friend Requests](/docs/images/functionallity/38-SentFriendRequests.png)
+![Sent Friend Requests](/docs/images/functionallity/38-SentFriendRequests.png)
+Users can send friend requests to other Users. If the other User accepts the friend request, they get to their friend list and they can send direct messages between them.
 
 ## User Profile:
 
 ![User Profile](/docs/images/functionallity/22-UserProfile.png)
-On the User setting, Users can see their own User profile
+![Updated Profile Picture](/docs/images/functionallity/40-UserUpdatedProfilePicture.png)
+On the User setting, Users can see their own User profile. They can also update their profile picture
 
 ## Mobile view:
 
 ![Mobile View](/docs/images/functionallity/20-MobileView.png)
+
 All pages are responsive to smaller screen sizes. For example this is how the Chat is shown on a small screen size
