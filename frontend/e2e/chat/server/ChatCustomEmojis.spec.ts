@@ -91,7 +91,12 @@ async function expectCustomEmoji(page: Page, text: string, name: string) {
 
 /** Reloads the channel so that the page loads the emojis created through the API */
 async function reopen(page: Page, channel: Channel) {
+  // Waits for the emojis too: typing ":name:" before they arrive sends it as plain text
+  const emojis = page.waitForResponse(
+    (res) => new URL(res.url()).pathname.endsWith('/emojis') && res.request().method() === 'GET'
+  )
   await gotoConversation(page, channelUrl(channel), conversationIdOf(channel))
+  expect((await emojis).status()).toBe(200)
 }
 
 test('send a custom emoji chosen in the suggestions', async ({

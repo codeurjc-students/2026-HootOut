@@ -229,7 +229,7 @@ export async function acceptInvitation(page: Page, server: Server): Promise<void
 
   const joinRequest = page.waitForResponse(
     (res) =>
-      res.url().includes('/api/v1/chatservers/invitations/') && res.request().method() === 'PUT'
+      res.url().includes('/api/v1/chatServers/invitations/') && res.request().method() === 'PUT'
   )
   const reload = page.waitForEvent('load')
 

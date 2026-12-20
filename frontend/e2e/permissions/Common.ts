@@ -42,11 +42,14 @@ export const roleUrl = (server: Server, roleId: string, section = '') =>
   `${rolesUrl(server)}/${roleId}${section ? `/${section}` : ''}`
 
 const isApi = (url: string, path: string) => url.includes(`/api/v1/chatServers/${path}`)
+// Exact path, ignoring the query: `${server.id}/roles` must not match the routes of one role
+const isApiPath = (url: string, path: string) =>
+  new URL(url).pathname.toLowerCase() === `/api/v1/chatServers/${path}`.toLowerCase()
 
 /** Opens the roles page and returns the roles of the server (needs ModifyRoles) */
 export async function getServerRoles(page: Page, server: Server): Promise<Role[]> {
   const response = page.waitForResponse(
-    (res) => isApi(res.url(), `${server.id}/roles`) && res.request().method() === 'GET'
+    (res) => isApiPath(res.url(), `${server.id}/roles`) && res.request().method() === 'GET'
   )
   await page.goto(rolesUrl(server))
   const res = await response
@@ -72,7 +75,7 @@ export async function createRole(
   await expect(page.locator('.modal-title')).toContainText('Create New Role')
 
   const response = page.waitForResponse(
-    (res) => isApi(res.url(), `${server.id}/roles`) && res.request().method() === 'POST'
+    (res) => isApiPath(res.url(), `${server.id}/roles`) && res.request().method() === 'POST'
   )
   await page.locator('#create-role-form').getByLabel('Role Name').fill(name)
   await page.locator('.modal').getByRole('button', { name: 'Create Role', exact: true }).click()

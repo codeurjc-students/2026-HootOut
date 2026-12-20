@@ -151,7 +151,7 @@ test.describe('default member', () => {
     const { server } = await setupChannelWithTwoUsers(owner, member, secondAccount.username)
 
     const rolesRequest = member.waitForResponse((res) =>
-      res.url().includes(`/chatServers/${server.id}/roles`)
+      new URL(res.url()).pathname.endsWith(`/chatServers/${server.id}/roles`)
     )
     await member.goto(rolesUrl(server))
 

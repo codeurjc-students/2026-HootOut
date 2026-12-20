@@ -2,7 +2,7 @@ import type { ChatChannel, CreateChatChannelRequest, UpdateChatChannelRequest } 
 import { deleteHTTP, get, post, put } from '../common/api/ApiService'
 
 const channelsUrl = 'chatchannels'
-const serverChannelsUrl = (serverId: string) => `chatservers/${serverId}/channels`
+const serverChannelsUrl = (serverId: string) => `chatServers/${serverId}/channels`
 
 const ChatChannelService = {
   getChannelsByServerId: async function (serverId: string): Promise<Array<ChatChannel>> {
