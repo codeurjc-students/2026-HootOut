@@ -171,10 +171,10 @@ describe('SentFriendRequests.vue', () => {
 
       await clickRevoke(wrapper, 1)
 
-      expect(friendsService.updateFriendRequest).toHaveBeenCalledExactlyOnceWith({
-        id: 'request-2',
-        status: InvitationStatus.Revoked,
-      })
+      expect(friendsService.updateFriendRequest).toHaveBeenCalledExactlyOnceWith(
+        { status: InvitationStatus.Revoked },
+        'request-2'
+      )
     })
 
     it('reloads the current page of the table', async () => {

@@ -32,10 +32,10 @@
     submitting.value = true
 
     try {
-      const invitation = await ChatServerService.inviteUser({
-        username: form.username,
-        chatServerId: props.server?.id,
-      })
+      const invitation = await ChatServerService.inviteUser(
+        { username: form.username },
+        props.server?.id
+      )
       notify.success(`Invited user ${form.username.trim()} to server ${props.server?.name}`)
       await cleanForm()
       emit('success', invitation)

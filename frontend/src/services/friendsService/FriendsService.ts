@@ -19,8 +19,8 @@ const FriendsService = {
     return await post('friends/requests', request)
   },
 
-  updateFriendRequest: async function (request: updateFriendrequest) {
-    return await put('friends/requests', request)
+  updateFriendRequest: async function (request: updateFriendrequest, requestId: string) {
+    return await put(`friends/requests/${requestId}`, request)
   },
 
   getReceivedFriendRequests: async function (

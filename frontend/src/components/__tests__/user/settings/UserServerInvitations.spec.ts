@@ -168,10 +168,10 @@ describe('UserServerInvitations.vue', () => {
 
       await click(wrapper, 1, 'Join')
 
-      expect(serverService.updateServerInvitation).toHaveBeenCalledExactlyOnceWith({
-        id: 'invitation-2',
-        status: InvitationStatus.Accepted,
-      })
+      expect(serverService.updateServerInvitation).toHaveBeenCalledExactlyOnceWith(
+        { status: InvitationStatus.Accepted },
+        'invitation-2'
+      )
     })
 
     it('reloads the app so the new server appears in the list', async () => {
@@ -202,10 +202,10 @@ describe('UserServerInvitations.vue', () => {
 
       await click(wrapper, 0, 'Reject')
 
-      expect(serverService.updateServerInvitation).toHaveBeenCalledExactlyOnceWith({
-        id: 'invitation-1',
-        status: InvitationStatus.Rejected,
-      })
+      expect(serverService.updateServerInvitation).toHaveBeenCalledExactlyOnceWith(
+        { status: InvitationStatus.Rejected },
+        'invitation-1'
+      )
       expect(go).not.toHaveBeenCalled()
     })
 

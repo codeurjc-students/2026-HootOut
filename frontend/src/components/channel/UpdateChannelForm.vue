@@ -67,10 +67,10 @@
     submitting.value = true
 
     try {
-      const updatedChannel = await ChatChannelService.updateChatChannel({
-        id: props.channel.id,
-        name: form.name.trim(),
-      })
+      const updatedChannel = await ChatChannelService.updateChatChannel(
+        { name: form.name.trim() },
+        props.channel.id
+      )
       notify.success(`Updated channel ${updatedChannel.name.trim()}`)
       form.name = updatedChannel.name
       emit('success', updatedChannel)

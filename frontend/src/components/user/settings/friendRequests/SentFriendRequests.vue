@@ -36,15 +36,13 @@
 
     revoking.value.add(friendRequest.id)
     try {
-      await FriendsService.updateFriendRequest({
-        id: friendRequest.id,
-        status: InvitationStatus.Revoked,
-      })
-      // Reloads the current page with the table's own loading state and error handling
+      await FriendsService.updateFriendRequest(
+        { status: InvitationStatus.Revoked },
+        friendRequest.id
+      )
       notify.success(`Revoked ${friendRequest.username?.value} friend invitation`)
       await table.value?.refresh()
     } catch (err) {
-      // TODO: show the error to the user. The friend request stays as it was.
       notify.error(`Error revoking ${friendRequest.username?.value} friend invitation`)
     } finally {
       revoking.value.delete(friendRequest.id)

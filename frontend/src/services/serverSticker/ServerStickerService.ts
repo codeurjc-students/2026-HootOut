@@ -3,14 +3,14 @@ import { deleteHTTP, get, post, put } from '../common/api/ApiService'
 
 const ServerStickerService = {
   getServerStickers: async function (serverId: string): Promise<ServerSticker[]> {
-    return await get(`serverSticker/${serverId}/stickers`)
+    return await get(`chatServers/${serverId}/stickers`)
   },
 
   createServerSticker: async function (
     request: CreateServerStickerRequest,
     serverId: string
   ): Promise<ServerSticker> {
-    return await post(`serverSticker/${serverId}/sticker`, request)
+    return await post(`chatServers/${serverId}/stickers`, request)
   },
 
   updateServerSticker: async function (
@@ -18,11 +18,11 @@ const ServerStickerService = {
     serverId: string,
     stickerId: string
   ): Promise<ServerSticker> {
-    return await put(`serverSticker/${serverId}/sticker/${stickerId}`, request)
+    return await put(`chatServers/${serverId}/stickers/${stickerId}`, request)
   },
 
   deleteServerSticker: async function (serverId: string, stickerId: string): Promise<void> {
-    return await deleteHTTP(`serverSticker/${serverId}/sticker/${stickerId}`)
+    return await deleteHTTP(`chatServers/${serverId}/stickers/${stickerId}`)
   },
 }
 

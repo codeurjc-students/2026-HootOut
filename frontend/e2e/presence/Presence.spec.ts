@@ -100,7 +100,7 @@ test.describe('presence of server members', () => {
   async function setupServer(
     owner: Page,
     memberPage: Page,
-    memberUsername: string,
+    memberUsername: string
   ): Promise<Server> {
     await owner.goto('/chat')
     const server = await createTestServer(owner)

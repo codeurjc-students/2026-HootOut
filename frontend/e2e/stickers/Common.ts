@@ -4,7 +4,7 @@ import { gotoAndWaitForData, type Server } from '../chat/server/Common.js'
 
 export const stickersUrl = (server: Server) => `/settings/server/${server.id}/stickers`
 
-const isStickerApi = (url: string, path: string) => url.includes(`/api/v1/serverSticker/${path}`)
+const isStickerApi = (url: string, path: string) => url.includes(`/api/v1/chatServers/${path}`)
 
 // The table of the stickers page: Sticker, Name and Actions
 export const stickerRows = (page: Page) => page.locator('tbody tr')
@@ -65,7 +65,7 @@ export async function uploadSticker(
   if (name !== undefined) await uploadModal(page).locator('#create-sticker-name').fill(name)
 
   const created = page.waitForResponse(
-    (res) => isStickerApi(res.url(), `${server.id}/sticker`) && res.request().method() === 'POST'
+    (res) => isStickerApi(res.url(), `${server.id}/stickers`) && res.request().method() === 'POST'
   )
   await uploadModal(page).getByRole('button', { name: 'Upload Sticker', exact: true }).click()
   const res = await created
@@ -81,7 +81,7 @@ export async function renameSticker(page: Page, from: string, to: string): Promi
   await page.getByRole('button', { name: `Edit ${from}`, exact: true }).click()
   await editModal(page).locator('#update-sticker-name').fill(to)
   const renamed = page.waitForResponse(
-    (res) => res.url().includes('/api/v1/serverSticker/') && res.request().method() === 'PUT'
+    (res) => res.url().includes('/stickers/') && res.request().method() === 'PUT'
   )
   await editModal(page).getByRole('button', { name: 'Update Sticker', exact: true }).click()
   return (await renamed).status()

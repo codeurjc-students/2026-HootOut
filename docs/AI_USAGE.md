@@ -226,4 +226,18 @@ Claude Chat, Opus 5.5 Medium
 
 ##### Usage:
 
-Updated domain model, backend and frontend diagrams in development guide to reflect the updates made.
+Updated domain model, backend and frontend diagrams in the docs development guide to reflect the updates made.
+
+#### Objective: Update api urls format
+
+##### Date:
+
+19/12/2026
+
+##### Tool:
+
+Claude Chat, Opus 5.5 Medium
+
+##### Usage:
+
+Listed with Claude what older api endpoints could be refractored to be consistent by having the resource id on the url. Updated all the services and requests as needed and updated the tests files, without changing any behaviour.

@@ -35,10 +35,10 @@
     submitting.value = true
 
     try {
-      const newChannel = await ChatChannelService.createNewChannel({
-        name: form.name.trim(),
-        chatServerId: props.server.id,
-      })
+      const newChannel = await ChatChannelService.createNewChannel(
+        { name: form.name.trim() },
+        props.server.id
+      )
       notify.success(`Created channel ${newChannel.name.trim()}`)
       form.name = ''
       emit('success', newChannel)

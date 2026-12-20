@@ -180,10 +180,10 @@ describe('UpdateChannelForm.vue', () => {
 
       await submit(wrapper, '  news  ')
 
-      expect(channelService.updateChatChannel).toHaveBeenCalledExactlyOnceWith({
-        id: 'c1',
-        name: 'news',
-      })
+      expect(channelService.updateChatChannel).toHaveBeenCalledExactlyOnceWith(
+        { name: 'news' },
+        'c1'
+      )
     })
 
     it('emits success with the updated channel and keeps its name in the input', async () => {
@@ -420,7 +420,7 @@ describe('UpdateChannelForm.vue', () => {
 
       await submit(wrapper, 'news')
 
-      expect(channelService.updateChatChannel).toHaveBeenCalledWith({ id: 'c1', name: 'news' })
+      expect(channelService.updateChatChannel).toHaveBeenCalledWith({ name: 'news' }, 'c1')
       expect(wrapper.emitted('success')).toHaveLength(1)
     })
 

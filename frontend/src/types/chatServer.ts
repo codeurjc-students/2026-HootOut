@@ -46,12 +46,10 @@ export const InvitationStatusMapper = (status: InvitationStatus): string =>
   InvitationStatusDict[status]
 
 export interface InviteServerMemberRequest {
-  chatServerId: string
   username: string
 }
 
 export interface UpdateServerInvitationRequest {
-  id: string
   status: InvitationStatus
 }
 

@@ -7,7 +7,7 @@ const ChatMessageService = {
     next: string | undefined | null = undefined,
     pageSize: number = 20
   ): Promise<PageResult<ChatMessage>> {
-    return await get('chatMessages', { chatConversationId, next, pageSize })
+    return await get(`chatConversations/${chatConversationId}/messages`, { next, pageSize })
   },
 }
 

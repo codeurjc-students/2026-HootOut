@@ -49,7 +49,7 @@ async function createEmoji(
   })
   expect(upload.ok(), `Upload: ${upload.status()} ${await upload.text()}`).toBeTruthy()
 
-  const created = await session.api.post(`/api/v1/serverEmoji/${server.id}/emoji`, {
+  const created = await session.api.post(`/api/v1/chatServers/${server.id}/emojis`, {
     headers,
     data: { name, mediaFileId: (await upload.json()).id },
   })
@@ -62,7 +62,7 @@ async function deleteEmoji(
   server: Server,
   emoji: CustomEmoji
 ): Promise<void> {
-  const res = await session.api.delete(`/api/v1/serverEmoji/${server.id}/emoji/${emoji.id}`, {
+  const res = await session.api.delete(`/api/v1/chatServers/${server.id}/emojis/${emoji.id}`, {
     headers: { Authorization: `Bearer ${session.token}` },
   })
   expect(res.ok(), `Delete emoji: ${res.status()}`).toBeTruthy()

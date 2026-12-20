@@ -211,10 +211,10 @@ describe('ServerInvitations.vue', () => {
       await clickRevoke(wrapper, 1)
 
       expect(serverService.updateServerInvitation).toHaveBeenCalledTimes(1)
-      expect(serverService.updateServerInvitation).toHaveBeenCalledWith({
-        id: 'invitation-2',
-        status: InvitationStatus.Revoked,
-      })
+      expect(serverService.updateServerInvitation).toHaveBeenCalledWith(
+        { status: InvitationStatus.Revoked },
+        'invitation-2'
+      )
     })
 
     it('reloads the table after revoking, so the new status is shown', async () => {
@@ -353,10 +353,10 @@ describe('ServerInvitations.vue', () => {
 
       expect(rows(wrapper)).toHaveLength(2)
       await clickRevoke(wrapper, 0)
-      expect(serverService.updateServerInvitation).toHaveBeenCalledWith({
-        id: 'invitation-1',
-        status: InvitationStatus.Revoked,
-      })
+      expect(serverService.updateServerInvitation).toHaveBeenCalledWith(
+        { status: InvitationStatus.Revoked },
+        'invitation-1'
+      )
     })
 
     it('an admin (all the permissions) sees the invitations', async () => {

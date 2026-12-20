@@ -57,7 +57,7 @@ test('upload, rename and delete an emoji', async ({ page }) => {
 
   // Delete
   const deleted = page.waitForResponse(
-    (res) => res.url().includes(`/emoji/${emoji.id}`) && res.request().method() === 'DELETE'
+    (res) => res.url().includes(`/emojis/${emoji.id}`) && res.request().method() === 'DELETE'
   )
   await page.getByRole('button', { name: 'Delete owl', exact: true }).click()
   expect((await deleted).status()).toBe(200)

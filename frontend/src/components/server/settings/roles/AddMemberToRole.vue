@@ -41,9 +41,9 @@
 
   async function addMemberToRole(member: ServerMember) {
     const memberRole = await PermissionsService.addMemberToRole(
-      { serverMemberId: member.id },
       currentServer.value!.id,
-      role.value!.id
+      role.value!.id,
+      member.id
     )
     notify.success(`Member ${member.username.trim()} added to role ${role.value?.name}`)
     emit('success', memberRole)

@@ -43,14 +43,12 @@
     updating.value.add(friendRequest.id)
     const invitedBy = friendRequest.invitedByUsername?.value?.trim()
     try {
-      await FriendsService.updateFriendRequest({ id: friendRequest.id, status })
+      await FriendsService.updateFriendRequest({ status }, friendRequest.id)
       if (status == InvitationStatus.Accepted)
         notify.success(`Accepted ${invitedBy} friend invitation`)
       else notify.success(`Rejected ${invitedBy} friend invitation`)
-      // Reloads the current page with the table's own loading state and error handling
       await table.value?.refresh()
     } catch (err) {
-      // TODO: show the error to the user. The friend request stays as it was.
       notify.error(`Error updating ${invitedBy} friend invitation`)
     } finally {
       updating.value.delete(friendRequest.id)

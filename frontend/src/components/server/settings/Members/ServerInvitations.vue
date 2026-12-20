@@ -43,10 +43,10 @@
     revoking.value.add(invitation.id)
     console.log(invitation)
     try {
-      await ChatServerService.updateServerInvitation({
-        id: invitation.id,
-        status: InvitationStatus.Revoked,
-      })
+      await ChatServerService.updateServerInvitation(
+        { status: InvitationStatus.Revoked },
+        invitation.id
+      )
       notify.success(`Revoked invitation for user ${invitation.username?.value?.trim()}`)
       // Reloads the current page with the table's own loading state and error handling
       await table.value?.refresh()
