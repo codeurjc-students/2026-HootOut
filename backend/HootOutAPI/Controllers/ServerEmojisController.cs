@@ -1,6 +1,6 @@
-﻿using HootOut.Contracts.ServerStickers.Dtos;
-using HootOut.Contracts.ServerStickers.Requests;
-using HootOut.Contracts.ServerStickers.Services;
+﻿using HootOut.Contracts.ServerEmojis.Dtos;
+using HootOut.Contracts.ServerEmojis.Requests;
+using HootOut.Contracts.ServerEmojis.Services;
 using HootOut.HootOutAPI.Helpers;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
@@ -8,28 +8,28 @@ using System.Security.Claims;
 namespace HootOut.HootOutAPI.Controllers
 {
     [ApiController]
-    [Route("api/v1/[controller]")]
-    public class ServerStickerController : ControllerBase
+    [Route("api/v1/ChatServers/{serverId:guid}/emojis")]
+    public class ServerEmojiController : ControllerBase
     {
-        private readonly ILogger<ServerStickerController> logger;
-        private readonly IServerStickerService serverStickerService;
+        private readonly ILogger<ServerEmojiController> logger;
+        private readonly IServerEmojiService serverEmojiService;
 
-        public ServerStickerController(
-            ILogger<ServerStickerController> logger,
-            IServerStickerService serverStickerService)
+        public ServerEmojiController(
+            ILogger<ServerEmojiController> logger,
+            IServerEmojiService serverEmojiService)
         {
             this.logger = logger ?? throw new ArgumentNullException(nameof(logger));
-            this.serverStickerService = serverStickerService ?? throw new ArgumentNullException(nameof(serverStickerService));
+            this.serverEmojiService = serverEmojiService ?? throw new ArgumentNullException(nameof(serverEmojiService));
         }
 
         /// <summary>
-        /// Get every custom sticker of a server. Only for members of the server.
+        /// Get every custom emoji of a server. Only for members of the server.
         /// </summary>
         /// <param name="serverId"></param>
         /// <param name="ct"></param>
         /// <returns></returns>
-        [HttpGet("{serverId:guid}/stickers")]
-        public async Task<ActionResult<IEnumerable<ServerStickerDto>>> GetServerStickersAsync([FromRoute] Guid serverId, CancellationToken ct)
+        [HttpGet]
+        public async Task<ActionResult<IEnumerable<ServerEmojiDto>>> GetServerEmojisAsync([FromRoute] Guid serverId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
             if (userId is null)
@@ -37,21 +37,21 @@ namespace HootOut.HootOutAPI.Controllers
 
             return await CommandLaunchHelper.LaunchAsync(
                logger,
-               async () => await serverStickerService.GetServerStickersAsync(serverId, Guid.Parse(userId), ct),
+               async () => await serverEmojiService.GetServerEmojisAsync(serverId, Guid.Parse(userId), ct),
                BadRequest,
                (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
            );
         }
 
         /// <summary>
-        /// Create a custom sticker in a server from an uploaded image
+        /// Create a custom emoji in a server from an uploaded image
         /// </summary>
         /// <param name="request"></param>
         /// <param name="serverId"></param>
         /// <param name="ct"></param>
         /// <returns></returns>
-        [HttpPost("{serverId:guid}/sticker")]
-        public async Task<ActionResult<ServerStickerDto>> CreateServerStickerAsync([FromBody] CreateServerStickerRequest request, [FromRoute] Guid serverId, CancellationToken ct)
+        [HttpPost]
+        public async Task<ActionResult<ServerEmojiDto>> CreateServerEmojiAsync([FromBody] CreateServerEmojiRequest request, [FromRoute] Guid serverId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
             if (userId is null)
@@ -59,22 +59,22 @@ namespace HootOut.HootOutAPI.Controllers
 
             return await CommandLaunchHelper.LaunchAsync(
                logger,
-               async () => await serverStickerService.CreateServerStickerAsync(request, serverId, Guid.Parse(userId), ct),
+               async () => await serverEmojiService.CreateServerEmojiAsync(request, serverId, Guid.Parse(userId), ct),
                BadRequest,
                (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
            );
         }
 
         /// <summary>
-        /// Rename a custom sticker
+        /// Rename a custom emoji
         /// </summary>
         /// <param name="request"></param>
         /// <param name="serverId"></param>
-        /// <param name="stickerId"></param>
+        /// <param name="emojiId"></param>
         /// <param name="ct"></param>
         /// <returns></returns>
-        [HttpPut("{serverId:guid}/sticker/{stickerId:guid}")]
-        public async Task<ActionResult<ServerStickerDto>> UpdateServerStickerAsync([FromBody] UpdateServerStickerRequest request, [FromRoute] Guid serverId, [FromRoute] Guid stickerId, CancellationToken ct)
+        [HttpPut("{emojiId:guid}")]
+        public async Task<ActionResult<ServerEmojiDto>> UpdateServerEmojiAsync([FromBody] UpdateServerEmojiRequest request, [FromRoute] Guid serverId, [FromRoute] Guid emojiId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
             if (userId is null)
@@ -82,21 +82,21 @@ namespace HootOut.HootOutAPI.Controllers
 
             return await CommandLaunchHelper.LaunchAsync(
                logger,
-               async () => await serverStickerService.UpdateServerStickerAsync(request, serverId, stickerId, Guid.Parse(userId), ct),
+               async () => await serverEmojiService.UpdateServerEmojiAsync(request, serverId, emojiId, Guid.Parse(userId), ct),
                BadRequest,
                (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
            );
         }
 
         /// <summary>
-        /// Delete a custom sticker
+        /// Delete a custom emoji
         /// </summary>
         /// <param name="serverId"></param>
-        /// <param name="stickerId"></param>
+        /// <param name="emojiId"></param>
         /// <param name="ct"></param>
         /// <returns></returns>
-        [HttpDelete("{serverId:guid}/sticker/{stickerId:guid}")]
-        public async Task<ActionResult> DeleteServerStickerAsync([FromRoute] Guid serverId, [FromRoute] Guid stickerId, CancellationToken ct)
+        [HttpDelete("{emojiId:guid}")]
+        public async Task<ActionResult> DeleteServerEmojiAsync([FromRoute] Guid serverId, [FromRoute] Guid emojiId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
             if (userId is null)
@@ -104,7 +104,7 @@ namespace HootOut.HootOutAPI.Controllers
 
             return await CommandLaunchHelper.LaunchAsync(
                logger,
-               async () => await serverStickerService.DeleteServerStickerAsync(serverId, stickerId, Guid.Parse(userId), ct),
+               async () => await serverEmojiService.DeleteServerEmojiAsync(serverId, emojiId, Guid.Parse(userId), ct),
                BadRequest,
                (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
            );

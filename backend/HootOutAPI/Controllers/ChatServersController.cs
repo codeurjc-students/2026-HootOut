@@ -109,8 +109,8 @@ namespace HootOut.HootOutAPI.Controllers
            );
         }
 
-        [HttpPost("invitation")]
-        public async Task<ActionResult> InviteServerMember(InviteServerMemberRequest request, CancellationToken ct)
+        [HttpPost("{serverId:guid}/invitations")]
+        public async Task<ActionResult> InviteServerMember([FromBody] InviteServerMemberRequest request, [FromRoute] Guid serverId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
             if (userId is null)
@@ -118,14 +118,14 @@ namespace HootOut.HootOutAPI.Controllers
 
             return await CommandLaunchHelper.LaunchAsync(
                logger,
-               async () => await chatServerService.InviteMemberAsync(request, Guid.Parse(userId), ct),
+               async () => await chatServerService.InviteMemberAsync(request, serverId, Guid.Parse(userId), ct),
                BadRequest,
                (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
            );
         }
 
-        [HttpPut("invitation")]
-        public async Task<ActionResult> UpdateServerMember(UpdateServerInvitationRequest request, CancellationToken ct)
+        [HttpPut("invitations/{invitationId:guid}")]
+        public async Task<ActionResult> UpdateServerInvitation([FromBody] UpdateServerInvitationRequest request, [FromRoute] Guid invitationId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
             if (userId is null)
@@ -133,7 +133,7 @@ namespace HootOut.HootOutAPI.Controllers
 
             return await CommandLaunchHelper.LaunchAsync(
                logger,
-               async () => await chatServerService.UpdateServerInvitationAsync(request, Guid.Parse(userId), ct),
+               async () => await chatServerService.UpdateServerInvitationAsync(request, invitationId, Guid.Parse(userId), ct),
                BadRequest,
                (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
            );
@@ -171,8 +171,8 @@ namespace HootOut.HootOutAPI.Controllers
         }
 
         /// <summary>Online members, sorted by username. Not paginated: capped, with the real total.</summary>
-        [HttpGet("{id:guid}/members/online")]
-        public async Task<ActionResult<OnlineServerMembersDto>> GetOnlineServerMembers([FromRoute] Guid id, CancellationToken ct)
+        [HttpGet("{serverId:guid}/members/online")]
+        public async Task<ActionResult<OnlineServerMembersDto>> GetOnlineServerMembers([FromRoute] Guid serverId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
             if (userId is null)
@@ -180,15 +180,15 @@ namespace HootOut.HootOutAPI.Controllers
 
             return await CommandLaunchHelper.LaunchAsync(
                logger,
-               async () => await memberPresenceService.GetOnlineMembersAsync(id, Guid.Parse(userId), ct),
+               async () => await memberPresenceService.GetOnlineMembersAsync(serverId, Guid.Parse(userId), ct),
                BadRequest,
                (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
            );
         }
 
         /// <summary>Members that are not online, paginated. Sorted by username ascending by default.</summary>
-        [HttpGet("{id:guid}/members/offline")]
-        public async Task<ActionResult<PageResult<ServerMemberDto>>> GetOfflineServerMembers([FromRoute] Guid id, [FromQuery] string? sortBy, [FromQuery] Guid? next, [FromQuery] bool descending, [FromQuery] int? pageSize, CancellationToken ct)
+        [HttpGet("{serverId:guid}/members/offline")]
+        public async Task<ActionResult<PageResult<ServerMemberDto>>> GetOfflineServerMembers([FromRoute] Guid serverId, [FromQuery] string? sortBy, [FromQuery] Guid? next, [FromQuery] bool descending, [FromQuery] int? pageSize, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
             if (userId is null)
@@ -204,14 +204,14 @@ namespace HootOut.HootOutAPI.Controllers
 
             return await CommandLaunchHelper.LaunchAsync(
                logger,
-               async () => await memberPresenceService.GetOfflineMembersAsync(id, Guid.Parse(userId), page, ct),
+               async () => await memberPresenceService.GetOfflineMembersAsync(serverId, Guid.Parse(userId), page, ct),
                BadRequest,
                (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
            );
         }
 
-        [HttpGet("{id:guid}")]
-        public async Task<ActionResult<ChatServerDto>> GetChatServer([FromRoute] Guid id, CancellationToken ct)
+        [HttpGet("{serverId:guid}")]
+        public async Task<ActionResult<ChatServerDto>> GetChatServer([FromRoute] Guid serverId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
             if (userId is null)
@@ -219,7 +219,7 @@ namespace HootOut.HootOutAPI.Controllers
 
             return await CommandLaunchHelper.LaunchAsync(
                logger,
-               async () => await chatServerService.GetServerDtoByIdAsync(id, Guid.Parse(userId), ct),
+               async () => await chatServerService.GetServerDtoByIdAsync(serverId, Guid.Parse(userId), ct),
                BadRequest,
                (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
            );

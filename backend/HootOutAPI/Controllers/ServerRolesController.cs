@@ -11,7 +11,7 @@ using System.Security.Claims;
 namespace HootOut.HootOutAPI.Controllers
 {
     [ApiController]
-    [Route("api/v1/[controller]")]
+    [Route("api/v1/ChatServers/{serverId:guid}")]
     public class ServerRoleController : ControllerBase
     {
         private readonly ILogger<ServerRoleController> logger;
@@ -32,7 +32,7 @@ namespace HootOut.HootOutAPI.Controllers
         /// <param name="serverId"></param>
         /// <param name="ct"></param>
         /// <returns></returns>
-        [HttpPost("{serverId:guid}/role/")]
+        [HttpPost("roles")]
         public async Task<ActionResult<ServerRoleDto>> CreateServerRoleAsync([FromBody] CreateRoleRequest request, [FromRoute] Guid serverId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
@@ -55,7 +55,7 @@ namespace HootOut.HootOutAPI.Controllers
         /// <param name="roleId"></param>
         /// <param name="ct"></param>
         /// <returns></returns>
-        [HttpPut("{serverId:guid}/role/{roleId:guid}")]
+        [HttpPut("roles/{roleId:guid}")]
         public async Task<ActionResult<ServerRoleDto>> UpdateServerRoleAsync([FromBody] UpdateRoleRequest request, [FromRoute] Guid serverId, [FromRoute] Guid roleId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
@@ -77,7 +77,7 @@ namespace HootOut.HootOutAPI.Controllers
         /// <param name="roleId"></param>
         /// <param name="ct"></param>
         /// <returns></returns>
-        [HttpDelete("{serverId:guid}/role/{roleId:guid}")]
+        [HttpDelete("roles/{roleId:guid}")]
         public async Task<ActionResult> DeleteServerRoleAsync([FromRoute] Guid serverId, [FromRoute] Guid roleId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
@@ -99,7 +99,7 @@ namespace HootOut.HootOutAPI.Controllers
         /// <param name="roleId"></param>
         /// <param name="ct"></param>
         /// <returns></returns>
-        [HttpGet("{serverId:guid}/role/{roleId:guid}")]
+        [HttpGet("roles/{roleId:guid}")]
         public async Task<ActionResult<ServerRoleDto?>> GetServerRoleAsync([FromRoute] Guid serverId, [FromRoute] Guid roleId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
@@ -121,7 +121,7 @@ namespace HootOut.HootOutAPI.Controllers
         /// <param name="serverId"></param>
         /// <param name="ct"></param>
         /// <returns></returns>
-        [HttpGet("{serverId:guid}/roles")]
+        [HttpGet("roles")]
         public async Task<ActionResult<PageResult<ServerRoleDto>>> GetServerRolesAsync(PageRequest page, [FromRoute] Guid serverId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
@@ -137,15 +137,15 @@ namespace HootOut.HootOutAPI.Controllers
         }
 
         /// <summary>
-        /// Add Member to role
+        /// Add a member of the server to the role. The member id goes in the URL, so there is no request body.
         /// </summary>
-        /// <param name="request"></param>
         /// <param name="serverId"></param>
         /// <param name="roleId"></param>
+        /// <param name="memberId">Id of the ServerMember, not of the user</param>
         /// <param name="ct"></param>
         /// <returns></returns>
-        [HttpPost("{serverId:guid}/role/{roleId:guid}/member")]
-        public async Task<ActionResult<MemberRoleDto>> AddMemberToRoleAsync([FromBody] AddMemberToRoleRequest request, [FromRoute] Guid serverId, [FromRoute] Guid roleId, CancellationToken ct)
+        [HttpPut("roles/{roleId:guid}/members/{memberId:guid}")]
+        public async Task<ActionResult<MemberRoleDto>> AddMemberToRoleAsync([FromRoute] Guid serverId, [FromRoute] Guid roleId, [FromRoute] Guid memberId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
             if (userId is null)
@@ -153,7 +153,7 @@ namespace HootOut.HootOutAPI.Controllers
 
             return await CommandLaunchHelper.LaunchAsync(
                logger,
-               async () => await permissionsService.AddMemberToRoleAsync(request, serverId, roleId, Guid.Parse(userId), ct),
+               async () => await permissionsService.AddMemberToRoleAsync(serverId, roleId, memberId, Guid.Parse(userId), ct),
                BadRequest,
                (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
            );
@@ -167,7 +167,7 @@ namespace HootOut.HootOutAPI.Controllers
         /// <param name="roleId"></param>
         /// <param name="ct"></param>
         /// <returns></returns>
-        [HttpGet("{serverId:guid}/role/{roleId:guid}/members")]
+        [HttpGet("roles/{roleId:guid}/members")]
         public async Task<ActionResult<PageResult<MemberRoleDto>>> GetMembersInRoleAsync(PageRequest request, [FromRoute] Guid serverId, [FromRoute] Guid roleId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
@@ -182,7 +182,7 @@ namespace HootOut.HootOutAPI.Controllers
            );
         }
 
-        [HttpGet("{serverId:guid}/role/{roleId:guid}/nonMembers")]
+        [HttpGet("roles/{roleId:guid}/nonMembers")]
         public async Task<ActionResult<PageResult<ServerMemberDto>>> GetMembersNotInRoleAsync(PageRequest request, [FromRoute] Guid serverId, [FromRoute] Guid roleId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
@@ -205,7 +205,7 @@ namespace HootOut.HootOutAPI.Controllers
         /// <param name="roleId"></param>
         /// <param name="ct"></param>
         /// <returns></returns>
-        [HttpDelete("{serverId:guid}/role/{roleId:guid}/member/{memberId:guid}")]
+        [HttpDelete("roles/{roleId:guid}/members/{memberId:guid}")]
         public async Task<ActionResult> RemoveMemberFromRoleAsync([FromRoute] Guid serverId, [FromRoute] Guid roleId, [FromRoute] Guid memberId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
@@ -220,7 +220,7 @@ namespace HootOut.HootOutAPI.Controllers
            );
         }
 
-        [HttpGet("{serverId:guid}/role/{roleId:guid}/permissions")]
+        [HttpGet("roles/{roleId:guid}/permissions")]
         public async Task<ActionResult<IEnumerable<RolePermissionDto>>> GetRolePermissionsAsync([FromRoute] Guid serverId, [FromRoute] Guid roleId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
@@ -243,7 +243,7 @@ namespace HootOut.HootOutAPI.Controllers
         /// <param name="roleId"></param>
         /// <param name="ct"></param>
         /// <returns></returns>
-        [HttpPost("{serverId:guid}/role/{roleId:guid}/permissions")]
+        [HttpPost("roles/{roleId:guid}/permissions")]
         public async Task<ActionResult<IEnumerable<RolePermissionDto>>> UpdateRolePermissionsAsync([FromBody] UpdateRolePermissionsRequest request, [FromRoute] Guid serverId, [FromRoute] Guid roleId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
@@ -263,7 +263,7 @@ namespace HootOut.HootOutAPI.Controllers
         /// <param name="serverId"></param>
         /// <param name="ct"></param>
         /// <returns></returns>
-        [HttpGet("{serverId:guid}/permissions")]
+        [HttpGet("permissions")]
         public async Task<ActionResult<IEnumerable<ServerPermissionType>>> GetUserPermissionsAsync([FromRoute] Guid serverId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");

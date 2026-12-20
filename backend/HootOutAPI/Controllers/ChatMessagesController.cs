@@ -8,7 +8,7 @@ using System.Security.Claims;
 namespace HootOut.HootOutAPI.Controllers
 {
     [ApiController]
-    [Route("api/v1/[controller]")]
+    [Route("api/v1/ChatConversations")]
     public class ChatMessagesController : ControllerBase
     {
         private readonly ILogger<ChatMessagesController> logger;
@@ -23,8 +23,8 @@ namespace HootOut.HootOutAPI.Controllers
             this.chatMessageService = chatMessageService ?? throw new ArgumentNullException(nameof(chatMessageService));
         }
 
-        [HttpGet]
-        public async Task<ActionResult<PageResult<ChatMessageDto>>> GetMessagesByConverstionIdAsync([FromQuery] Guid chatConversationId, [FromQuery] Guid? next, [FromQuery] int? pageSize, CancellationToken ct)
+        [HttpGet("{conversationId:guid}/messages")]
+        public async Task<ActionResult<PageResult<ChatMessageDto>>> GetMessagesByConversationIdAsync([FromRoute] Guid conversationId, [FromQuery] Guid? next, [FromQuery] int? pageSize, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
             if (userId is null)
@@ -32,7 +32,7 @@ namespace HootOut.HootOutAPI.Controllers
 
             return await CommandLaunchHelper.LaunchAsync(
                 logger,
-                async () => await chatMessageService.GetMessagesByConversationIdAsync(chatConversationId, Guid.Parse(userId), next, pageSize ?? 10, ct),
+                async () => await chatMessageService.GetMessagesByConversationIdAsync(conversationId, Guid.Parse(userId), next, pageSize ?? 10, ct),
                 BadRequest,
                 (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
                 );

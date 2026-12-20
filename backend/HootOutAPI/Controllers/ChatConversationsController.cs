@@ -20,8 +20,8 @@ namespace HootOut.HootOutAPI.Controllers
             this.directConversationsService = directConversationsService ?? throw new ArgumentNullException(nameof(directConversationsService));
         }
 
-        [HttpGet("direct/{id:guid}")]
-        public async Task<ActionResult<DirectConversationDto?>> GetDirectConversationByIdAsync([FromRoute] Guid id, CancellationToken ct)
+        [HttpGet("direct/{conversationId:guid}")]
+        public async Task<ActionResult<DirectConversationDto?>> GetDirectConversationByIdAsync([FromRoute] Guid conversationId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
             if (userId is null)
@@ -29,7 +29,7 @@ namespace HootOut.HootOutAPI.Controllers
 
             return await CommandLaunchHelper.LaunchAsync(
                logger,
-               async () => await directConversationsService.GetDirectConversationByIdAsync(id, Guid.Parse(userId), ct),
+               async () => await directConversationsService.GetDirectConversationByIdAsync(conversationId, Guid.Parse(userId), ct),
                BadRequest,
                (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
            );
