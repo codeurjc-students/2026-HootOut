@@ -94,7 +94,7 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var picture = await CreateMediaFileAsync(owner.Id, ct: ct);
             var server = await chatServerService.CreateChatServerAsync(new CreateChatServerRequest { Name = "server", ProfilePictureId = picture.Id }, owner.Id, ct);
             var channelsService = container.Resolve<HootOut.Contracts.ChatChannels.Services.IChatChannelsService>();
-            await channelsService.CreateChatChannelAsync(new HootOut.Contracts.ChatChannels.Requests.CreateChatChannelRequest { Name = "general", ChatServerId = server.Id }, owner.Id, ct);
+            await channelsService.CreateChatChannelAsync(new HootOut.Contracts.ChatChannels.Requests.CreateChatChannelRequest { Name = "general" }, server.Id, owner.Id, ct);
 
             var updated = await chatServerService.UpdateChatServerAsync(server.Id, new UpdateChatServerRequest { Name = "renamed" }, owner.Id, ct);
 

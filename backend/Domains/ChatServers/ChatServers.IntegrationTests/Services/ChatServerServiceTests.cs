@@ -212,9 +212,8 @@ namespace HootOut.ChatServers.IntegrationTests.Services
 
             await chatServerService.InviteMemberAsync(new InviteServerMemberRequest
             {
-                ChatServerId = server.Id,
                 Username = username2
-            }, userId, ct);
+            }, server.Id, userId, ct);
 
         }
 
@@ -243,9 +242,8 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var invitation = await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest
                 {
-                    ChatServerId = server.Id,
-                    Username = username2,
-                }, userId, ct);
+                    Username = username2
+                }, server.Id, userId, ct);
             invitation.Should().NotBeNull();
             invitation.Id.Should().NotBeEmpty();
             invitation.ChatServerId.Should().Be(server.Id);
@@ -263,9 +261,8 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = dbInvitation.Id,
                     Status = InvitationStatus.Accepted
-                }, userId2, ct);
+                }, dbInvitation.Id, userId2, ct);
 
             await ValidateServerInvitationAcceptedAsync(memberRepository, invitationRepository, invitation, userId, userId2, server.Id, ct);
 
@@ -290,17 +287,15 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var invitation = await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest
                 {
-                    ChatServerId = server.Id,
-                    Username = username2,
-                }, userId, ct);
+                    Username = username2
+                }, server.Id, userId, ct);
 
             // Invite again the same member: the pending invitation is detected before saving
             var exception = await Assert.ThrowsAsync<ValidationException>(async () => await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest
                 {
-                    ChatServerId = server.Id,
-                    Username = username2,
-                }, userId, ct));
+                    Username = username2
+                }, server.Id, userId, ct));
             exception.Errors.Should().ContainSingle().Which.PropertyName.Should().Be("Username");
 
             // The first invitation is still the pending one
@@ -312,9 +307,8 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation.Id,
                     Status = InvitationStatus.Accepted
-                }, userId2, ct);
+                }, invitation.Id, userId2, ct);
 
             // Validates Invitation is accepted
             await ValidateServerInvitationAcceptedAsync(memberRepository, invitationRepository, invitation, userId, userId2, server.Id, ct);
@@ -337,25 +331,22 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var invitation = await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest
                 {
-                    ChatServerId = server.Id,
-                    Username = username2,
-                }, userId, ct);
+                    Username = username2
+                }, server.Id, userId, ct);
 
             // Accepts Invitation
             await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation.Id,
                     Status = InvitationStatus.Accepted
-                }, userId2, ct);
+                }, invitation.Id, userId2, ct);
 
             // Invites Again
             await Assert.ThrowsAsync<ValidationException>(async () => await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest
                 {
-                    ChatServerId = server.Id,
-                    Username = username2,
-                }, userId, ct));
+                    Username = username2
+                }, server.Id, userId, ct));
 
             // Validates Invitation is accepted
             await ValidateServerInvitationAcceptedAsync(memberRepository, invitationRepository, invitation, userId, userId2, server.Id, ct);
@@ -378,17 +369,15 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var invitation = await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest
                 {
-                    ChatServerId = server.Id,
-                    Username = username2,
-                }, userId, ct);
+                    Username = username2
+                }, server.Id, userId, ct);
 
             // Accepts other user Invitation
             await Assert.ThrowsAsync<ValidationException>(async () => await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation.Id,
                     Status = InvitationStatus.Accepted
-                }, userId, ct));
+                }, invitation.Id, userId, ct));
 
             await ValidateServerInvitationPendingAsync(memberRepository, invitationRepository, invitation, userId, userId2, server.Id, ct);
 
@@ -396,9 +385,8 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation.Id,
                     Status = InvitationStatus.Accepted
-                }, userId2, ct);
+                }, invitation.Id, userId2, ct);
 
             // Validates Invitation is accepted
             await ValidateServerInvitationAcceptedAsync(memberRepository, invitationRepository, invitation, userId, userId2, server.Id, ct);
@@ -426,26 +414,23 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var invitation2 = await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest
                 {
-                    ChatServerId = server.Id,
-                    Username = username2,
-                }, userId, ct);
+                    Username = username2
+                }, server.Id, userId, ct);
 
             // Invite user 3
 
             var invitation3 = await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest
                 {
-                    ChatServerId = server.Id,
-                    Username = username3,
-                }, userId, ct);
+                    Username = username3
+                }, server.Id, userId, ct);
 
             // User 3 tries to accept user 2 invitation 2
             await Assert.ThrowsAsync<ValidationException>(async () => await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation2.Id,
                     Status = InvitationStatus.Accepted
-                }, userId3, ct));
+                }, invitation2.Id, userId3, ct));
 
             // Validate user2 invitation is still pending
             await ValidateServerInvitationPendingAsync(memberRepository, invitationRepository, invitation2, userId, userId2, server.Id, ct);
@@ -457,9 +442,8 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation2.Id,
                     Status = InvitationStatus.Accepted
-                }, userId2, ct);
+                }, invitation2.Id, userId2, ct);
 
             // Validates Invitation 2 is accepted
             await ValidateServerInvitationAcceptedAsync(memberRepository, invitationRepository, invitation2, userId, userId2, server.Id, ct);
@@ -468,9 +452,8 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation3.Id,
                     Status = InvitationStatus.Accepted
-                }, userId3, ct);
+                }, invitation3.Id, userId3, ct);
 
             // Validates Invitation 3 is accepted
             await ValidateServerInvitationAcceptedAsync(memberRepository, invitationRepository, invitation3, userId, userId3, server.Id, ct);
@@ -497,40 +480,36 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var invitation2 = await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest
                 {
-                    ChatServerId = server.Id,
-                    Username = username2,
-                }, userId, ct);
+                    Username = username2
+                }, server.Id, userId, ct);
 
             // Accepts Invitation
             await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation2.Id,
                     Status = InvitationStatus.Accepted
-                }, userId2, ct);
+                }, invitation2.Id, userId2, ct);
 
             await ValidateServerInvitationAcceptedAsync(memberRepository, invitationRepository, invitation2, userId, userId2, server.Id, ct);
 
             // A new member cannot invite until it has the AddMembers permission
             await Assert.ThrowsAsync<ForbiddenException>(async () => await chatServerService.InviteMemberAsync(
-                new InviteServerMemberRequest { ChatServerId = server.Id, Username = username3 }, userId2, ct));
+                new InviteServerMemberRequest { Username = username3 }, server.Id, userId2, ct));
             await permissions.GrantPermissionsAsync(server.Id, userId, userId2, ct, ServerPermissionType.AddMembers);
 
             var invitation3 = await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest
                 {
-                    ChatServerId = server.Id,
-                    Username = username3,
-                }, userId2, ct);
+                    Username = username3
+                }, server.Id, userId2, ct);
 
             await ValidateServerInvitationPendingAsync(memberRepository, invitationRepository, invitation3, userId2, userId3, server.Id, ct);
 
             await chatServerService.UpdateServerInvitationAsync(
                new UpdateServerInvitationRequest
                {
-                   Id = invitation3.Id,
                    Status = InvitationStatus.Accepted
-               }, userId3, ct);
+               }, invitation3.Id, userId3, ct);
 
             await ValidateServerInvitationAcceptedAsync(memberRepository, invitationRepository, invitation3, userId2, userId3, server.Id, ct);
         }
@@ -552,17 +531,15 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var invitation = await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest
                 {
-                    ChatServerId = server.Id,
-                    Username = username2,
-                }, userId, ct);
+                    Username = username2
+                }, server.Id, userId, ct);
 
             // Accepts Invitation
             await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation.Id,
                     Status = InvitationStatus.Accepted
-                }, userId2, ct);
+                }, invitation.Id, userId2, ct);
 
             // Validates invitation is accepted
             await ValidateServerInvitationAcceptedAsync(memberRepository, invitationRepository, invitation, userId, userId2, server.Id, ct);
@@ -572,9 +549,8 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             await Assert.ThrowsAnyAsync<Exception>(async () => await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation.Id,
                     Status = InvitationStatus.Rejected
-                }, userId2, ct));
+                }, invitation.Id, userId2, ct));
 
             // Validates Invitation is still accepted
             await ValidateServerInvitationAcceptedAsync(memberRepository, invitationRepository, invitation, userId, userId2, server.Id, ct);
@@ -597,17 +573,15 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var invitation = await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest
                 {
-                    ChatServerId = server.Id,
-                    Username = username2,
-                }, userId, ct);
+                    Username = username2
+                }, server.Id, userId, ct);
 
             // Rejects Invitation
             await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation.Id,
                     Status = InvitationStatus.Rejected
-                }, userId2, ct);
+                }, invitation.Id, userId2, ct);
 
             // Validate rejection and user is not a member
             await ValidateServerInvitationRejectedAsync(memberRepository, invitationRepository, invitation, userId, userId2, server.Id, ct);
@@ -633,17 +607,15 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var invitation = await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest
                 {
-                    ChatServerId = server.Id,
-                    Username = username2,
-                }, userId, ct);
+                    Username = username2
+                }, server.Id, userId, ct);
 
             // Rejects Invitation
             await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation.Id,
                     Status = InvitationStatus.Rejected
-                }, userId2, ct);
+                }, invitation.Id, userId2, ct);
 
             // Validates rejected invitation
             await ValidateServerInvitationRejectedAsync(memberRepository, invitationRepository, invitation, userId, userId2, server.Id, ct);
@@ -652,9 +624,8 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var invitation2 = await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest
                 {
-                    ChatServerId = server.Id,
-                    Username = username2,
-                }, userId, ct);
+                    Username = username2
+                }, server.Id, userId, ct);
 
             invitation2.Should().NotBeNull();
             invitation2.Id.Should().NotBe(invitation.Id);
@@ -663,9 +634,8 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation2.Id,
                     Status = InvitationStatus.Accepted
-                }, userId2, ct);
+                }, invitation2.Id, userId2, ct);
 
             // Validates second invitation is accepted 
             await ValidateServerInvitationAcceptedAsync(memberRepository, invitationRepository, invitation2, userId, userId2, server.Id, ct);
@@ -688,25 +658,22 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var invitation = await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest
                 {
-                    ChatServerId = server.Id,
-                    Username = username2,
-                }, userId, ct);
+                    Username = username2
+                }, server.Id, userId, ct);
 
             // Rejects Invitation
             await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation.Id,
                     Status = InvitationStatus.Rejected
-                }, userId2, ct);
+                }, invitation.Id, userId2, ct);
 
             // Accept same Invitation
             await Assert.ThrowsAnyAsync<Exception>(async () => await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation.Id,
                     Status = InvitationStatus.Accepted
-                }, userId2, ct));
+                }, invitation.Id, userId2, ct));
 
             // Validates Invitation is still rejected
             await ValidateServerInvitationRejectedAsync(memberRepository, invitationRepository, invitation, userId, userId2, server.Id, ct);
@@ -729,25 +696,22 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var invitation = await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest
                 {
-                    ChatServerId = server.Id,
-                    Username = username2,
-                }, userId, ct);
+                    Username = username2
+                }, server.Id, userId, ct);
 
             // Accepts Invitation
             await chatServerService.UpdateServerInvitationAsync(
                  new UpdateServerInvitationRequest
                  {
-                     Id = invitation.Id,
                      Status = InvitationStatus.Accepted
-                 }, userId2, ct);
+                 }, invitation.Id, userId2, ct);
 
             // Rejects sane Invitation
             await Assert.ThrowsAnyAsync<ValidationException>(async () => await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation.Id,
                     Status = InvitationStatus.Rejected
-                }, userId2, ct));
+                }, invitation.Id, userId2, ct));
 
             // Validates Invitation is still accepted 
             await ValidateServerInvitationAcceptedAsync(memberRepository, invitationRepository, invitation, userId, userId2, server.Id, ct);
@@ -770,17 +734,15 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var invitation = await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest
                 {
-                    ChatServerId = server.Id,
-                    Username = username2,
-                }, userId, ct);
+                    Username = username2
+                }, server.Id, userId, ct);
 
             // Revokes Invitation
             await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation.Id,
                     Status = InvitationStatus.Revoked
-                }, userId, ct);
+                }, invitation.Id, userId, ct);
 
             // Validate rejection and user is not a member
             await ValidateServerInvitationRevokedAsync(memberRepository, invitationRepository, invitation, userId, userId2, server.Id, ct);
@@ -806,17 +768,15 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var invitation = await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest
                 {
-                    ChatServerId = server.Id,
-                    Username = username2,
-                }, userId, ct);
+                    Username = username2
+                }, server.Id, userId, ct);
 
             // Revokes Invitation
             await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation.Id,
                     Status = InvitationStatus.Revoked
-                }, userId, ct);
+                }, invitation.Id, userId, ct);
         }
 
         [Fact]
@@ -836,17 +796,15 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var invitation = await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest
                 {
-                    ChatServerId = server.Id,
-                    Username = username2,
-                }, userId, ct);
+                    Username = username2
+                }, server.Id, userId, ct);
 
             // Revokes its own Invitation
             await Assert.ThrowsAsync<ValidationException>(async () => await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation.Id,
                     Status = InvitationStatus.Revoked
-                }, userId2, ct));
+                }, invitation.Id, userId2, ct));
 
             await ValidateServerInvitationPendingAsync(memberRepository, invitationRepository, invitation, userId, userId2, server.Id, ct);
         }
@@ -878,18 +836,16 @@ namespace HootOut.ChatServers.IntegrationTests.Services
                 var invitation = await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest
                 {
-                    ChatServerId = server.Id,
-                    Username = user.Username!,
-                }, userId, ct);
+                    Username = user.Username!
+                }, server.Id, userId, ct);
 
                 // Accept Invitation
 
                 await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation.Id,
                     Status = InvitationStatus.Accepted
-                }, user.Id, ct);
+                }, invitation.Id, user.Id, ct);
             }
 
             // Get sorted membersByName 
@@ -954,25 +910,22 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var invitation = await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest
                 {
-                    ChatServerId = server.Id,
-                    Username = username2,
-                }, userId, ct);
+                    Username = username2
+                }, server.Id, userId, ct);
 
             // Accepts Invitation
             await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation.Id,
                     Status = InvitationStatus.Accepted
-                }, userId2, ct);
+                }, invitation.Id, userId2, ct);
 
             // Revokes accepted invitation
             await Assert.ThrowsAsync<ValidationException>(async () => await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation.Id,
                     Status = InvitationStatus.Revoked
-                }, userId, ct));
+                }, invitation.Id, userId, ct));
 
             // Validates Invitation is still accepted and user 2 is still a member
             await ValidateServerInvitationAcceptedAsync(memberRepository, invitationRepository, invitation, userId, userId2, server.Id, ct);
@@ -994,25 +947,22 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var invitation = await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest
                 {
-                    ChatServerId = server.Id,
-                    Username = username2,
-                }, userId, ct);
+                    Username = username2
+                }, server.Id, userId, ct);
 
             // Rejects Invitation
             await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation.Id,
                     Status = InvitationStatus.Rejected
-                }, userId2, ct);
+                }, invitation.Id, userId2, ct);
 
             // Revokes rejected invitation
             await Assert.ThrowsAsync<ValidationException>(async () => await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation.Id,
                     Status = InvitationStatus.Revoked
-                }, userId, ct));
+                }, invitation.Id, userId, ct));
 
             await ValidateServerInvitationRejectedAsync(memberRepository, invitationRepository, invitation, userId, userId2, server.Id, ct);
         }
@@ -1032,23 +982,20 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var invitation = await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest
                 {
-                    ChatServerId = server.Id,
-                    Username = username2,
-                }, userId, ct);
+                    Username = username2
+                }, server.Id, userId, ct);
 
             await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation.Id,
                     Status = InvitationStatus.Revoked
-                }, userId, ct);
+                }, invitation.Id, userId, ct);
 
             await Assert.ThrowsAsync<ValidationException>(async () => await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation.Id,
                     Status = InvitationStatus.Revoked
-                }, userId, ct));
+                }, invitation.Id, userId, ct));
 
             await ValidateServerInvitationRevokedAsync(memberRepository, invitationRepository, invitation, userId, userId2, server.Id, ct);
         }
@@ -1068,23 +1015,20 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var invitation = await chatServerService.InviteMemberAsync(
                 new InviteServerMemberRequest
                 {
-                    ChatServerId = server.Id,
-                    Username = username2,
-                }, userId, ct);
+                    Username = username2
+                }, server.Id, userId, ct);
 
             await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation.Id,
                     Status = InvitationStatus.Revoked
-                }, userId, ct);
+                }, invitation.Id, userId, ct);
 
             await Assert.ThrowsAsync<ValidationException>(async () => await chatServerService.UpdateServerInvitationAsync(
                 new UpdateServerInvitationRequest
                 {
-                    Id = invitation.Id,
                     Status = InvitationStatus.Accepted
-                }, userId2, ct));
+                }, invitation.Id, userId2, ct));
 
             await ValidateServerInvitationRevokedAsync(memberRepository, invitationRepository, invitation, userId, userId2, server.Id, ct);
             (await chatServerService.GetServerDtosByUserIdAsync(new PageRequest(), userId2, ct)).Items.Should().BeEmpty();
@@ -1108,20 +1052,20 @@ namespace HootOut.ChatServers.IntegrationTests.Services
 
             // User 3 becomes a member
             var invitation3 = await chatServerService.InviteMemberAsync(
-                new InviteServerMemberRequest { ChatServerId = server.Id, Username = username3 }, userId, ct);
+                new InviteServerMemberRequest { Username = username3 }, server.Id, userId, ct);
             await chatServerService.UpdateServerInvitationAsync(
-                new UpdateServerInvitationRequest { Id = invitation3.Id, Status = InvitationStatus.Accepted }, userId3, ct);
+                new UpdateServerInvitationRequest { Status = InvitationStatus.Accepted }, invitation3.Id, userId3, ct);
 
             // User 3 can invite members
             await permissions.GrantPermissionsAsync(server.Id, userId, userId3, ct, ServerPermissionType.AddMembers);
 
             // User 1 invites user 2
             var invitation = await chatServerService.InviteMemberAsync(
-                new InviteServerMemberRequest { ChatServerId = server.Id, Username = username2 }, userId, ct);
+                new InviteServerMemberRequest { Username = username2 }, server.Id, userId, ct);
 
             // User 3 cannot invite user 2 while the invitation of user 1 is pending
             await Assert.ThrowsAsync<ValidationException>(async () => await chatServerService.InviteMemberAsync(
-                new InviteServerMemberRequest { ChatServerId = server.Id, Username = username2 }, userId3, ct));
+                new InviteServerMemberRequest { Username = username2 }, server.Id, userId3, ct));
 
             await ValidateServerInvitationPendingAsync(memberRepository, invitationRepository, invitation, userId, userId2, server.Id, ct);
         }
@@ -1140,16 +1084,16 @@ namespace HootOut.ChatServers.IntegrationTests.Services
 
             // Invite member
             var invitation = await chatServerService.InviteMemberAsync(
-                new InviteServerMemberRequest { ChatServerId = server.Id, Username = username2 }, userId, ct);
+                new InviteServerMemberRequest { Username = username2 }, server.Id, userId, ct);
 
             // Revokes Invitation
             await chatServerService.UpdateServerInvitationAsync(
-                new UpdateServerInvitationRequest { Id = invitation.Id, Status = InvitationStatus.Revoked }, userId, ct);
+                new UpdateServerInvitationRequest { Status = InvitationStatus.Revoked }, invitation.Id, userId, ct);
             await ValidateServerInvitationRevokedAsync(memberRepository, invitationRepository, invitation, userId, userId2, server.Id, ct);
 
             // Invites again: a revoked invitation does not block a new one
             var invitation2 = await chatServerService.InviteMemberAsync(
-                new InviteServerMemberRequest { ChatServerId = server.Id, Username = username2 }, userId, ct);
+                new InviteServerMemberRequest { Username = username2 }, server.Id, userId, ct);
 
             invitation2.Should().NotBeNull();
             invitation2.Id.Should().NotBe(invitation.Id);
@@ -1157,7 +1101,7 @@ namespace HootOut.ChatServers.IntegrationTests.Services
 
             // Accepts second Invitation
             await chatServerService.UpdateServerInvitationAsync(
-                new UpdateServerInvitationRequest { Id = invitation2.Id, Status = InvitationStatus.Accepted }, userId2, ct);
+                new UpdateServerInvitationRequest { Status = InvitationStatus.Accepted }, invitation2.Id, userId2, ct);
 
             var dbInvitation = await invitationRepository.GetServerInvitationByIdAsync(invitation.Id, ct);
             dbInvitation.Should().NotBeNull();
@@ -1183,18 +1127,18 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var server = await chatServerService.CreateChatServerAsync(new CreateChatServerRequest { Name = "test1" }, userId, ct);
 
             var invitation = await chatServerService.InviteMemberAsync(
-                new InviteServerMemberRequest { ChatServerId = server.Id, Username = username2 }, userId, ct);
+                new InviteServerMemberRequest { Username = username2 }, server.Id, userId, ct);
 
             await chatServerService.UpdateServerInvitationAsync(
-                new UpdateServerInvitationRequest { Id = invitation.Id, Status = InvitationStatus.Rejected }, userId2, ct);
+                new UpdateServerInvitationRequest { Status = InvitationStatus.Rejected }, invitation.Id, userId2, ct);
 
             // After the reject a new invitation is allowed...
             var invitation2 = await chatServerService.InviteMemberAsync(
-                new InviteServerMemberRequest { ChatServerId = server.Id, Username = username2 }, userId, ct);
+                new InviteServerMemberRequest { Username = username2 }, server.Id, userId, ct);
 
             // ...but it is pending again, so a third one is blocked
             await Assert.ThrowsAsync<ValidationException>(async () => await chatServerService.InviteMemberAsync(
-                new InviteServerMemberRequest { ChatServerId = server.Id, Username = username2 }, userId, ct));
+                new InviteServerMemberRequest { Username = username2 }, server.Id, userId, ct));
 
             await ValidateServerInvitationRejectedAsync(memberRepository, invitationRepository, invitation, userId, userId2, server.Id, ct);
             await ValidateServerInvitationPendingAsync(memberRepository, invitationRepository, invitation2, userId, userId2, server.Id, ct);
@@ -1214,10 +1158,10 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var server2 = await chatServerService.CreateChatServerAsync(new CreateChatServerRequest { Name = "test2" }, userId, ct);
 
             var invitation1 = await chatServerService.InviteMemberAsync(
-                new InviteServerMemberRequest { ChatServerId = server1.Id, Username = username2 }, userId, ct);
+                new InviteServerMemberRequest { Username = username2 }, server1.Id, userId, ct);
 
             var invitation2 = await chatServerService.InviteMemberAsync(
-                new InviteServerMemberRequest { ChatServerId = server2.Id, Username = username2 }, userId, ct);
+                new InviteServerMemberRequest { Username = username2 }, server2.Id, userId, ct);
 
             invitation2.Id.Should().NotBe(invitation1.Id);
             await ValidateServerInvitationPendingAsync(memberRepository, invitationRepository, invitation1, userId, userId2, server1.Id, ct);
@@ -1240,10 +1184,10 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var server = await chatServerService.CreateChatServerAsync(new CreateChatServerRequest { Name = "test1" }, userId, ct);
 
             var invitation2 = await chatServerService.InviteMemberAsync(
-                new InviteServerMemberRequest { ChatServerId = server.Id, Username = username2 }, userId, ct);
+                new InviteServerMemberRequest { Username = username2 }, server.Id, userId, ct);
 
             var invitation3 = await chatServerService.InviteMemberAsync(
-                new InviteServerMemberRequest { ChatServerId = server.Id, Username = username3 }, userId, ct);
+                new InviteServerMemberRequest { Username = username3 }, server.Id, userId, ct);
 
             await ValidateServerInvitationPendingAsync(memberRepository, invitationRepository, invitation2, userId, userId2, server.Id, ct);
             await ValidateServerInvitationPendingAsync(memberRepository, invitationRepository, invitation3, userId, userId3, server.Id, ct);
@@ -1306,10 +1250,10 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var invited = await permissions.CreateUserAsync(ct: ct);
             var server = await permissions.CreateServerAsync(owner.Id, ct: ct);
 
-            var invitation = await chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = server.Id, Username = invited.Username! }, owner.Id, ct);
+            var invitation = await chatServerService.InviteMemberAsync(new InviteServerMemberRequest { Username = invited.Username! }, server.Id, owner.Id, ct);
             (await permissions.GetUserPermissionsAsync(server.Id, invited.Id, ct)).Should().BeEmpty();
 
-            await chatServerService.UpdateServerInvitationAsync(new UpdateServerInvitationRequest { Id = invitation.Id, Status = InvitationStatus.Rejected }, invited.Id, ct);
+            await chatServerService.UpdateServerInvitationAsync(new UpdateServerInvitationRequest { Status = InvitationStatus.Rejected }, invitation.Id, invited.Id, ct);
             (await permissions.GetUserPermissionsAsync(server.Id, invited.Id, ct)).Should().BeEmpty();
         }
 
@@ -1323,7 +1267,7 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var server = await permissions.CreateServerAsync(owner.Id, ct: ct);
             await permissions.JoinServerAsync(server.Id, owner.Id, member, ct);
 
-            var act = () => chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = server.Id, Username = invited.Username! }, member.Id, ct);
+            var act = () => chatServerService.InviteMemberAsync(new InviteServerMemberRequest { Username = invited.Username! }, server.Id, member.Id, ct);
 
             (await act.Should().ThrowAsync<ForbiddenException>()).Which.RequiredPermission.Should().Be(ServerPermissionType.AddMembers);
             (await invitationRepository.GetPendingServerInvitationAsync(server.Id, invited.Id, ct)).Should().BeNull();
@@ -1340,7 +1284,7 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             await permissions.JoinServerAsync(server.Id, owner.Id, member, ct);
             await permissions.GrantPermissionsAsync(server.Id, owner.Id, member.Id, ct, ServerPermissionType.AddMembers);
 
-            var invitation = await chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = server.Id, Username = invited.Username! }, member.Id, ct);
+            var invitation = await chatServerService.InviteMemberAsync(new InviteServerMemberRequest { Username = invited.Username! }, server.Id, member.Id, ct);
 
             invitation.UserId.Should().Be(invited.Id);
             (await invitationRepository.GetServerInvitationByIdAsync(invitation.Id, ct))!.InvitedBy.Should().Be(member.Id);
@@ -1361,9 +1305,9 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             await permissions.JoinServerAsync(serverB.Id, ownerB.Id, member, ct);
             await permissions.GrantPermissionsAsync(serverA.Id, ownerA.Id, member.Id, ct, ServerPermissionType.AddMembers);
 
-            await FluentActions.Awaiting(() => chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = serverA.Id, Username = invited.Username! }, member.Id, ct))
+            await FluentActions.Awaiting(() => chatServerService.InviteMemberAsync(new InviteServerMemberRequest { Username = invited.Username! }, serverA.Id, member.Id, ct))
                 .Should().NotThrowAsync();
-            await FluentActions.Awaiting(() => chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = serverB.Id, Username = invited.Username! }, member.Id, ct))
+            await FluentActions.Awaiting(() => chatServerService.InviteMemberAsync(new InviteServerMemberRequest { Username = invited.Username! }, serverB.Id, member.Id, ct))
                 .Should().ThrowAsync<ForbiddenException>();
         }
 
@@ -1378,7 +1322,7 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var serverB = await permissions.CreateServerAsync(ownerB.Id, "server B", ct);
             await permissions.JoinServerAsync(serverB.Id, ownerB.Id, ownerA, ct);
 
-            await FluentActions.Awaiting(() => chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = serverB.Id, Username = invited.Username! }, ownerA.Id, ct))
+            await FluentActions.Awaiting(() => chatServerService.InviteMemberAsync(new InviteServerMemberRequest { Username = invited.Username! }, serverB.Id, ownerA.Id, ct))
                 .Should().ThrowAsync<ForbiddenException>();
         }
 
@@ -1391,7 +1335,7 @@ namespace HootOut.ChatServers.IntegrationTests.Services
             var invited = await permissions.CreateUserAsync(ct: ct);
             var server = await permissions.CreateServerAsync(owner.Id, ct: ct);
 
-            await FluentActions.Awaiting(() => chatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = server.Id, Username = invited.Username! }, outsider.Id, ct))
+            await FluentActions.Awaiting(() => chatServerService.InviteMemberAsync(new InviteServerMemberRequest { Username = invited.Username! }, server.Id, outsider.Id, ct))
                 .Should().ThrowAsync<ValidationException>();
         }
 

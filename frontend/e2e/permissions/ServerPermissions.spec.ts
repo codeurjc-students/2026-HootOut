@@ -110,7 +110,7 @@ test.describe('server owner (admin)', () => {
     await gotoAndWaitForData(owner, roleUrl(server, admin.id, 'roleMembers'))
     const removed = owner.waitForResponse(
       (res) =>
-        res.url().includes(`/role/${admin.id}/member/`) && res.request().method() === 'DELETE'
+        res.url().includes(`/roles/${admin.id}/members/`) && res.request().method() === 'DELETE'
     )
     await tableRow(owner, workerAccount.username).getByRole('button', { name: 'Remove' }).click()
 
@@ -151,7 +151,7 @@ test.describe('default member', () => {
     const { server } = await setupChannelWithTwoUsers(owner, member, secondAccount.username)
 
     const rolesRequest = member.waitForResponse((res) =>
-      res.url().includes(`/serverRole/${server.id}/roles`)
+      new URL(res.url()).pathname.endsWith(`/chatServers/${server.id}/roles`)
     )
     await member.goto(rolesUrl(server))
 
@@ -394,7 +394,7 @@ test.describe('each permission alone', () => {
     await expect(member.getByRole('button', { name: 'Delete Role' })).toHaveCount(0)
     const newName = uniqueName('renamed-role')
     const renamed = member.waitForResponse(
-      (res) => res.url().includes(`/role/${custom.id}`) && res.request().method() === 'PUT'
+      (res) => res.url().includes(`/roles/${custom.id}`) && res.request().method() === 'PUT'
     )
     await member.locator('#update-role-name').fill(newName)
     await member.getByRole('button', { name: 'Update Role', exact: true }).click()
@@ -594,7 +594,7 @@ test.describe('each permission alone', () => {
     await expect(tableRow(member, 'Member').getByRole('button', { name: 'Delete' })).toHaveCount(0)
 
     const deleted = member.waitForResponse(
-      (res) => res.url().includes(`/role/${custom.id}`) && res.request().method() === 'DELETE'
+      (res) => res.url().includes(`/roles/${custom.id}`) && res.request().method() === 'DELETE'
     )
     await tableRow(member, custom.name).getByRole('button', { name: 'Delete', exact: true }).click()
     expect((await deleted).status()).toBe(200)
@@ -635,7 +635,7 @@ test.describe('each permission alone', () => {
     await gotoAndWaitForData(member, roleUrl(server, admin.id, 'roleMembers'))
     await member.getByRole('button', { name: 'Add Member', exact: true }).click()
     const added = member.waitForResponse(
-      (res) => res.url().includes(`/role/${admin.id}/member`) && res.request().method() === 'POST'
+      (res) => res.url().includes(`/roles/${admin.id}/members/`) && res.request().method() === 'PUT'
     )
     await member
       .locator('.modal tbody tr')
@@ -679,7 +679,7 @@ test.describe('permissions are not shared between servers', () => {
 
     // To the server of user1, from the server list (no reload)
     const permissionsOfA = user2.waitForResponse((res) =>
-      res.url().includes(`/serverRole/${a.server.id}/permissions`)
+      res.url().includes(`/chatServers/${a.server.id}/permissions`)
     )
     await user2.locator(`a[aria-label="${a.server.name}"]`).click()
     await expect(user2).toHaveURL(new RegExp(`/chat/server/${a.server.id}$`))
@@ -733,7 +733,7 @@ test.describe('permissions are not shared between servers', () => {
 
     // ModifyRoles in A, asking for a role of B
     const request = member.waitForResponse((res) =>
-      res.url().includes(`/serverRole/${b.server.id}/role/${adminOfB.id}`)
+      res.url().includes(`/chatServers/${b.server.id}/roles/${adminOfB.id}`)
     )
     await member.goto(roleUrl(b.server, adminOfB.id, 'settings'))
     expect((await request).status()).toBe(403)

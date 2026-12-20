@@ -60,7 +60,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             Guid channelId = Guid.NewGuid();
             var response = await SendAuthorizeHttpRequest(
                 HttpMethod.Get,
-                $"/api/v1/chatChannels/getByServerId?serverId={Guid.NewGuid()}",
+                $"/api/v1/chatServers/{Guid.NewGuid()}/channels",
                 auth?.AccessToken!,
                 ct
             );
@@ -95,7 +95,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
 
             string channelName = "Channel Test";
             response = await SendAuthorizeHttpRequest(
-               HttpMethod.Post, "/api/v1/chatChannels", new CreateChatChannelRequest { Name = channelName, ChatServerId = server.Id }, auth!.AccessToken!, ct);
+               HttpMethod.Post, $"/api/v1/chatServers/{server.Id}/channels", new CreateChatChannelRequest { Name = channelName }, auth!.AccessToken!, ct);
 
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             var channel = await response.Content.ReadFromJsonAsync<ChatChannelDto>(ct);
@@ -105,7 +105,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             channel.ChatServerId.Should().Be(server.Id);
 
             response = await SendAuthorizeHttpRequest(
-                HttpMethod.Get, $"/api/v1/chatChannels/getByServerId?serverId={server.Id.ToString()}", auth.AccessToken!, ct);
+                HttpMethod.Get, $"/api/v1/chatServers/{server.Id}/channels", auth.AccessToken!, ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
 
             var channelList = await response.Content.ReadFromJsonAsync<IEnumerable<ChatChannelDto>>(ct);
@@ -142,7 +142,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
 
             string channelName = "Channel Test";
             response = await SendAuthorizeHttpRequest(
-               HttpMethod.Post, "/api/v1/chatChannels", new CreateChatChannelRequest { Name = channelName, ChatServerId = server.Id }, auth!.AccessToken!, ct);
+               HttpMethod.Post, $"/api/v1/chatServers/{server.Id}/channels", new CreateChatChannelRequest { Name = channelName }, auth!.AccessToken!, ct);
 
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             var channel = await response.Content.ReadFromJsonAsync<ChatChannelDto>(ct);
@@ -153,7 +153,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
 
             string newName = "New Name";
             response = await SendAuthorizeHttpRequest(
-               HttpMethod.Put, "/api/v1/chatChannels", new UpdateChatChannelRequest { Name = newName, Id = channel.Id }, auth!.AccessToken!, ct);
+               HttpMethod.Put, $"/api/v1/chatChannels/{channel.Id}", new UpdateChatChannelRequest { Name = newName }, auth!.AccessToken!, ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
 
             var updatedChannel = await response.Content.ReadFromJsonAsync<ChatChannelDto>(ct);
@@ -163,7 +163,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             updatedChannel.ChatServerId.Should().Be(channel.ChatServerId);
 
             response = await SendAuthorizeHttpRequest(
-                HttpMethod.Get, $"/api/v1/chatChannels/getByServerId?serverId={server.Id.ToString()}", auth.AccessToken!, ct);
+                HttpMethod.Get, $"/api/v1/chatServers/{server.Id}/channels", auth.AccessToken!, ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
 
             var channelList = await response.Content.ReadFromJsonAsync<IEnumerable<ChatChannelDto>>(ct);
@@ -200,7 +200,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
 
             string channelName = "Channel Test";
             response = await SendAuthorizeHttpRequest(
-               HttpMethod.Post, "/api/v1/chatChannels", new CreateChatChannelRequest { Name = channelName, ChatServerId = server.Id }, auth!.AccessToken!, ct);
+               HttpMethod.Post, $"/api/v1/chatServers/{server.Id}/channels", new CreateChatChannelRequest { Name = channelName }, auth!.AccessToken!, ct);
 
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             var channel = await response.Content.ReadFromJsonAsync<ChatChannelDto>(ct);
@@ -218,7 +218,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             id.Should().Be(channel.Id);
 
             response = await SendAuthorizeHttpRequest(
-                HttpMethod.Get, $"/api/v1/chatChannels/getByServerId?serverId={server.Id.ToString()}", auth.AccessToken!, ct);
+                HttpMethod.Get, $"/api/v1/chatServers/{server.Id}/channels", auth.AccessToken!, ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
 
             var channelList = await response.Content.ReadFromJsonAsync<IEnumerable<ChatChannelDto>>(ct);

@@ -195,9 +195,8 @@ namespace HootOut.HootOutWebsockets.IntegrationTests.DirectMessages
             // Once B accepts, they can talk again in the same conversation
             await friendsService.UpdateFriendRequestAsync(new UpdateFriendRequest
             {
-                Id = pendingRequestId,
                 Status = InvitationStatus.Accepted
-            }, userB.Id, ct);
+            }, pendingRequestId, userB.Id, ct);
 
             await SubscribeAsync(socketB, conversationAB, ct);
             await SendChatMessageAsync(socketA, conversationAB, "accepted", ct);

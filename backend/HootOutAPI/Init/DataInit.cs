@@ -108,9 +108,8 @@ namespace HootOut.HootOutAPI.Init
                 {
                     var invitation = await serverService.InviteMemberAsync(new InviteServerMemberRequest
                     {
-                        ChatServerId = server.Id,
                         Username = user.Username!
-                    }, mainUser!.Id, ct);
+                    }, server.Id, mainUser!.Id, ct);
 
                     // The users join random servers
 
@@ -118,9 +117,8 @@ namespace HootOut.HootOutAPI.Init
                     {
                         await serverService.UpdateServerInvitationAsync(new UpdateServerInvitationRequest
                         {
-                            Id = invitation.Id,
                             Status = InvitationStatus.Accepted
-                        }, user.Id, ct);
+                        }, invitation.Id, user.Id, ct);
 
                         if (!serverMembers.TryGetValue(server.Id, out var members))
                         {
@@ -199,9 +197,8 @@ namespace HootOut.HootOutAPI.Init
                 {
                     var channel = await channelsService.CreateChatChannelAsync(new CreateChatChannelRequest
                     {
-                        ChatServerId = server.Id,
-                        Name = Guid.NewGuid().ToString(),
-                    }, mainUser.Id, ct);
+                        Name = Guid.NewGuid().ToString()
+                    }, server.Id, mainUser.Id, ct);
                     server.Channels.Add(channel);
                 }
             }

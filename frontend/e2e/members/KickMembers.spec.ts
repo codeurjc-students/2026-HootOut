@@ -25,7 +25,7 @@ const kickButton = (page: Page, username: string) =>
   tableRow(page, username).getByRole('button', { name: 'Kick', exact: true })
 
 const isKickRequest = (res: Response, server: Server) =>
-  res.url().includes(`/api/v1/chatservers/${server.id}/members/`) &&
+  res.url().includes(`/api/v1/chatServers/${server.id}/members/`) &&
   res.request().method() === 'DELETE'
 
 async function createServerWithMembers(owner: Page, members: { page: Page; username: string }[]) {

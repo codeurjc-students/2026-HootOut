@@ -276,9 +276,8 @@ namespace HootOut.Friends.IntegrationTests.Services
 
             var relationId = await friendsService.UpdateFriendRequestAsync(new UpdateFriendRequest
             {
-                Id = friendRequest.Id,
                 Status = InvitationStatus.Accepted
-            }, userId2, ct);
+            }, friendRequest.Id, userId2, ct);
 
             relationId.Should().NotBeNull().And.NotBeEmpty();
             await ValidateFriendRequestAcceptedAsync(friendRequest, userId, userId2, ct);
@@ -330,9 +329,8 @@ namespace HootOut.Friends.IntegrationTests.Services
             // The sender accepts its own request
             await Assert.ThrowsAsync<ValidationException>(async () => await friendsService.UpdateFriendRequestAsync(new UpdateFriendRequest
             {
-                Id = friendRequest.Id,
                 Status = InvitationStatus.Accepted
-            }, userId, ct));
+            }, friendRequest.Id, userId, ct));
 
             await ValidateFriendRequestPendingAsync(friendRequest, userId, userId2, ct);
 
@@ -357,9 +355,8 @@ namespace HootOut.Friends.IntegrationTests.Services
             // User 3 tries to accept the request of user 2
             await Assert.ThrowsAsync<ValidationException>(async () => await friendsService.UpdateFriendRequestAsync(new UpdateFriendRequest
             {
-                Id = friendRequest2.Id,
                 Status = InvitationStatus.Accepted
-            }, userId3, ct));
+            }, friendRequest2.Id, userId3, ct));
 
             await ValidateFriendRequestPendingAsync(friendRequest2, userId, userId2, ct);
             await ValidateFriendRequestPendingAsync(friendRequest3, userId, userId3, ct);
@@ -388,9 +385,8 @@ namespace HootOut.Friends.IntegrationTests.Services
 
             await Assert.ThrowsAsync<ValidationException>(async () => await friendsService.UpdateFriendRequestAsync(new UpdateFriendRequest
             {
-                Id = friendRequest.Id,
                 Status = InvitationStatus.Accepted
-            }, userId2, ct));
+            }, friendRequest.Id, userId2, ct));
 
             var friends = await friendsService.GetUserFriendsAsync(new PageRequest(), userId, ct);
             friends.Items.Should().ContainSingle().Which.FriendRelationId.Should().Be(relationId);
@@ -404,9 +400,8 @@ namespace HootOut.Friends.IntegrationTests.Services
 
             await Assert.ThrowsAsync<ValidationException>(async () => await friendsService.UpdateFriendRequestAsync(new UpdateFriendRequest
             {
-                Id = Guid.NewGuid(),
                 Status = InvitationStatus.Accepted
-            }, userId, ct));
+            }, Guid.NewGuid(), userId, ct));
         }
 
         [Fact]
@@ -420,9 +415,8 @@ namespace HootOut.Friends.IntegrationTests.Services
 
             await Assert.ThrowsAnyAsync<ValidationException>(async () => await friendsService.UpdateFriendRequestAsync(new UpdateFriendRequest
             {
-                Id = friendRequest.Id,
                 Status = InvitationStatus.Pending
-            }, userId2, ct));
+            }, friendRequest.Id, userId2, ct));
 
             await ValidateFriendRequestPendingAsync(friendRequest, userId, userId2, ct);
         }
@@ -432,7 +426,7 @@ namespace HootOut.Friends.IntegrationTests.Services
         {
             var ct = TestContext.Current.CancellationToken;
 
-            await Assert.ThrowsAsync<ArgumentNullException>(async () => await friendsService.UpdateFriendRequestAsync(null!, Guid.NewGuid(), ct));
+            await Assert.ThrowsAsync<ArgumentNullException>(async () => await friendsService.UpdateFriendRequestAsync(null!, Guid.NewGuid(), Guid.NewGuid(), ct));
         }
 
         #endregion
@@ -450,9 +444,8 @@ namespace HootOut.Friends.IntegrationTests.Services
 
             var result = await friendsService.UpdateFriendRequestAsync(new UpdateFriendRequest
             {
-                Id = friendRequest.Id,
                 Status = InvitationStatus.Rejected
-            }, userId2, ct);
+            }, friendRequest.Id, userId2, ct);
 
             result.Should().BeNull();
             await ValidateFriendRequestRejectedAsync(friendRequest, userId, userId2, ct);
@@ -473,9 +466,8 @@ namespace HootOut.Friends.IntegrationTests.Services
             // The sender has to revoke it, not reject it
             await Assert.ThrowsAsync<ValidationException>(async () => await friendsService.UpdateFriendRequestAsync(new UpdateFriendRequest
             {
-                Id = friendRequest.Id,
                 Status = InvitationStatus.Rejected
-            }, userId, ct));
+            }, friendRequest.Id, userId, ct));
 
             await ValidateFriendRequestPendingAsync(friendRequest, userId, userId2, ct);
         }
@@ -492,9 +484,8 @@ namespace HootOut.Friends.IntegrationTests.Services
 
             await Assert.ThrowsAsync<ValidationException>(async () => await friendsService.UpdateFriendRequestAsync(new UpdateFriendRequest
             {
-                Id = friendRequest.Id,
                 Status = InvitationStatus.Rejected
-            }, userId3, ct));
+            }, friendRequest.Id, userId3, ct));
 
             await ValidateFriendRequestPendingAsync(friendRequest, userId, userId2, ct);
         }
@@ -511,9 +502,8 @@ namespace HootOut.Friends.IntegrationTests.Services
 
             await Assert.ThrowsAsync<ValidationException>(async () => await friendsService.UpdateFriendRequestAsync(new UpdateFriendRequest
             {
-                Id = friendRequest.Id,
                 Status = InvitationStatus.Rejected
-            }, userId2, ct));
+            }, friendRequest.Id, userId2, ct));
 
             // Still accepted and still friends
             await ValidateFriendRequestAcceptedAsync(friendRequest, userId, userId2, ct);
@@ -532,9 +522,8 @@ namespace HootOut.Friends.IntegrationTests.Services
 
             await Assert.ThrowsAsync<ValidationException>(async () => await friendsService.UpdateFriendRequestAsync(new UpdateFriendRequest
             {
-                Id = friendRequest.Id,
                 Status = InvitationStatus.Accepted
-            }, userId2, ct));
+            }, friendRequest.Id, userId2, ct));
 
             await ValidateFriendRequestRejectedAsync(friendRequest, userId, userId2, ct);
             await ValidateNotFriendsAsync(userId, userId2, ct);
@@ -598,9 +587,8 @@ namespace HootOut.Friends.IntegrationTests.Services
 
             var result = await friendsService.UpdateFriendRequestAsync(new UpdateFriendRequest
             {
-                Id = friendRequest.Id,
                 Status = InvitationStatus.Revoked
-            }, userId, ct);
+            }, friendRequest.Id, userId, ct);
 
             result.Should().BeNull();
             await ValidateFriendRequestRevokedAsync(friendRequest, userId, userId2, ct);
@@ -621,9 +609,8 @@ namespace HootOut.Friends.IntegrationTests.Services
             // The receiver has to reject it, not revoke it
             await Assert.ThrowsAsync<ValidationException>(async () => await friendsService.UpdateFriendRequestAsync(new UpdateFriendRequest
             {
-                Id = friendRequest.Id,
                 Status = InvitationStatus.Revoked
-            }, userId2, ct));
+            }, friendRequest.Id, userId2, ct));
 
             await ValidateFriendRequestPendingAsync(friendRequest, userId, userId2, ct);
         }
@@ -640,9 +627,8 @@ namespace HootOut.Friends.IntegrationTests.Services
 
             await Assert.ThrowsAsync<ValidationException>(async () => await friendsService.UpdateFriendRequestAsync(new UpdateFriendRequest
             {
-                Id = friendRequest.Id,
                 Status = InvitationStatus.Revoked
-            }, userId3, ct));
+            }, friendRequest.Id, userId3, ct));
 
             await ValidateFriendRequestPendingAsync(friendRequest, userId, userId2, ct);
         }
@@ -659,9 +645,8 @@ namespace HootOut.Friends.IntegrationTests.Services
 
             await Assert.ThrowsAsync<ValidationException>(async () => await friendsService.UpdateFriendRequestAsync(new UpdateFriendRequest
             {
-                Id = friendRequest.Id,
                 Status = InvitationStatus.Revoked
-            }, userId, ct));
+            }, friendRequest.Id, userId, ct));
 
             await ValidateFriendRequestAcceptedAsync(friendRequest, userId, userId2, ct);
             await ValidateFriendsAsync(userId, userId2, ct);
@@ -679,9 +664,8 @@ namespace HootOut.Friends.IntegrationTests.Services
 
             await Assert.ThrowsAsync<ValidationException>(async () => await friendsService.UpdateFriendRequestAsync(new UpdateFriendRequest
             {
-                Id = friendRequest.Id,
                 Status = InvitationStatus.Revoked
-            }, userId, ct));
+            }, friendRequest.Id, userId, ct));
 
             await ValidateFriendRequestRejectedAsync(friendRequest, userId, userId2, ct);
         }
@@ -698,9 +682,8 @@ namespace HootOut.Friends.IntegrationTests.Services
 
             await Assert.ThrowsAsync<ValidationException>(async () => await friendsService.UpdateFriendRequestAsync(new UpdateFriendRequest
             {
-                Id = friendRequest.Id,
                 Status = InvitationStatus.Accepted
-            }, userId2, ct));
+            }, friendRequest.Id, userId2, ct));
 
             await ValidateFriendRequestRevokedAsync(friendRequest, userId, userId2, ct);
             await ValidateNotFriendsAsync(userId, userId2, ct);
@@ -973,9 +956,8 @@ namespace HootOut.Friends.IntegrationTests.Services
         {
             var relationId = await friendsService.UpdateFriendRequestAsync(new UpdateFriendRequest
             {
-                Id = friendRequestId,
                 Status = InvitationStatus.Accepted
-            }, userId, ct);
+            }, friendRequestId, userId, ct);
 
             relationId.Should().NotBeNull();
             return relationId!.Value;
@@ -985,18 +967,16 @@ namespace HootOut.Friends.IntegrationTests.Services
         {
             await friendsService.UpdateFriendRequestAsync(new UpdateFriendRequest
             {
-                Id = friendRequestId,
                 Status = InvitationStatus.Rejected
-            }, userId, ct);
+            }, friendRequestId, userId, ct);
         }
 
         private async Task RevokeFriendRequestAsync(Guid friendRequestId, Guid userId, CancellationToken ct)
         {
             await friendsService.UpdateFriendRequestAsync(new UpdateFriendRequest
             {
-                Id = friendRequestId,
                 Status = InvitationStatus.Revoked
-            }, userId, ct);
+            }, friendRequestId, userId, ct);
         }
 
         /// <summary>

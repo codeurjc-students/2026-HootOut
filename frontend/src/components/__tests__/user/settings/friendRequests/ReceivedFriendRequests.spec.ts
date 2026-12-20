@@ -163,10 +163,10 @@ describe('ReceivedFriendRequests.vue', () => {
 
       await click(wrapper, 1, action)
 
-      expect(friendsService.updateFriendRequest).toHaveBeenCalledExactlyOnceWith({
-        id: 'request-2',
-        status,
-      })
+      expect(friendsService.updateFriendRequest).toHaveBeenCalledExactlyOnceWith(
+        { status },
+        'request-2'
+      )
     })
 
     it('reloads the current page of the table', async () => {
@@ -229,10 +229,10 @@ describe('ReceivedFriendRequests.vue', () => {
       request.resolve(undefined)
       await flushPromises()
 
-      expect(friendsService.updateFriendRequest).toHaveBeenCalledExactlyOnceWith({
-        id: 'request-1',
-        status: InvitationStatus.Accepted,
-      })
+      expect(friendsService.updateFriendRequest).toHaveBeenCalledExactlyOnceWith(
+        { status: InvitationStatus.Accepted },
+        'request-1'
+      )
     })
 
     it('lets another row be updated at the same time', async () => {

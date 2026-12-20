@@ -173,13 +173,17 @@ namespace HootOut.ChatServers.Services
             return await invitationRepository.GetServerInvitationDtosAsync(serverId, request, ct);
         }
 
-        public async Task<ServerInvitationDto> InviteMemberAsync(InviteServerMemberRequest request, Guid userId, CancellationToken ct = default)
+        public async Task<ServerInvitationDto> InviteMemberAsync(InviteServerMemberRequest request, Guid serverId, Guid userId, CancellationToken ct = default)
         {
             ArgumentNullException.ThrowIfNull(request);
+            if (Guid.Empty == serverId)
+            {
+                throw new ValidationException(new[] { new ValidationFailure("Server", "The server is required") });
+            }
             request.Validate();
 
-            await ValidateUserIsInServer(request.ChatServerId, userId, ct);
-            await permissionsService.ValidateUserHasPermissionAsync(request.ChatServerId, userId, ServerPermissionType.AddMembers, ct);
+            await ValidateUserIsInServer(serverId, userId, ct);
+            await permissionsService.ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.AddMembers, ct);
 
             UserDto? invitedUser = await userService.GetUserDtoByUsernameAsync(request.Username, ct);
 
@@ -188,16 +192,16 @@ namespace HootOut.ChatServers.Services
                 throw new ValidationException(new[] { new ValidationFailure("Username", "Cannot find a user with this username") });
             }
 
-            await ValidateUserIsAlreadyAMember(request.ChatServerId, invitedUser.Id, ct);
+            await ValidateUserIsAlreadyAMember(serverId, invitedUser.Id, ct);
 
-            var pending = await invitationRepository.GetPendingServerInvitationAsync(request.ChatServerId, invitedUser.Id, ct);
+            var pending = await invitationRepository.GetPendingServerInvitationAsync(serverId, invitedUser.Id, ct);
             if (pending != null)
             {
                 throw new ValidationException(new[] { new ValidationFailure("Username", "This user already has a pending invitation to the server") });
             }
 
             var serverInvitation = Persistable.CreateNew<ServerInvitation>();
-            serverInvitation.ChatServerId = request.ChatServerId;
+            serverInvitation.ChatServerId = serverId;
             serverInvitation.UserId = invitedUser.Id;
             serverInvitation.InvitedBy = userId;
             serverInvitation.Status = InvitationStatus.Pending;
@@ -206,21 +210,25 @@ namespace HootOut.ChatServers.Services
             return serverInvitation.ToDto();
         }
 
-        public async Task<Guid?> UpdateServerInvitationAsync(UpdateServerInvitationRequest request, Guid userId, CancellationToken ct = default)
+        public async Task<Guid?> UpdateServerInvitationAsync(UpdateServerInvitationRequest request, Guid invitationId, Guid userId, CancellationToken ct = default)
         {
             ArgumentNullException.ThrowIfNull(request);
+            if (Guid.Empty == invitationId)
+            {
+                throw new ValidationException(new[] { new ValidationFailure("Invitation", "The invitation is required") });
+            }
             request.Validate();
 
             switch (request.Status)
             {
                 case InvitationStatus.Accepted:
-                    return await AcceptInvitationAsync(request, userId, ct);
+                    return await AcceptInvitationAsync(invitationId, userId, ct);
 
                 case InvitationStatus.Rejected:
-                    return await RejectServerInvitation(request, userId, ct);
+                    return await RejectServerInvitation(invitationId, userId, ct);
 
                 case InvitationStatus.Revoked:
-                    return await RevokeServerInvitation(request, userId, ct);
+                    return await RevokeServerInvitation(invitationId, userId, ct);
                 default:
                     throw new ValidationException(new[] { new ValidationFailure("Status", "Invalid invitation status") });
             }
@@ -293,9 +301,9 @@ namespace HootOut.ChatServers.Services
             await permissionsService.ValidateUserHasPermissionAsync(serverId.Value, userId, ServerPermissionType.SendMessages, ct);
         }
 
-        private async Task<Guid?> AcceptInvitationAsync(UpdateServerInvitationRequest request, Guid userId, CancellationToken ct)
+        private async Task<Guid?> AcceptInvitationAsync(Guid invitationId, Guid userId, CancellationToken ct)
         {
-            var invitation = await ValidateServerInvitation(request.Id, userId, ct);
+            var invitation = await ValidateServerInvitation(invitationId, userId, ct);
 
             await using var conn = await provider.OpenConnectionAsync(ct);
             await using var tx = await conn.BeginTransactionAsync(ct);
@@ -314,18 +322,18 @@ namespace HootOut.ChatServers.Services
             return memberId;
         }
 
-        private async Task<Guid?> RejectServerInvitation(UpdateServerInvitationRequest request, Guid userId, CancellationToken ct)
+        private async Task<Guid?> RejectServerInvitation(Guid invitationId, Guid userId, CancellationToken ct)
         {
-            var invitation = await ValidateServerInvitation(request.Id, userId, ct);
+            var invitation = await ValidateServerInvitation(invitationId, userId, ct);
 
             invitation.Status = InvitationStatus.Rejected;
             await serverInvitationSaver.SaveAsync(invitation, ct);
 
             return null;
         }
-        private async Task<Guid?> RevokeServerInvitation(UpdateServerInvitationRequest request, Guid userId, CancellationToken ct)
+        private async Task<Guid?> RevokeServerInvitation(Guid invitationId, Guid userId, CancellationToken ct)
         {
-            ServerInvitation? invitation = await invitationRepository.GetServerInvitationByIdAsync(request.Id, ct);
+            ServerInvitation? invitation = await invitationRepository.GetServerInvitationByIdAsync(invitationId, ct);
 
             if (invitation == null || invitation.Status != InvitationStatus.Pending)
             {

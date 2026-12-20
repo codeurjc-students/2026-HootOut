@@ -80,10 +80,10 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             var toUpdate = await CreateChannelAsync(owner, server.Id, "to-update", ct);
             var toDelete = await CreateChannelAsync(owner, server.Id, "to-delete", ct);
 
-            var create = await SendAuthorizeHttpRequest(HttpMethod.Post, ChannelsUrl, new CreateChatChannelRequest { Name = "created", ChatServerId = server.Id }, member.AccessToken, ct);
-            var update = await SendAuthorizeHttpRequest(HttpMethod.Put, ChannelsUrl, new UpdateChatChannelRequest { Id = toUpdate.Id, Name = "updated" }, member.AccessToken, ct);
+            var create = await SendAuthorizeHttpRequest(HttpMethod.Post, $"/api/v1/chatservers/{server.Id}/channels", new CreateChatChannelRequest { Name = "created" }, member.AccessToken, ct);
+            var update = await SendAuthorizeHttpRequest(HttpMethod.Put, $"{ChannelsUrl}/{toUpdate.Id}", new UpdateChatChannelRequest { Name = "updated" }, member.AccessToken, ct);
             var delete = await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{ChannelsUrl}/{toDelete.Id}", member.AccessToken, ct);
-            var invite = await SendAuthorizeHttpRequest(HttpMethod.Post, $"{ServersUrl}/invitation", new InviteServerMemberRequest { ChatServerId = server.Id, Username = invited.Username }, member.AccessToken, ct);
+            var invite = await SendAuthorizeHttpRequest(HttpMethod.Post, $"/api/v1/chatservers/{server.Id}/invitations", new InviteServerMemberRequest { Username = invited.Username }, member.AccessToken, ct);
 
             create.StatusCode.Should().Be(granted == ServerPermissionType.CreateChannels ? HttpStatusCode.OK : HttpStatusCode.Forbidden);
             update.StatusCode.Should().Be(granted == ServerPermissionType.UpdateChannels ? HttpStatusCode.OK : HttpStatusCode.Forbidden);
@@ -106,11 +106,11 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             var server = await CreateApiServerAsync(owner, "server-test", ct);
 
             var channel = await CreateChannelAsync(owner, server.Id, "general", ct);
-            (await SendAuthorizeHttpRequest(HttpMethod.Put, ChannelsUrl, new UpdateChatChannelRequest { Id = channel.Id, Name = "renamed" }, owner.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Put, $"{ChannelsUrl}/{channel.Id}", new UpdateChatChannelRequest { Name = "renamed" }, owner.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.OK);
             (await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{ChannelsUrl}/{channel.Id}", owner.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.OK);
-            (await SendAuthorizeHttpRequest(HttpMethod.Post, $"{ServersUrl}/invitation", new InviteServerMemberRequest { ChatServerId = server.Id, Username = invited.Username }, owner.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Post, $"/api/v1/chatservers/{server.Id}/invitations", new InviteServerMemberRequest { Username = invited.Username }, owner.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.OK);
         }
 
@@ -127,9 +127,9 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             await JoinApiServerAsync(ownerB, member, serverB.Id, ct);
             await GrantPermissionsAsync(ownerA, serverA.Id, member.Id, ct, ServerPermissionType.CreateChannels, ServerPermissionType.AddMembers);
 
-            (await SendAuthorizeHttpRequest(HttpMethod.Post, ChannelsUrl, new CreateChatChannelRequest { Name = "a", ChatServerId = serverA.Id }, member.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Post, $"/api/v1/chatservers/{serverA.Id}/channels", new CreateChatChannelRequest { Name = "a" }, member.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.OK);
-            (await SendAuthorizeHttpRequest(HttpMethod.Post, ChannelsUrl, new CreateChatChannelRequest { Name = "b", ChatServerId = serverB.Id }, member.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Post, $"/api/v1/chatservers/{serverB.Id}/channels", new CreateChatChannelRequest { Name = "b" }, member.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
             (await GetMyPermissionsAsync(member, serverA.Id, ct)).Should().BeEquivalentTo(new[] { ServerPermissionType.SendMessages, ServerPermissionType.CreateChannels, ServerPermissionType.AddMembers });
@@ -147,9 +147,9 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             await JoinApiServerAsync(ownerB, ownerA, serverB.Id, ct);
             var channelB = await CreateChannelAsync(ownerB, serverB.Id, "general", ct);
 
-            (await SendAuthorizeHttpRequest(HttpMethod.Post, ChannelsUrl, new CreateChatChannelRequest { Name = "x", ChatServerId = serverB.Id }, ownerA.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Post, $"/api/v1/chatservers/{serverB.Id}/channels", new CreateChatChannelRequest { Name = "x" }, ownerA.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.Forbidden);
-            (await SendAuthorizeHttpRequest(HttpMethod.Put, ChannelsUrl, new UpdateChatChannelRequest { Id = channelB.Id, Name = "hacked" }, ownerA.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Put, $"{ChannelsUrl}/{channelB.Id}", new UpdateChatChannelRequest { Name = "hacked" }, ownerA.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.Forbidden);
             (await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{ChannelsUrl}/{channelB.Id}", ownerA.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.Forbidden);
@@ -164,9 +164,9 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             var server = await CreateApiServerAsync(owner, "server-test", ct);
             var channel = await CreateChannelAsync(owner, server.Id, "general", ct);
 
-            (await SendAuthorizeHttpRequest(HttpMethod.Post, ChannelsUrl, new CreateChatChannelRequest { Name = "x", ChatServerId = server.Id }, outsider.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Post, $"/api/v1/chatservers/{server.Id}/channels", new CreateChatChannelRequest { Name = "x" }, outsider.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.Forbidden);
-            (await SendAuthorizeHttpRequest(HttpMethod.Put, ChannelsUrl, new UpdateChatChannelRequest { Id = channel.Id, Name = "hacked" }, outsider.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Put, $"{ChannelsUrl}/{channel.Id}", new UpdateChatChannelRequest { Name = "hacked" }, outsider.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.Forbidden);
             (await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{ChannelsUrl}/{channel.Id}", outsider.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.Forbidden);
@@ -182,25 +182,25 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             await JoinApiServerAsync(owner, member, server.Id, ct);
             var role = await GrantPermissionsAsync(owner, server.Id, member.Id, ct, ServerPermissionType.CreateChannels);
 
-            (await SendAuthorizeHttpRequest(HttpMethod.Post, ChannelsUrl, new CreateChatChannelRequest { Name = "first", ChatServerId = server.Id }, member.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Post, $"/api/v1/chatservers/{server.Id}/channels", new CreateChatChannelRequest { Name = "first" }, member.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.OK);
 
             (await UpdateRolePermissionsRequestAsync(owner, server.Id, role.Id, [], [ServerPermissionType.CreateChannels], ct)).StatusCode.Should().Be(HttpStatusCode.OK);
 
-            (await SendAuthorizeHttpRequest(HttpMethod.Post, ChannelsUrl, new CreateChatChannelRequest { Name = "second", ChatServerId = server.Id }, member.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Post, $"/api/v1/chatservers/{server.Id}/channels", new CreateChatChannelRequest { Name = "second" }, member.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
 
         private async Task<ChatChannelDto> CreateChannelAsync(ApiUser user, Guid serverId, string name, CancellationToken ct)
         {
-            var response = await SendAuthorizeHttpRequest(HttpMethod.Post, ChannelsUrl, new CreateChatChannelRequest { Name = name, ChatServerId = serverId }, user.AccessToken, ct);
+            var response = await SendAuthorizeHttpRequest(HttpMethod.Post, $"/api/v1/chatservers/{serverId}/channels", new CreateChatChannelRequest { Name = name }, user.AccessToken, ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             return (await response.Content.ReadFromJsonAsync<ChatChannelDto>(ct))!;
         }
 
         private async Task<List<ChatChannelDto>> GetChannelsAsync(ApiUser user, Guid serverId, CancellationToken ct)
         {
-            var response = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ChannelsUrl}/getByServerId?serverId={serverId}", user.AccessToken, ct);
+            var response = await SendAuthorizeHttpRequest(HttpMethod.Get, $"/api/v1/chatservers/{serverId}/channels", user.AccessToken, ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             return (await response.Content.ReadFromJsonAsync<List<ChatChannelDto>>(ct))!;
         }

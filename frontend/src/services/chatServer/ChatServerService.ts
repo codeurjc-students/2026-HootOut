@@ -45,26 +45,30 @@ const ChatServerService = {
     return await get(`chatServers/invitations`, pageRequest)
   },
 
-  inviteUser: async function (request: InviteServerMemberRequest): Promise<ServerInvitation> {
-    return await post('chatservers/invitation', request)
+  inviteUser: async function (
+    request: InviteServerMemberRequest,
+    serverId: string
+  ): Promise<ServerInvitation> {
+    return await post(`chatServers/${serverId}/invitations`, request)
   },
 
   updateServerInvitation: async function (
-    request: UpdateServerInvitationRequest
+    request: UpdateServerInvitationRequest,
+    invitationId: string
   ): Promise<string | undefined> {
-    return await put('chatservers/invitation', request)
+    return await put(`chatServers/invitations/${invitationId}`, request)
   },
 
   getServerMembers: async function (
     serverid: string,
     pageRequest: PageRequest
   ): Promise<PageResult<ServerMember>> {
-    return await get(`chatservers/${serverid}/members`, pageRequest)
+    return await get(`chatServers/${serverid}/members`, pageRequest)
   },
 
   // Online members sorted by username. Not paginated: capped by the backend, total is the real count
   getOnlineServerMembers: async function (serverId: string): Promise<OnlineServerMembers> {
-    return await get(`chatservers/${serverId}/members/online`)
+    return await get(`chatServers/${serverId}/members/online`)
   },
 
   // Members that are not online, paginated (sorted by username ascending when sortBy is missing)
@@ -72,12 +76,12 @@ const ChatServerService = {
     serverId: string,
     pageRequest: PageRequest
   ): Promise<PageResult<ServerMember>> {
-    return await get(`chatservers/${serverId}/members/offline`, pageRequest)
+    return await get(`chatServers/${serverId}/members/offline`, pageRequest)
   },
 
   // member.id is the id of the membership (ServerMember), not the id of the user
   kickMemberFromServer: async function (serverId: string, member: ServerMember): Promise<void> {
-    return await deleteHTTP(`chatservers/${serverId}/members/${member.id}`)
+    return await deleteHTTP(`chatServers/${serverId}/members/${member.id}`)
   },
 }
 

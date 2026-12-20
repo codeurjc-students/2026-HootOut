@@ -40,14 +40,13 @@
 
     updating.value.add(invitation.id)
     try {
-      await ChatServerService.updateServerInvitation({ id: invitation.id, status })
+      await ChatServerService.updateServerInvitation({ status }, invitation.id)
 
       if (status == InvitationStatus.Accepted) {
         notify.success(`Accepted server ${invitation.serverName?.value?.trim()} invitation`)
         // Reloads the app so the new server appears in the server list
         router.go(0)
       } else {
-        // Reloads the current page with the table's own loading state and error handling
         notify.success(`Rejected server ${invitation.serverName?.value?.trim()} invitation`)
         await table.value?.refresh()
       }

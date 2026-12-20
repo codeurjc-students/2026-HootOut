@@ -59,7 +59,7 @@ test('upload, rename and delete a sticker', async ({ page }) => {
 
   // Delete
   const deleted = page.waitForResponse(
-    (res) => res.url().includes(`/sticker/${sticker.id}`) && res.request().method() === 'DELETE'
+    (res) => res.url().includes(`/stickers/${sticker.id}`) && res.request().method() === 'DELETE'
   )
   await page.getByRole('button', { name: 'Delete Happy owl', exact: true }).click()
   expect((await deleted).status()).toBe(200)
@@ -93,7 +93,7 @@ test('several stickers can have the same name', async ({ page }) => {
     .click()
   await editModal(page).locator('#update-sticker-name').fill('a')
   const renamed = page.waitForResponse(
-    (res) => res.url().includes('/api/v1/serverSticker/') && res.request().method() === 'PUT'
+    (res) => res.url().includes('/stickers/') && res.request().method() === 'PUT'
   )
   await editModal(page).getByRole('button', { name: 'Update Sticker', exact: true }).click()
   expect((await renamed).status()).toBe(400)

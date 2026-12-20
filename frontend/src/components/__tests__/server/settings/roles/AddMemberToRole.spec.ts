@@ -80,9 +80,9 @@ describe('AddMemberToRole.vue', () => {
     await flushPromises()
 
     expect(permissionsService.addMemberToRole).toHaveBeenCalledExactlyOnceWith(
-      { serverMemberId: 'member-2' },
       's1',
-      'mods'
+      'mods',
+      'member-2'
     )
     expect(wrapper.emitted('success')).toEqual([[added]])
   })

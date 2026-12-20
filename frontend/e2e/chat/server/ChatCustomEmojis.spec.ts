@@ -49,7 +49,7 @@ async function createEmoji(
   })
   expect(upload.ok(), `Upload: ${upload.status()} ${await upload.text()}`).toBeTruthy()
 
-  const created = await session.api.post(`/api/v1/serverEmoji/${server.id}/emoji`, {
+  const created = await session.api.post(`/api/v1/chatServers/${server.id}/emojis`, {
     headers,
     data: { name, mediaFileId: (await upload.json()).id },
   })
@@ -62,7 +62,7 @@ async function deleteEmoji(
   server: Server,
   emoji: CustomEmoji
 ): Promise<void> {
-  const res = await session.api.delete(`/api/v1/serverEmoji/${server.id}/emoji/${emoji.id}`, {
+  const res = await session.api.delete(`/api/v1/chatServers/${server.id}/emojis/${emoji.id}`, {
     headers: { Authorization: `Bearer ${session.token}` },
   })
   expect(res.ok(), `Delete emoji: ${res.status()}`).toBeTruthy()
@@ -91,7 +91,12 @@ async function expectCustomEmoji(page: Page, text: string, name: string) {
 
 /** Reloads the channel so that the page loads the emojis created through the API */
 async function reopen(page: Page, channel: Channel) {
+  // Waits for the emojis too: typing ":name:" before they arrive sends it as plain text
+  const emojis = page.waitForResponse(
+    (res) => new URL(res.url()).pathname.endsWith('/emojis') && res.request().method() === 'GET'
+  )
   await gotoConversation(page, channelUrl(channel), conversationIdOf(channel))
+  expect((await emojis).status()).toBe(200)
 }
 
 test('send a custom emoji chosen in the suggestions', async ({

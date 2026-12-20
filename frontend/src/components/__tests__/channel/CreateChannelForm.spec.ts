@@ -141,10 +141,10 @@ describe('CreateChannelForm.vue', () => {
 
       await submit(wrapper, '  general  ')
 
-      expect(channelService.createNewChannel).toHaveBeenCalledExactlyOnceWith({
-        name: 'general',
-        chatServerId: 's1',
-      })
+      expect(channelService.createNewChannel).toHaveBeenCalledExactlyOnceWith(
+        { name: 'general' },
+        's1'
+      )
     })
 
     it('emits success with the created channel and empties the name', async () => {

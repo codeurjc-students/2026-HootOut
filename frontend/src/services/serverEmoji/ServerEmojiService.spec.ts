@@ -20,25 +20,25 @@ describe('ServerEmojiService', () => {
 
   it('getServerEmojis', async () => {
     expect(await ServerEmojiService.getServerEmojis('s1')).toBe('get-result')
-    expect(api.get).toHaveBeenCalledExactlyOnceWith('serverEmoji/s1/emojis')
+    expect(api.get).toHaveBeenCalledExactlyOnceWith('chatServers/s1/emojis')
   })
 
   it('createServerEmoji', async () => {
     const request = { name: 'hoot', mediaFileId: 'f1' }
     expect(await ServerEmojiService.createServerEmoji(request, 's1')).toBe('post-result')
-    expect(api.post).toHaveBeenCalledExactlyOnceWith('serverEmoji/s1/emoji', request)
+    expect(api.post).toHaveBeenCalledExactlyOnceWith('chatServers/s1/emojis', request)
   })
 
   it('updateServerEmoji', async () => {
     expect(await ServerEmojiService.updateServerEmoji({ name: 'owl' }, 's1', 'e1')).toBe(
       'put-result'
     )
-    expect(api.put).toHaveBeenCalledExactlyOnceWith('serverEmoji/s1/emoji/e1', { name: 'owl' })
+    expect(api.put).toHaveBeenCalledExactlyOnceWith('chatServers/s1/emojis/e1', { name: 'owl' })
   })
 
   it('deleteServerEmoji', async () => {
     await ServerEmojiService.deleteServerEmoji('s1', 'e1')
-    expect(api.deleteHTTP).toHaveBeenCalledExactlyOnceWith('serverEmoji/s1/emoji/e1')
+    expect(api.deleteHTTP).toHaveBeenCalledExactlyOnceWith('chatServers/s1/emojis/e1')
   })
 
   it('propagates the errors', async () => {

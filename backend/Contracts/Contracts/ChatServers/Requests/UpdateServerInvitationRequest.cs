@@ -5,7 +5,6 @@ namespace HootOut.Contracts.ChatServers.Requests
 {
     public sealed record UpdateServerInvitationRequest
     {
-        public Guid Id { get; set; }
         public InvitationStatus Status { get; set; }
         public void Validate() => new UpdateServerInvitationRequestValidator().ValidateAndThrow(this);
     }
@@ -14,7 +13,6 @@ namespace HootOut.Contracts.ChatServers.Requests
     {
         public UpdateServerInvitationRequestValidator()
         {
-            RuleFor(x => x.Id).NotEmpty();
             RuleFor(x => x.Status).NotEmpty().IsInEnum();
         }
     }

@@ -12,8 +12,8 @@ namespace HootOut.Contracts.ChatServers.Services
         Task<ChatServerDto?> GetServerDtoByIdAsync(Guid serverId, Guid userId, CancellationToken ct = default);
         Task<PageResult<ServerInvitationDto>> GetUserServerInvitations(Guid userId, PageRequest request, CancellationToken ct = default);
         Task<PageResult<ServerInvitationDto>> GetServerInvitationsAsync(Guid serverId, Guid userId, PageRequest request, CancellationToken ct = default);
-        Task<ServerInvitationDto> InviteMemberAsync(InviteServerMemberRequest request, Guid invitedBy, CancellationToken ct = default);
-        Task<Guid?> UpdateServerInvitationAsync(UpdateServerInvitationRequest request, Guid userId, CancellationToken ct = default);
+        Task<ServerInvitationDto> InviteMemberAsync(InviteServerMemberRequest request, Guid serverId, Guid invitedBy, CancellationToken ct = default);
+        Task<Guid?> UpdateServerInvitationAsync(UpdateServerInvitationRequest request, Guid invitationId, Guid userId, CancellationToken ct = default);
         Task<PageResult<ServerMemberDto>> GetServerMemberDtosAsync(Guid serverId, Guid userId, PageRequest request, CancellationToken ct = default);
         Task ValidateUserCanReceiveMessageAsync(Guid conversationId, Guid userId, CancellationToken ct);
         Task ValidateUserCanSendMessageAsync(Guid conversationId, Guid userId, CancellationToken ct);

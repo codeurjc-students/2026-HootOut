@@ -26,7 +26,7 @@ describe('PermissionsService', () => {
 
     const result = await PermissionsService.getUserPermissions('s1')
 
-    expect(api.get).toHaveBeenCalledExactlyOnceWith('serverRole/s1/permissions')
+    expect(api.get).toHaveBeenCalledExactlyOnceWith('chatServers/s1/permissions')
     expect(result).toEqual([ServerPermissionType.SendMessages])
   })
 
@@ -34,7 +34,10 @@ describe('PermissionsService', () => {
     await PermissionsService.getUserPermissions('A')
     await PermissionsService.getUserPermissions('B')
 
-    expect(api.get.mock.calls).toEqual([['serverRole/A/permissions'], ['serverRole/B/permissions']])
+    expect(api.get.mock.calls).toEqual([
+      ['chatServers/A/permissions'],
+      ['chatServers/B/permissions'],
+    ])
   })
 
   it('getUserPermissions propagates the errors (e.g. not a member)', async () => {
@@ -45,54 +48,54 @@ describe('PermissionsService', () => {
 
   it('createServerRole', async () => {
     expect(await PermissionsService.createServerRole({ name: 'Mods' }, 's1')).toBe('post-result')
-    expect(api.post).toHaveBeenCalledWith('serverRole/s1/role', { name: 'Mods' })
+    expect(api.post).toHaveBeenCalledWith('chatServers/s1/roles', { name: 'Mods' })
   })
 
   it('updateServerRole', async () => {
     expect(await PermissionsService.updateServerRole({ name: 'New' }, 's1', 'r1')).toBe(
       'put-result'
     )
-    expect(api.put).toHaveBeenCalledWith('serverRole/s1/role/r1', { name: 'New' })
+    expect(api.put).toHaveBeenCalledWith('chatServers/s1/roles/r1', { name: 'New' })
   })
 
   it('deleteServerRole', async () => {
     await PermissionsService.deleteServerRole('s1', 'r1')
-    expect(api.deleteHTTP).toHaveBeenCalledWith('serverRole/s1/role/r1')
+    expect(api.deleteHTTP).toHaveBeenCalledWith('chatServers/s1/roles/r1')
   })
 
   it('getServerRole', async () => {
     expect(await PermissionsService.getServerRole('s1', 'r1')).toBe('get-result')
-    expect(api.get).toHaveBeenCalledWith('serverRole/s1/role/r1')
+    expect(api.get).toHaveBeenCalledWith('chatServers/s1/roles/r1')
   })
 
   it('getServerRoles', async () => {
     await PermissionsService.getServerRoles(pageRequest, 's1')
-    expect(api.get).toHaveBeenCalledWith('serverRole/s1/roles', pageRequest)
+    expect(api.get).toHaveBeenCalledWith('chatServers/s1/roles', pageRequest)
   })
 
   it('addMemberToRole', async () => {
-    await PermissionsService.addMemberToRole({ serverMemberId: 'm1' }, 's1', 'r1')
-    expect(api.post).toHaveBeenCalledWith('serverRole/s1/role/r1/member', { serverMemberId: 'm1' })
+    await PermissionsService.addMemberToRole('s1', 'r1', 'm1')
+    expect(api.put).toHaveBeenCalledWith('chatServers/s1/roles/r1/members/m1')
   })
 
   it('removeMemberFromRole', async () => {
     await PermissionsService.removeMemberFromRole('s1', 'r1', 'm1')
-    expect(api.deleteHTTP).toHaveBeenCalledWith('serverRole/s1/role/r1/member/m1')
+    expect(api.deleteHTTP).toHaveBeenCalledWith('chatServers/s1/roles/r1/members/m1')
   })
 
   it('getMembersInRole', async () => {
     await PermissionsService.getMembersInRole('s1', 'r1', pageRequest)
-    expect(api.get).toHaveBeenCalledWith('serverRole/s1/role/r1/members', pageRequest)
+    expect(api.get).toHaveBeenCalledWith('chatServers/s1/roles/r1/members', pageRequest)
   })
 
   it('getMembersNotInRole', async () => {
     await PermissionsService.getMembersNotInRole('s1', 'r1', pageRequest)
-    expect(api.get).toHaveBeenCalledWith('serverRole/s1/role/r1/nonMembers', pageRequest)
+    expect(api.get).toHaveBeenCalledWith('chatServers/s1/roles/r1/nonMembers', pageRequest)
   })
 
   it('getRolePermissions', async () => {
     await PermissionsService.getRolePermissions('s1', 'r1')
-    expect(api.get).toHaveBeenCalledWith('serverRole/s1/role/r1/permissions')
+    expect(api.get).toHaveBeenCalledWith('chatServers/s1/roles/r1/permissions')
   })
 
   it('updateRolePermissions', async () => {
@@ -101,6 +104,6 @@ describe('PermissionsService', () => {
       removePermissions: [ServerPermissionType.AddMembers],
     }
     await PermissionsService.updateRolePermissions(request, 's1', 'r1')
-    expect(api.post).toHaveBeenCalledWith('serverRole/s1/role/r1/permissions', request)
+    expect(api.post).toHaveBeenCalledWith('chatServers/s1/roles/r1/permissions', request)
   })
 })

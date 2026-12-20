@@ -16,7 +16,7 @@ using System.Net.Http.Json;
 namespace HootOut.HootOutAPI.IntegrationTests.Controllers
 {
     /// <summary>
-    /// GET /api/v1/chatchannels/getByServerId and GET /api/v1/chatmessages: only members of the server
+    /// GET /api/v1/chatservers/{serverId}/channels and GET /api/v1/chatconversations/{conversationId}/messages: only members of the server
     /// (with or without permissions) can list the channels and read the messages.
     /// </summary>
     [Collection("IntegrationTests")]
@@ -62,10 +62,10 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             var server = await CreateApiServerAsync(owner, "server-test", ct);
             var channel = await CreateChannelWithMessageAsync(owner, server.Id, "secret message", ct);
 
-            (await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ChannelsUrl}/getByServerId?serverId={server.Id}", outsider.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Get, $"/api/v1/chatservers/{server.Id}/channels", outsider.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
-            var response = await SendAuthorizeHttpRequest(HttpMethod.Get, $"/api/v1/chatmessages?chatConversationId={channel.ChatConversationId}", outsider.AccessToken, ct);
+            var response = await SendAuthorizeHttpRequest(HttpMethod.Get, $"/api/v1/chatconversations/{channel.ChatConversationId}/messages", outsider.AccessToken, ct);
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
             (await response.Content.ReadAsStringAsync(ct)).Should().NotContain("secret message");
         }
@@ -80,9 +80,9 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             var serverB = await CreateApiServerAsync(ownerB, "server-b", ct);
             var channelB = await CreateChannelWithMessageAsync(ownerB, serverB.Id, "only for B", ct);
 
-            (await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ChannelsUrl}/getByServerId?serverId={serverB.Id}", ownerA.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Get, $"/api/v1/chatservers/{serverB.Id}/channels", ownerA.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-            (await SendAuthorizeHttpRequest(HttpMethod.Get, $"/api/v1/chatmessages?chatConversationId={channelB.ChatConversationId}", ownerA.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Get, $"/api/v1/chatconversations/{channelB.ChatConversationId}/messages", ownerA.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.BadRequest);
         }
 
@@ -98,11 +98,11 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             await JoinApiServerAsync(owner, member, server.Id, ct);
             await RemoveAllPermissionsAsync(owner, server.Id, member.Id, ct);
 
-            var response = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ChannelsUrl}/getByServerId?serverId={server.Id}", member.AccessToken, ct);
+            var response = await SendAuthorizeHttpRequest(HttpMethod.Get, $"/api/v1/chatservers/{server.Id}/channels", member.AccessToken, ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             (await response.Content.ReadFromJsonAsync<List<ChatChannelDto>>(ct))!.Select(x => x.Id).Should().Equal(channel.Id);
 
-            response = await SendAuthorizeHttpRequest(HttpMethod.Get, $"/api/v1/chatmessages?chatConversationId={channel.ChatConversationId}", member.AccessToken, ct);
+            response = await SendAuthorizeHttpRequest(HttpMethod.Get, $"/api/v1/chatconversations/{channel.ChatConversationId}/messages", member.AccessToken, ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             (await response.Content.ReadFromJsonAsync<PageResult<ChatMessageDto>>(ct))!.Items.Select(x => x.Content).Should().Equal("hello members");
         }
@@ -112,13 +112,13 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
         {
             var ct = TestContext.Current.CancellationToken;
 
-            (await httpClient!.GetAsync($"{ChannelsUrl}/getByServerId?serverId={Guid.NewGuid()}", ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-            (await httpClient!.GetAsync($"/api/v1/chatmessages?chatConversationId={Guid.NewGuid()}", ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            (await httpClient!.GetAsync($"/api/v1/chatservers/{Guid.NewGuid()}/channels", ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            (await httpClient!.GetAsync($"/api/v1/chatconversations/{Guid.NewGuid()}/messages", ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         }
 
         private async Task<ChatChannelDto> CreateChannelWithMessageAsync(ApiUser owner, Guid serverId, string content, CancellationToken ct)
         {
-            var response = await SendAuthorizeHttpRequest(HttpMethod.Post, ChannelsUrl, new CreateChatChannelRequest { Name = "general", ChatServerId = serverId }, owner.AccessToken, ct);
+            var response = await SendAuthorizeHttpRequest(HttpMethod.Post, $"/api/v1/chatservers/{serverId}/channels", new CreateChatChannelRequest { Name = "general" }, owner.AccessToken, ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             var channel = (await response.Content.ReadFromJsonAsync<ChatChannelDto>(ct))!;
 

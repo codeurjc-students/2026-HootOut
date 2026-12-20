@@ -46,7 +46,7 @@ async function createSticker(session: ApiSession, server: Server, name: string):
   })
   expect(upload.ok(), `Upload: ${upload.status()} ${await upload.text()}`).toBeTruthy()
 
-  const created = await session.api.post(`/api/v1/serverSticker/${server.id}/sticker`, {
+  const created = await session.api.post(`/api/v1/chatServers/${server.id}/stickers`, {
     headers,
     data: { name, mediaFileId: (await upload.json()).id },
   })
@@ -55,7 +55,7 @@ async function createSticker(session: ApiSession, server: Server, name: string):
 }
 
 async function deleteSticker(session: ApiSession, server: Server, sticker: Sticker) {
-  const res = await session.api.delete(`/api/v1/serverSticker/${server.id}/sticker/${sticker.id}`, {
+  const res = await session.api.delete(`/api/v1/chatServers/${server.id}/stickers/${sticker.id}`, {
     headers: { Authorization: `Bearer ${session.token}` },
   })
   expect(res.ok(), `Delete sticker: ${res.status()}`).toBeTruthy()

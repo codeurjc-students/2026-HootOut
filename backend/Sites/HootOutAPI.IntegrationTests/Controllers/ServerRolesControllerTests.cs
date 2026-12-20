@@ -15,15 +15,15 @@ using System.Net.Http.Json;
 namespace HootOut.HootOutAPI.IntegrationTests.Controllers
 {
     /// <summary>
-    /// /api/v1/serverrole: roles, role permissions and role members of a server, with the status codes the frontend receives.
+    /// /api/v1/chatservers/{serverId}/roles: roles, role permissions and role members of a server, with the status codes the frontend receives.
     /// </summary>
     [Collection("IntegrationTests")]
-    public class ServerRoleControllerTests : PermissionsControllerTestBase, IClassFixture<APIFixture>, IAsyncLifetime
+    public class ServerRolesControllerTests : PermissionsControllerTestBase, IClassFixture<APIFixture>, IAsyncLifetime
     {
         private readonly ILifetimeScope container;
         private readonly ClearAllTables clearTables;
 
-        public ServerRoleControllerTests(APIFixture apiFixture)
+        public ServerRolesControllerTests(APIFixture apiFixture)
         {
             httpClient = apiFixture.CreateHttpsClient();
             container = apiFixture.AutofacRoot.BeginLifetimeScope();
@@ -58,10 +58,10 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             var serverId = Guid.NewGuid();
             var roleId = Guid.NewGuid();
 
-            (await httpClient!.GetAsync($"{ServerRoleUrl}/{serverId}/roles", ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-            (await httpClient!.GetAsync($"{ServerRoleUrl}/{serverId}/permissions", ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-            (await httpClient!.PostAsJsonAsync($"{ServerRoleUrl}/{serverId}/role/", new CreateRoleRequest { Name = "x" }, ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-            (await httpClient!.DeleteAsync($"{ServerRoleUrl}/{serverId}/role/{roleId}", ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            (await httpClient!.GetAsync($"{ServersUrl}/{serverId}/roles", ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            (await httpClient!.GetAsync($"{ServersUrl}/{serverId}/permissions", ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            (await httpClient!.PostAsJsonAsync($"{ServersUrl}/{serverId}/roles", new CreateRoleRequest { Name = "x" }, ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            (await httpClient!.DeleteAsync($"{ServersUrl}/{serverId}/roles/{roleId}", ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         }
 
         [Fact]
@@ -83,30 +83,30 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
 
             // List and get
             (await GetRolesAsync(owner, server.Id, ct)).Select(x => x.Type).Should().BeEquivalentTo(new[] { ServerRoleType.Admin, ServerRoleType.Default, ServerRoleType.Custom });
-            response = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServerRoleUrl}/{server.Id}/role/{role.Id}", owner.AccessToken, ct);
+            response = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServersUrl}/{server.Id}/roles/{role.Id}", owner.AccessToken, ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             (await response.Content.ReadFromJsonAsync<ServerRoleDto>(ct))!.Name.Should().Be("Moderators");
 
             // Rename
-            response = await SendAuthorizeHttpRequest(HttpMethod.Put, $"{ServerRoleUrl}/{server.Id}/role/{role.Id}", new UpdateRoleRequest { Name = "Mods" }, owner.AccessToken, ct);
+            response = await SendAuthorizeHttpRequest(HttpMethod.Put, $"{ServersUrl}/{server.Id}/roles/{role.Id}", new UpdateRoleRequest { Name = "Mods" }, owner.AccessToken, ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             (await response.Content.ReadFromJsonAsync<ServerRoleDto>(ct))!.Name.Should().Be("Mods");
 
             // Permissions
             response = await UpdateRolePermissionsRequestAsync(owner, server.Id, role.Id, [ServerPermissionType.CreateChannels, ServerPermissionType.AddMembers], [], ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
-            response = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServerRoleUrl}/{server.Id}/role/{role.Id}/permissions", owner.AccessToken, ct);
+            response = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServersUrl}/{server.Id}/roles/{role.Id}/permissions", owner.AccessToken, ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             (await response.Content.ReadFromJsonAsync<List<ServerPermissionType>>(ct)).Should()
                 .BeEquivalentTo(new[] { ServerPermissionType.CreateChannels, ServerPermissionType.AddMembers });
 
             // Members
-            response = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServerRoleUrl}/{server.Id}/role/{role.Id}/nonMembers", owner.AccessToken, ct);
+            response = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServersUrl}/{server.Id}/roles/{role.Id}/nonMembers", owner.AccessToken, ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             (await response.Content.ReadFromJsonAsync<PageResult<ServerMemberDto>>(ct))!.Items.Select(x => x.Id).Should().Contain(memberId);
 
             (await AddMemberToRoleRequestAsync(owner, server.Id, role.Id, memberId, ct)).StatusCode.Should().Be(HttpStatusCode.OK);
-            response = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServerRoleUrl}/{server.Id}/role/{role.Id}/members", owner.AccessToken, ct);
+            response = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServersUrl}/{server.Id}/roles/{role.Id}/members", owner.AccessToken, ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             (await response.Content.ReadFromJsonAsync<PageResult<MemberRoleDto>>(ct))!.Items.Select(x => x.UserId).Should().Equal(member.Id);
             (await GetMyPermissionsAsync(member, server.Id, ct)).Should()
@@ -116,7 +116,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             (await GetMyPermissionsAsync(member, server.Id, ct)).Should().BeEquivalentTo(new[] { ServerPermissionType.SendMessages });
 
             // Delete
-            (await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{ServerRoleUrl}/{server.Id}/role/{role.Id}", owner.AccessToken, ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{ServersUrl}/{server.Id}/roles/{role.Id}", owner.AccessToken, ct)).StatusCode.Should().Be(HttpStatusCode.OK);
             (await GetRolesAsync(owner, server.Id, ct)).Select(x => x.Id).Should().NotContain(role.Id);
         }
 
@@ -150,16 +150,16 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             var responses = new Dictionary<string, HttpResponseMessage>
             {
                 ["create"] = await CreateRoleRequestAsync(member, server.Id, "Hackers", ct),
-                ["list"] = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServerRoleUrl}/{server.Id}/roles", member.AccessToken, ct),
-                ["get"] = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServerRoleUrl}/{server.Id}/role/{role.Id}", member.AccessToken, ct),
-                ["update"] = await SendAuthorizeHttpRequest(HttpMethod.Put, $"{ServerRoleUrl}/{server.Id}/role/{role.Id}", new UpdateRoleRequest { Name = "Hacked" }, member.AccessToken, ct),
-                ["delete"] = await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{ServerRoleUrl}/{server.Id}/role/{role.Id}", member.AccessToken, ct),
-                ["getPermissions"] = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServerRoleUrl}/{server.Id}/role/{role.Id}/permissions", member.AccessToken, ct),
+                ["list"] = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServersUrl}/{server.Id}/roles", member.AccessToken, ct),
+                ["get"] = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServersUrl}/{server.Id}/roles/{role.Id}", member.AccessToken, ct),
+                ["update"] = await SendAuthorizeHttpRequest(HttpMethod.Put, $"{ServersUrl}/{server.Id}/roles/{role.Id}", new UpdateRoleRequest { Name = "Hacked" }, member.AccessToken, ct),
+                ["delete"] = await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{ServersUrl}/{server.Id}/roles/{role.Id}", member.AccessToken, ct),
+                ["getPermissions"] = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServersUrl}/{server.Id}/roles/{role.Id}/permissions", member.AccessToken, ct),
                 ["updatePermissions"] = await UpdateRolePermissionsRequestAsync(member, server.Id, role.Id, [ServerPermissionType.SendMessages], [], ct),
                 ["addMember"] = await AddMemberToRoleRequestAsync(member, server.Id, role.Id, memberId, ct),
                 ["removeMember"] = await RemoveMemberFromRoleRequestAsync(member, server.Id, role.Id, memberId, ct),
-                ["members"] = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServerRoleUrl}/{server.Id}/role/{role.Id}/members", member.AccessToken, ct),
-                ["nonMembers"] = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServerRoleUrl}/{server.Id}/role/{role.Id}/nonMembers", member.AccessToken, ct),
+                ["members"] = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServersUrl}/{server.Id}/roles/{role.Id}/members", member.AccessToken, ct),
+                ["nonMembers"] = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServersUrl}/{server.Id}/roles/{role.Id}/nonMembers", member.AccessToken, ct),
             };
 
             foreach (var (endpoint, response) in responses)
@@ -213,9 +213,9 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             var toDelete = await CreateRoleAsync(owner, server.Id, "to-delete", ct);
 
             var create = await CreateRoleRequestAsync(member, server.Id, "created", ct);
-            var rename = await SendAuthorizeHttpRequest(HttpMethod.Put, $"{ServerRoleUrl}/{server.Id}/role/{toRename.Id}", new UpdateRoleRequest { Name = "renamed" }, member.AccessToken, ct);
+            var rename = await SendAuthorizeHttpRequest(HttpMethod.Put, $"{ServersUrl}/{server.Id}/roles/{toRename.Id}", new UpdateRoleRequest { Name = "renamed" }, member.AccessToken, ct);
             var assign = await AddMemberToRoleRequestAsync(member, server.Id, toAssign.Id, ownerMemberId, ct);
-            var delete = await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{ServerRoleUrl}/{server.Id}/role/{toDelete.Id}", member.AccessToken, ct);
+            var delete = await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{ServersUrl}/{server.Id}/roles/{toDelete.Id}", member.AccessToken, ct);
 
             create.StatusCode.Should().Be(granted == ServerPermissionType.CreateRoles ? HttpStatusCode.OK : HttpStatusCode.Forbidden);
             rename.StatusCode.Should().Be(granted == ServerPermissionType.ModifyRoles ? HttpStatusCode.OK : HttpStatusCode.Forbidden);
@@ -244,9 +244,9 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
 
             foreach (var role in (await GetRolesAsync(owner, server.Id, ct)).Where(x => x.Type != ServerRoleType.Custom))
             {
-                (await SendAuthorizeHttpRequest(HttpMethod.Put, $"{ServerRoleUrl}/{server.Id}/role/{role.Id}", new UpdateRoleRequest { Name = "renamed" }, owner.AccessToken, ct))
+                (await SendAuthorizeHttpRequest(HttpMethod.Put, $"{ServersUrl}/{server.Id}/roles/{role.Id}", new UpdateRoleRequest { Name = "renamed" }, owner.AccessToken, ct))
                     .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-                (await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{ServerRoleUrl}/{server.Id}/role/{role.Id}", owner.AccessToken, ct))
+                (await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{ServersUrl}/{server.Id}/roles/{role.Id}", owner.AccessToken, ct))
                     .StatusCode.Should().Be(HttpStatusCode.BadRequest);
             }
 
@@ -304,7 +304,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             (await AddMemberToRoleRequestAsync(attacker, serverA.Id, adminRoleA.Id, attackerMemberB, ct)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
             (await GetMyPermissionsAsync(attacker, serverB.Id, ct)).Should().BeEquivalentTo(new[] { ServerPermissionType.SendMessages });
-            (await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServerRoleUrl}/{serverB.Id}/roles", attacker.AccessToken, ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServersUrl}/{serverB.Id}/roles", attacker.AccessToken, ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
 
         [Fact]
@@ -318,7 +318,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             await JoinApiServerAsync(ownerB, ownerA, serverB.Id, ct);
 
             (await CreateRoleRequestAsync(ownerA, serverB.Id, "Hackers", ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-            (await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServerRoleUrl}/{serverB.Id}/roles", ownerA.AccessToken, ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServersUrl}/{serverB.Id}/roles", ownerA.AccessToken, ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
 
         [Fact]
@@ -330,9 +330,9 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             var serverB = await CreateApiServerAsync(owner, "server-b", ct);
             var roleB = await CreateRoleAsync(owner, serverB.Id, "role-b", ct);
 
-            (await SendAuthorizeHttpRequest(HttpMethod.Put, $"{ServerRoleUrl}/{serverA.Id}/role/{roleB.Id}", new UpdateRoleRequest { Name = "renamed" }, owner.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Put, $"{ServersUrl}/{serverA.Id}/roles/{roleB.Id}", new UpdateRoleRequest { Name = "renamed" }, owner.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-            (await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{ServerRoleUrl}/{serverA.Id}/role/{roleB.Id}", owner.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{ServersUrl}/{serverA.Id}/roles/{roleB.Id}", owner.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.BadRequest);
             (await GetRolesAsync(owner, serverB.Id, ct)).Single(x => x.Id == roleB.Id).Name.Should().Be("role-b");
         }

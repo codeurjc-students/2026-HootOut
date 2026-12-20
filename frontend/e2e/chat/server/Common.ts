@@ -129,7 +129,7 @@ export async function createChannel(
   await expect(submitChannelBtn).toBeDisabled()
 
   const createChannelPromise = page.waitForResponse(
-    (res) => res.url().includes('/api/v1/chatchannels') && res.request().method() === 'POST'
+    (res) => res.url().includes('/channels') && res.request().method() === 'POST'
   )
 
   await page.getByLabel('Channel Name').fill(name)
@@ -181,8 +181,7 @@ export async function submitInvitation(
   await expect(submitInvitationBtn).toBeDisabled()
 
   const sendInvitationPromise = page.waitForResponse(
-    (res) =>
-      res.url().includes('/api/v1/chatservers/invitation') && res.request().method() === 'POST'
+    (res) => res.url().includes('/invitations') && res.request().method() === 'POST'
   )
 
   await page.locator('#invite-member-form').getByLabel('Username').fill(username)
@@ -230,7 +229,7 @@ export async function acceptInvitation(page: Page, server: Server): Promise<void
 
   const joinRequest = page.waitForResponse(
     (res) =>
-      res.url().includes('/api/v1/chatservers/invitation') && res.request().method() === 'PUT'
+      res.url().includes('/api/v1/chatServers/invitations/') && res.request().method() === 'PUT'
   )
   const reload = page.waitForEvent('load')
 

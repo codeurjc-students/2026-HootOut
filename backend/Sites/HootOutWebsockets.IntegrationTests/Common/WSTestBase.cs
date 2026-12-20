@@ -375,9 +375,8 @@ namespace HootOut.HootOutWebsockets.IntegrationTests.Common
 
             var relationId = await friendsService.UpdateFriendRequestAsync(new UpdateFriendRequest
             {
-                Id = request.Id,
                 Status = InvitationStatus.Accepted
-            }, friend.Id, ct);
+            }, request.Id, friend.Id, ct);
             relationId.Should().NotBeNull();
 
             var friends = await friendsService.GetUserFriendsAsync(new PageRequest { PageSize = 50 }, user.Id, ct);
@@ -414,9 +413,8 @@ namespace HootOut.HootOutWebsockets.IntegrationTests.Common
         {
             var channel = await channelService.CreateChatChannelAsync(new CreateChatChannelRequest
             {
-                ChatServerId = serverId,
                 Name = name
-            }, userId, ct);
+            }, serverId, userId, ct);
             return channel.ChatConversationId;
         }
 
@@ -424,18 +422,16 @@ namespace HootOut.HootOutWebsockets.IntegrationTests.Common
         {
             var invitation = await serverService.InviteMemberAsync(new InviteServerMemberRequest
             {
-                ChatServerId = serverId,
                 Username = invited.Username
-            }, inviter.Id, ct);
+            }, serverId, inviter.Id, ct);
             return invitation.Id;
         }
 
         protected Task UpdateInvitationAsync(Guid invitationId, InvitationStatus status, TestUser user, CancellationToken ct)
             => serverService.UpdateServerInvitationAsync(new UpdateServerInvitationRequest
             {
-                Id = invitationId,
                 Status = status
-            }, user.Id, ct);
+            }, invitationId, user.Id, ct);
 
         protected async Task AddMemberAsync(Guid serverId, TestUser owner, TestUser member, CancellationToken ct)
         {

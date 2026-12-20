@@ -26,7 +26,7 @@ describe('ChatServerService.kickMemberFromServer', () => {
   it('deletes the membership (its id, not the id of the user) of that server', async () => {
     await ChatServerService.kickMemberFromServer('s1', member)
 
-    expect(api.deleteHTTP).toHaveBeenCalledExactlyOnceWith('chatservers/s1/members/member-1')
+    expect(api.deleteHTTP).toHaveBeenCalledExactlyOnceWith('chatServers/s1/members/member-1')
   })
 
   it('resolves without a value', async () => {

@@ -71,8 +71,8 @@ namespace HootOut.HootOutAPI.Controllers
         }
 
         // UpdateFriendRequest
-        [HttpPut("requests")]
-        public async Task<ActionResult<FriendRequestDto>> UpdateFriendRequestAsync(UpdateFriendRequest request, CancellationToken ct)
+        [HttpPut("requests/{requestId:guid}")]
+        public async Task<ActionResult<FriendRequestDto>> UpdateFriendRequestAsync([FromBody] UpdateFriendRequest request, [FromRoute] Guid requestId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
             if (userId is null)
@@ -80,7 +80,7 @@ namespace HootOut.HootOutAPI.Controllers
 
             return await CommandLaunchHelper.LaunchAsync(
                logger,
-               async () => await friendsService.UpdateFriendRequestAsync(request, Guid.Parse(userId), ct),
+               async () => await friendsService.UpdateFriendRequestAsync(request, requestId, Guid.Parse(userId), ct),
                BadRequest,
                (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
            );

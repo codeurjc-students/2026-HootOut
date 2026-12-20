@@ -17,13 +17,12 @@ using System.Net.Http.Json;
 namespace HootOut.HootOutAPI.IntegrationTests.Controllers
 {
     /// <summary>
-    /// POST /api/v1/chatservers/invitation: a user with a pending invitation to the server cannot be invited again.
+    /// POST /api/v1/chatservers/{serverId}/invitations: a user with a pending invitation to the server cannot be invited again.
     /// </summary>
     [Collection("IntegrationTests")]
     public class ChatServersControllerInvitationsTest : TestControllerBase, IClassFixture<APIFixture>, IAsyncLifetime
     {
         private const string ServersUrl = "/api/v1/chatservers";
-        private const string InvitationUrl = "/api/v1/chatservers/invitation";
 
         private readonly ILifetimeScope container;
         private readonly ClearAllTables clearTables;
@@ -109,14 +108,15 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             (await UpdateInvitationAsync(member, memberInvitation.Id, InvitationStatus.Accepted, ct)).StatusCode.Should().Be(HttpStatusCode.OK);
 
             // The second member can invite (AddMembers permission)
-            var role = await SendAuthorizeHttpRequest(HttpMethod.Post, $"/api/v1/serverrole/{server.Id}/role/", new CreateRoleRequest { Name = "inviters" }, owner.AccessToken, ct);
+            var role = await SendAuthorizeHttpRequest(HttpMethod.Post, $"/api/v1/chatservers/{server.Id}/roles", new CreateRoleRequest { Name = "inviters" }, owner.AccessToken, ct);
             role.StatusCode.Should().Be(HttpStatusCode.OK);
             var roleDto = (await role.Content.ReadFromJsonAsync<ServerRoleDto>(ct))!;
-            (await SendAuthorizeHttpRequest(HttpMethod.Post, $"/api/v1/serverrole/{server.Id}/role/{roleDto.Id}/permissions",
+            (await SendAuthorizeHttpRequest(HttpMethod.Post, $"/api/v1/chatservers/{server.Id}/roles/{roleDto.Id}/permissions",
                 new UpdateRolePermissionsRequest { AddPermissions = [ServerPermissionType.AddMembers] }, owner.AccessToken, ct)).StatusCode.Should().Be(HttpStatusCode.OK);
             var members = await GetPageAsync<ServerMemberDto>($"{ServersUrl}/{server.Id}/members?pageSize=50", owner, ct);
-            (await SendAuthorizeHttpRequest(HttpMethod.Post, $"/api/v1/serverrole/{server.Id}/role/{roleDto.Id}/member",
-                new AddMemberToRoleRequest { ServerMemberId = members.Items.Single(x => x.UserId == member.Id).Id }, owner.AccessToken, ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+            var serverMemberId = members.Items.Single(x => x.UserId == member.Id).Id;
+            (await SendAuthorizeHttpRequest(HttpMethod.Put, $"/api/v1/chatservers/{server.Id}/roles/{roleDto.Id}/members/{serverMemberId}", owner.AccessToken, ct))
+                .StatusCode.Should().Be(HttpStatusCode.OK);
 
             var first = await InviteAndReadAsync(owner, server.Id, invitee.Username, ct);
 
@@ -196,7 +196,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
         }
 
         private Task<HttpResponseMessage> InviteAsync(TestUser user, Guid serverId, string username, CancellationToken ct)
-            => SendAuthorizeHttpRequest(HttpMethod.Post, InvitationUrl, new InviteServerMemberRequest { ChatServerId = serverId, Username = username }, user.AccessToken, ct);
+            => SendAuthorizeHttpRequest(HttpMethod.Post, $"/api/v1/chatservers/{serverId}/invitations", new InviteServerMemberRequest { Username = username }, user.AccessToken, ct);
 
         private async Task<ServerInvitationDto> InviteAndReadAsync(TestUser user, Guid serverId, string username, CancellationToken ct)
         {
@@ -209,7 +209,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
         }
 
         private Task<HttpResponseMessage> UpdateInvitationAsync(TestUser user, Guid invitationId, InvitationStatus status, CancellationToken ct)
-            => SendAuthorizeHttpRequest(HttpMethod.Put, InvitationUrl, new UpdateServerInvitationRequest { Id = invitationId, Status = status }, user.AccessToken, ct);
+            => SendAuthorizeHttpRequest(HttpMethod.Put, $"/api/v1/chatservers/invitations/{invitationId}", new UpdateServerInvitationRequest { Status = status }, user.AccessToken, ct);
 
         private Task<PageResult<ServerInvitationDto>> GetServerInvitationsAsync(TestUser user, Guid serverId, CancellationToken ct)
             => GetPageAsync<ServerInvitationDto>($"{ServersUrl}/{serverId}/invitations?pageSize=50", user, ct);

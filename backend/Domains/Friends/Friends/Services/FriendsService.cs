@@ -90,21 +90,25 @@ namespace HootOut.Friends.Services
             return friendInvitation.ToDto();
         }
 
-        public async Task<Guid?> UpdateFriendRequestAsync(UpdateFriendRequest request, Guid userId, CancellationToken ct)
+        public async Task<Guid?> UpdateFriendRequestAsync(UpdateFriendRequest request, Guid requestId, Guid userId, CancellationToken ct)
         {
             ArgumentNullException.ThrowIfNull(request);
+            if (Guid.Empty == requestId)
+            {
+                throw new ValidationException(new[] { new ValidationFailure("FriendRequest", "The friend request is required") });
+            }
             request.Validate();
 
             switch (request.Status)
             {
                 case InvitationStatus.Accepted:
-                    return await AcceptFriendRequestAsync(request, userId, ct);
+                    return await AcceptFriendRequestAsync(requestId, userId, ct);
 
                 case InvitationStatus.Rejected:
-                    return await RejectFriendRequestAsync(request, userId, ct);
+                    return await RejectFriendRequestAsync(requestId, userId, ct);
 
                 case InvitationStatus.Revoked:
-                    return await RevokeFriendRequestAsync(request, userId, ct);
+                    return await RevokeFriendRequestAsync(requestId, userId, ct);
                 default:
                     throw new ValidationException(new[] { new ValidationFailure("Status", "Invalid invitation status") });
             }
@@ -160,9 +164,9 @@ namespace HootOut.Friends.Services
             return friendRelationRepository.GetFriendIdsAsync(userId, ct);
         }
 
-        private async Task<Guid?> AcceptFriendRequestAsync(UpdateFriendRequest request, Guid userId, CancellationToken ct)
+        private async Task<Guid?> AcceptFriendRequestAsync(Guid requestId, Guid userId, CancellationToken ct)
         {
-            var invitation = await ValidateFriendInvitation(request.Id, ct);
+            var invitation = await ValidateFriendInvitation(requestId, ct);
 
             if (invitation.UserId != userId)
             {
@@ -172,9 +176,9 @@ namespace HootOut.Friends.Services
             return await friendRequestRepository.AcceptFriendRequestAsync(invitation, ct);
         }
 
-        private async Task<Guid?> RejectFriendRequestAsync(UpdateFriendRequest request, Guid userId, CancellationToken ct)
+        private async Task<Guid?> RejectFriendRequestAsync(Guid requestId, Guid userId, CancellationToken ct)
         {
-            var invitation = await ValidateFriendInvitation(request.Id, ct);
+            var invitation = await ValidateFriendInvitation(requestId, ct);
 
             if (invitation.UserId != userId)
             {
@@ -186,9 +190,9 @@ namespace HootOut.Friends.Services
 
             return null;
         }
-        private async Task<Guid?> RevokeFriendRequestAsync(UpdateFriendRequest request, Guid userId, CancellationToken ct)
+        private async Task<Guid?> RevokeFriendRequestAsync(Guid requestId, Guid userId, CancellationToken ct)
         {
-            var invitation = await ValidateFriendInvitation(request.Id, ct);
+            var invitation = await ValidateFriendInvitation(requestId, ct);
 
             if (invitation.InvitedBy != userId)
             {

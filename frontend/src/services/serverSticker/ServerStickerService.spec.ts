@@ -20,25 +20,25 @@ describe('ServerStickerService', () => {
 
   it('getServerStickers', async () => {
     expect(await ServerStickerService.getServerStickers('s1')).toBe('get-result')
-    expect(api.get).toHaveBeenCalledExactlyOnceWith('serverSticker/s1/stickers')
+    expect(api.get).toHaveBeenCalledExactlyOnceWith('chatServers/s1/stickers')
   })
 
   it('createServerSticker', async () => {
     const request = { name: 'hoot', mediaFileId: 'f1' }
     expect(await ServerStickerService.createServerSticker(request, 's1')).toBe('post-result')
-    expect(api.post).toHaveBeenCalledExactlyOnceWith('serverSticker/s1/sticker', request)
+    expect(api.post).toHaveBeenCalledExactlyOnceWith('chatServers/s1/stickers', request)
   })
 
   it('updateServerSticker', async () => {
     expect(await ServerStickerService.updateServerSticker({ name: 'owl' }, 's1', 'e1')).toBe(
       'put-result'
     )
-    expect(api.put).toHaveBeenCalledExactlyOnceWith('serverSticker/s1/sticker/e1', { name: 'owl' })
+    expect(api.put).toHaveBeenCalledExactlyOnceWith('chatServers/s1/stickers/e1', { name: 'owl' })
   })
 
   it('deleteServerSticker', async () => {
     await ServerStickerService.deleteServerSticker('s1', 'e1')
-    expect(api.deleteHTTP).toHaveBeenCalledExactlyOnceWith('serverSticker/s1/sticker/e1')
+    expect(api.deleteHTTP).toHaveBeenCalledExactlyOnceWith('chatServers/s1/stickers/e1')
   })
 
   it('propagates the errors', async () => {

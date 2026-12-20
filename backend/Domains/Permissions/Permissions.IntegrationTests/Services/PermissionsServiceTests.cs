@@ -234,7 +234,7 @@ namespace HootOut.Permissions.IntegrationTests.Services
                 .Should().ThrowAsync<ValidationException>();
             await FluentActions.Awaiting(() => permissionsService.UpdateRolePermissionsAsync(new UpdateRolePermissionsRequest { AddPermissions = [ServerPermissionType.DeleteRoles] }, serverA.Id, roleB.Id, owner.Id, ct))
                 .Should().ThrowAsync<ValidationException>();
-            await FluentActions.Awaiting(() => permissionsService.AddMemberToRoleAsync(new AddMemberToRoleRequest { ServerMemberId = ownerMemberA }, serverA.Id, roleB.Id, owner.Id, ct))
+            await FluentActions.Awaiting(() => permissionsService.AddMemberToRoleAsync(serverA.Id, roleB.Id, ownerMemberA, owner.Id, ct))
                 .Should().ThrowAsync<ValidationException>();
 
             (await permissionsService.GetServerRolesAsync(new PageRequest(), serverA.Id, owner.Id, ct)).Items.Select(x => x.Id).Should().NotContain(roleB.Id);
@@ -258,7 +258,7 @@ namespace HootOut.Permissions.IntegrationTests.Services
             var attackerMemberB = await helper.GetServerMemberIdAsync(serverB.Id, attacker.Id, ct);
             var adminRoleA = await helper.GetRoleByTypeAsync(serverA.Id, attacker.Id, ServerRoleType.Admin, ct);
 
-            var act = () => permissionsService.AddMemberToRoleAsync(new AddMemberToRoleRequest { ServerMemberId = attackerMemberB }, serverA.Id, adminRoleA.Id, attacker.Id, ct);
+            var act = () => permissionsService.AddMemberToRoleAsync(serverA.Id, adminRoleA.Id, attackerMemberB, attacker.Id, ct);
 
             await act.Should().ThrowAsync<ValidationException>();
             (await helper.GetUserPermissionsAsync(serverB.Id, attacker.Id, ct)).Should().BeEquivalentTo(new[] { ServerPermissionType.SendMessages });
@@ -277,7 +277,7 @@ namespace HootOut.Permissions.IntegrationTests.Services
             var ownerMemberB = await helper.GetServerMemberIdAsync(serverB.Id, ownerB.Id, ct);
             var roleA = await helper.CreateRoleAsync(serverA.Id, ownerA.Id, [ServerPermissionType.CreateChannels], ct: ct);
 
-            await FluentActions.Awaiting(() => permissionsService.AddMemberToRoleAsync(new AddMemberToRoleRequest { ServerMemberId = ownerMemberB }, serverA.Id, roleA.Id, ownerA.Id, ct))
+            await FluentActions.Awaiting(() => permissionsService.AddMemberToRoleAsync(serverA.Id, roleA.Id, ownerMemberB, ownerA.Id, ct))
                 .Should().ThrowAsync<ValidationException>();
 
             (await permissionsService.GetMembersInRoleAsync(new PageRequest(), serverA.Id, roleA.Id, ownerA.Id, ct)).Items.Should().BeEmpty();
@@ -291,7 +291,7 @@ namespace HootOut.Permissions.IntegrationTests.Services
             var server = await helper.CreateServerAsync(owner.Id, ct: ct);
             var role = await helper.CreateRoleAsync(server.Id, owner.Id, [], ct: ct);
 
-            await FluentActions.Awaiting(() => permissionsService.AddMemberToRoleAsync(new AddMemberToRoleRequest { ServerMemberId = Guid.NewGuid() }, server.Id, role.Id, owner.Id, ct))
+            await FluentActions.Awaiting(() => permissionsService.AddMemberToRoleAsync(server.Id, role.Id, Guid.NewGuid(), owner.Id, ct))
                 .Should().ThrowAsync<ValidationException>();
         }
 
@@ -353,7 +353,7 @@ namespace HootOut.Permissions.IntegrationTests.Services
                 await run.Should().ThrowAsync<ForbiddenException>($"the member has no permission, so {action} is not allowed");
             }
 
-            var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "general", ChatServerId = server.Id }, owner.Id, ct);
+            var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "general" }, server.Id, owner.Id, ct);
             await FluentActions.Awaiting(() => chatMessageService.ValidateUserCanReceiveMessagesInConversationAsync(channel.ChatConversationId, member.Id, ct))
                 .Should().NotThrowAsync();
         }
@@ -705,7 +705,7 @@ namespace HootOut.Permissions.IntegrationTests.Services
             var role = await helper.CreateRoleAsync(server.Id, owner.Id, [ServerPermissionType.AddMembers], ct: ct);
             var memberId = await helper.GetServerMemberIdAsync(server.Id, member.Id, ct);
 
-            var memberRole = await permissionsService.AddMemberToRoleAsync(new AddMemberToRoleRequest { ServerMemberId = memberId }, server.Id, role.Id, owner.Id, ct);
+            var memberRole = await permissionsService.AddMemberToRoleAsync(server.Id, role.Id, memberId, owner.Id, ct);
 
             memberRole.ServerMemberId.Should().Be(memberId);
             memberRole.ServerRoleId.Should().Be(role.Id);
@@ -725,9 +725,9 @@ namespace HootOut.Permissions.IntegrationTests.Services
             var (server, owner, member) = await CreateServerWithMemberAsync(ct);
             var role = await helper.CreateRoleAsync(server.Id, owner.Id, [], ct: ct);
             var memberId = await helper.GetServerMemberIdAsync(server.Id, member.Id, ct);
-            await permissionsService.AddMemberToRoleAsync(new AddMemberToRoleRequest { ServerMemberId = memberId }, server.Id, role.Id, owner.Id, ct);
+            await permissionsService.AddMemberToRoleAsync(server.Id, role.Id, memberId, owner.Id, ct);
 
-            await FluentActions.Awaiting(() => permissionsService.AddMemberToRoleAsync(new AddMemberToRoleRequest { ServerMemberId = memberId }, server.Id, role.Id, owner.Id, ct))
+            await FluentActions.Awaiting(() => permissionsService.AddMemberToRoleAsync(server.Id, role.Id, memberId, owner.Id, ct))
                 .Should().ThrowAsync<ValidationException>();
 
             (await permissionsService.GetMembersInRoleAsync(new PageRequest(), server.Id, role.Id, owner.Id, ct)).Items.Should().ContainSingle();
@@ -918,7 +918,7 @@ namespace HootOut.Permissions.IntegrationTests.Services
             {
                 case ServerPermissionType.SendMessages:
                     {
-                        var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "send", ChatServerId = server.Id }, owner.Id, ct);
+                        var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "send" }, server.Id, owner.Id, ct);
                         return () => chatMessageService.ValidateUserCanSendMessagesInConversationAsync(channel.ChatConversationId, actor.Id, ct);
                     }
                 case ServerPermissionType.ModifyServer:
@@ -926,7 +926,7 @@ namespace HootOut.Permissions.IntegrationTests.Services
                 case ServerPermissionType.AddMembers:
                     {
                         var invited = await helper.CreateUserAsync(ct: ct);
-                        return () => helper.ChatServerService.InviteMemberAsync(new InviteServerMemberRequest { ChatServerId = server.Id, Username = invited.Username! }, actor.Id, ct);
+                        return () => helper.ChatServerService.InviteMemberAsync(new InviteServerMemberRequest { Username = invited.Username! }, server.Id, actor.Id, ct);
                     }
                 case ServerPermissionType.KickMembers:
                     {
@@ -937,15 +937,15 @@ namespace HootOut.Permissions.IntegrationTests.Services
                         return () => helper.ChatServerService.KickServerMemberAsync(server.Id, targetMemberId, actor.Id, ct);
                     }
                 case ServerPermissionType.CreateChannels:
-                    return () => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "created", ChatServerId = server.Id }, actor.Id, ct);
+                    return () => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "created" }, server.Id, actor.Id, ct);
                 case ServerPermissionType.UpdateChannels:
                     {
-                        var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "update", ChatServerId = server.Id }, owner.Id, ct);
-                        return () => chatChannelsService.UpdateChatChannelAsync(new UpdateChatChannelRequest { Id = channel.Id, Name = "updated" }, actor.Id, ct);
+                        var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "update" }, server.Id, owner.Id, ct);
+                        return () => chatChannelsService.UpdateChatChannelAsync(new UpdateChatChannelRequest { Name = "updated" }, channel.Id, actor.Id, ct);
                     }
                 case ServerPermissionType.DeleteChannels:
                     {
-                        var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "delete", ChatServerId = server.Id }, owner.Id, ct);
+                        var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "delete" }, server.Id, owner.Id, ct);
                         return () => chatChannelsService.DeleteChatChannelAsync(channel.Id, actor.Id, ct);
                     }
                 case ServerPermissionType.CreateRoles:
@@ -960,7 +960,7 @@ namespace HootOut.Permissions.IntegrationTests.Services
                         // A role without permissions can be assigned by anyone with AssignRoles
                         var role = await helper.CreateRoleAsync(server.Id, owner.Id, [], ct: ct);
                         var memberId = await helper.GetServerMemberIdAsync(server.Id, owner.Id, ct);
-                        return () => permissionsService.AddMemberToRoleAsync(new AddMemberToRoleRequest { ServerMemberId = memberId }, server.Id, role.Id, actor.Id, ct);
+                        return () => permissionsService.AddMemberToRoleAsync(server.Id, role.Id, memberId, actor.Id, ct);
                     }
                 case ServerPermissionType.DeleteRoles:
                     {

@@ -25,7 +25,6 @@ export interface SendFriendRequest {
 }
 
 export interface updateFriendrequest {
-  id: string
   status: InvitationStatus
 }
 

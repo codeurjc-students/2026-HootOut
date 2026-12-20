@@ -8,7 +8,7 @@ using System.Security.Claims;
 namespace HootOut.HootOutAPI.Controllers
 {
     [ApiController]
-    [Route("api/v1/[controller]")]
+    [Route("api/v1")]
     public class ChatChannelsController : ControllerBase
     {
         private ILogger<ChatChannelsController> logger;
@@ -23,8 +23,8 @@ namespace HootOut.HootOutAPI.Controllers
             this.chatChannelsService = chatChannelsService ?? throw new ArgumentNullException(nameof(chatChannelsService));
         }
 
-        [HttpGet("getByServerId")]
-        public async Task<ActionResult<IEnumerable<ChatChannelDto>>> GetChannelsById(Guid serverId, CancellationToken ct)
+        [HttpGet("ChatServers/{serverId:guid}/channels")]
+        public async Task<ActionResult<IEnumerable<ChatChannelDto>>> GetChannelsByServerId([FromRoute] Guid serverId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
             if (userId is null)
@@ -38,8 +38,8 @@ namespace HootOut.HootOutAPI.Controllers
            );
         }
 
-        [HttpPost()]
-        public async Task<ActionResult<ChatChannelDto>> CreateChatChannel(CreateChatChannelRequest request, CancellationToken ct)
+        [HttpPost("ChatServers/{serverId:guid}/channels")]
+        public async Task<ActionResult<ChatChannelDto>> CreateChatChannel([FromBody] CreateChatChannelRequest request, [FromRoute] Guid serverId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
             if (userId is null)
@@ -47,35 +47,35 @@ namespace HootOut.HootOutAPI.Controllers
 
             return await CommandLaunchHelper.LaunchAsync(
                logger,
-               async () => await chatChannelsService.CreateChatChannelAsync(request, Guid.Parse(userId), ct),
+               async () => await chatChannelsService.CreateChatChannelAsync(request, serverId, Guid.Parse(userId), ct),
                BadRequest,
                (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
            );
         }
 
-        [HttpPut()]
-        public async Task<ActionResult<ChatChannelDto>> UpdateChatChannel(UpdateChatChannelRequest request, CancellationToken ct)
+        [HttpPut("ChatChannels/{channelId:guid}")]
+        public async Task<ActionResult<ChatChannelDto>> UpdateChatChannel([FromBody] UpdateChatChannelRequest request, [FromRoute] Guid channelId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
             if (userId is null)
                 return Unauthorized();
             return await CommandLaunchHelper.LaunchAsync(
                logger,
-               async () => await chatChannelsService.UpdateChatChannelAsync(request, Guid.Parse(userId), ct),
+               async () => await chatChannelsService.UpdateChatChannelAsync(request, channelId, Guid.Parse(userId), ct),
                BadRequest,
                (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
            );
         }
 
-        [HttpDelete("{id:guid}")]
-        public async Task<ActionResult<Guid>> DeleteChatChannel(Guid id, CancellationToken ct)
+        [HttpDelete("ChatChannels/{channelId:guid}")]
+        public async Task<ActionResult<Guid>> DeleteChatChannel([FromRoute] Guid channelId, CancellationToken ct)
         {
             var userId = User.FindFirstValue("sub");
             if (userId is null)
                 return Unauthorized();
             return await CommandLaunchHelper.LaunchAsync(
                logger,
-               async () => await chatChannelsService.DeleteChatChannelAsync(id, Guid.Parse(userId), ct),
+               async () => await chatChannelsService.DeleteChatChannelAsync(channelId, Guid.Parse(userId), ct),
                BadRequest,
                (err) => StatusCode(StatusCodes.Status500InternalServerError, err)
            );

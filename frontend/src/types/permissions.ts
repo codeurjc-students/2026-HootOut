@@ -83,10 +83,6 @@ export interface UpdateRoleRequest {
   name: string
 }
 
-export interface AddMemberToRoleRequest {
-  serverMemberId: string
-}
-
 export interface RemoveMemberFromRoleRequest {
   serverMemberId: string
 }

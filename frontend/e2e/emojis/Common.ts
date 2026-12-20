@@ -4,7 +4,7 @@ import { gotoAndWaitForData, type Server } from '../chat/server/Common.js'
 
 export const emojisUrl = (server: Server) => `/settings/server/${server.id}/emojis`
 
-const isEmojiApi = (url: string, path: string) => url.includes(`/api/v1/serverEmoji/${path}`)
+const isEmojiApi = (url: string, path: string) => url.includes(`/api/v1/chatServers/${path}`)
 
 // The table of the emojis page: Emoji, Name and Actions
 export const emojiRows = (page: Page) => page.locator('tbody tr')
@@ -62,7 +62,7 @@ export async function uploadEmoji(
   if (name !== undefined) await uploadModal(page).locator('#create-emoji-name').fill(name)
 
   const created = page.waitForResponse(
-    (res) => isEmojiApi(res.url(), `${server.id}/emoji`) && res.request().method() === 'POST'
+    (res) => isEmojiApi(res.url(), `${server.id}/emojis`) && res.request().method() === 'POST'
   )
   await uploadModal(page).getByRole('button', { name: 'Upload Emoji', exact: true }).click()
   const res = await created
@@ -78,7 +78,7 @@ export async function renameEmoji(page: Page, from: string, to: string): Promise
   await page.getByRole('button', { name: `Edit ${from}`, exact: true }).click()
   await editModal(page).locator('#update-emoji-name').fill(to)
   const renamed = page.waitForResponse(
-    (res) => res.url().includes('/api/v1/serverEmoji/') && res.request().method() === 'PUT'
+    (res) => res.url().includes('/emojis/') && res.request().method() === 'PUT'
   )
   await editModal(page).getByRole('button', { name: 'Update Emoji', exact: true }).click()
   return (await renamed).status()
