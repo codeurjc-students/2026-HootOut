@@ -15,7 +15,7 @@ namespace HootOut.Contracts.Permissions.Services
         Task<ServerRoleDto?> GetServerRoleAsync(Guid serverId, Guid roleId, Guid userId, CancellationToken ct);
         Task AddMemberToDefaultRole(Guid serverId, Guid memberId, DbTransaction tx, CancellationToken ct);
         Task<PageResult<ServerRoleDto>> GetServerRolesAsync(PageRequest request, Guid serverId, Guid userId, CancellationToken ct);
-        Task<MemberRoleDto> AddMemberToRoleAsync(AddMemberToRoleRequest request, Guid serverId, Guid roleId, Guid userId, CancellationToken ct);
+        Task<MemberRoleDto> AddMemberToRoleAsync(Guid serverId, Guid roleId, Guid memberId, Guid userId, CancellationToken ct);
         Task RemoveMemberFromRoleAsync(Guid serverId, Guid roleId, Guid memberId, Guid userId, CancellationToken ct);
         Task<PageResult<MemberRoleDto>> GetMembersInRoleAsync(PageRequest request, Guid serverId, Guid roleId, Guid userId, CancellationToken ct);
         Task<PageResult<ServerMemberDto>> GetMembersNotInRoleAsync(PageRequest request, Guid serverId, Guid roleId, Guid userId, CancellationToken ct);

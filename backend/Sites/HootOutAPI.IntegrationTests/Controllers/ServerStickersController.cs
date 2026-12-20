@@ -18,12 +18,11 @@ using System.Net.Http.Json;
 namespace HootOut.HootOutAPI.IntegrationTests.Controllers
 {
     /// <summary>
-    /// /api/v1/serversticker: custom stickers of a server, with the status codes the frontend receives.
+    /// /api/v1/chatservers/{serverId}/stickers: custom stickers of a server, with the status codes the frontend receives.
     /// </summary>
     [Collection("IntegrationTests")]
     public class ServerStickerControllerTests : PermissionsControllerTestBase, IClassFixture<APIFixture>, IAsyncLifetime
     {
-        private const string StickerUrl = "/api/v1/serversticker";
 
         /// <summary>A valid 1x1 PNG.</summary>
         private static readonly byte[] TinyPng = Convert.FromBase64String(
@@ -69,10 +68,10 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             var serverId = Guid.NewGuid();
             var stickerId = Guid.NewGuid();
 
-            (await httpClient!.GetAsync($"{StickerUrl}/{serverId}/stickers", ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-            (await httpClient!.PostAsJsonAsync($"{StickerUrl}/{serverId}/sticker", new CreateServerStickerRequest { Name = "hoot", MediaFileId = Guid.NewGuid() }, ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-            (await httpClient!.PutAsJsonAsync($"{StickerUrl}/{serverId}/sticker/{stickerId}", new UpdateServerStickerRequest { Name = "hoot" }, ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-            (await httpClient!.DeleteAsync($"{StickerUrl}/{serverId}/sticker/{stickerId}", ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            (await httpClient!.GetAsync($"{ServersUrl}/{serverId}/stickers", ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            (await httpClient!.PostAsJsonAsync($"{ServersUrl}/{serverId}/stickers", new CreateServerStickerRequest { Name = "hoot", MediaFileId = Guid.NewGuid() }, ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            (await httpClient!.PutAsJsonAsync($"{ServersUrl}/{serverId}/stickers/{stickerId}", new UpdateServerStickerRequest { Name = "hoot" }, ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            (await httpClient!.DeleteAsync($"{ServersUrl}/{serverId}/stickers/{stickerId}", ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         }
 
         /// <summary>The same steps as the frontend: upload the image to /api/v1/files and create the sticker with its id.</summary>
@@ -99,14 +98,14 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             (await GetStickersAsync(owner, server.Id, ct)).Should().ContainSingle().Which.Id.Should().Be(sticker.Id);
 
             // Rename
-            response = await SendAuthorizeHttpRequest(HttpMethod.Put, $"{StickerUrl}/{server.Id}/sticker/{sticker.Id}", new UpdateServerStickerRequest { Name = "owl" }, owner.AccessToken, ct);
+            response = await SendAuthorizeHttpRequest(HttpMethod.Put, $"{ServersUrl}/{server.Id}/stickers/{sticker.Id}", new UpdateServerStickerRequest { Name = "owl" }, owner.AccessToken, ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             var renamed = (await response.Content.ReadFromJsonAsync<ServerStickerDto>(ct))!;
             renamed.Name.Should().Be("owl");
             renamed.Url.Should().NotBeNullOrEmpty();
 
             // Delete
-            (await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{StickerUrl}/{server.Id}/sticker/{sticker.Id}", owner.AccessToken, ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{ServersUrl}/{server.Id}/stickers/{sticker.Id}", owner.AccessToken, ct)).StatusCode.Should().Be(HttpStatusCode.OK);
             (await GetStickersAsync(owner, server.Id, ct)).Should().BeEmpty();
         }
 
@@ -123,9 +122,9 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
 
             (await GetStickersAsync(member, server.Id, ct)).Should().ContainSingle();
             (await CreateStickerRequestAsync(member, server.Id, "mine", file.Id, ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-            (await SendAuthorizeHttpRequest(HttpMethod.Put, $"{StickerUrl}/{server.Id}/sticker/{sticker.Id}", new UpdateServerStickerRequest { Name = "renamed" }, member.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Put, $"{ServersUrl}/{server.Id}/stickers/{sticker.Id}", new UpdateServerStickerRequest { Name = "renamed" }, member.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.Forbidden);
-            (await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{StickerUrl}/{server.Id}/sticker/{sticker.Id}", member.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{ServersUrl}/{server.Id}/stickers/{sticker.Id}", member.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
             (await GetStickersAsync(owner, server.Id, ct)).Should().ContainSingle().Which.Name.Should().Be("hoot");
@@ -144,9 +143,9 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             (await GetMyPermissionsAsync(member, server.Id, ct)).Should().Contain(ServerPermissionType.ManageStickers);
 
             var sticker = await CreateStickerAsync(member, server.Id, "hoot", ct);
-            (await SendAuthorizeHttpRequest(HttpMethod.Put, $"{StickerUrl}/{server.Id}/sticker/{sticker.Id}", new UpdateServerStickerRequest { Name = "renamed" }, member.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Put, $"{ServersUrl}/{server.Id}/stickers/{sticker.Id}", new UpdateServerStickerRequest { Name = "renamed" }, member.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.OK);
-            (await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{StickerUrl}/{server.Id}/sticker/{sticker.Id}", member.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{ServersUrl}/{server.Id}/stickers/{sticker.Id}", member.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.OK);
         }
 
@@ -160,7 +159,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             await CreateStickerAsync(owner, server.Id, "hoot", ct);
             var file = await CreateMediaFileAsync(outsider.Id, ct: ct);
 
-            (await SendAuthorizeHttpRequest(HttpMethod.Get, $"{StickerUrl}/{server.Id}/stickers", outsider.AccessToken, ct)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServersUrl}/{server.Id}/stickers", outsider.AccessToken, ct)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
             (await CreateStickerRequestAsync(outsider, server.Id, "mine", file.Id, ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
 
@@ -203,9 +202,9 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             var server = await CreateApiServerAsync(owner, "server-test", ct);
             var missing = Guid.NewGuid();
 
-            (await SendAuthorizeHttpRequest(HttpMethod.Put, $"{StickerUrl}/{server.Id}/sticker/{missing}", new UpdateServerStickerRequest { Name = "renamed" }, owner.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Put, $"{ServersUrl}/{server.Id}/stickers/{missing}", new UpdateServerStickerRequest { Name = "renamed" }, owner.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-            (await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{StickerUrl}/{server.Id}/sticker/{missing}", owner.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{ServersUrl}/{server.Id}/stickers/{missing}", owner.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.BadRequest);
         }
 
@@ -224,7 +223,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
         }
 
         private Task<HttpResponseMessage> CreateStickerRequestAsync(ApiUser user, Guid serverId, string name, Guid mediaFileId, CancellationToken ct)
-            => SendAuthorizeHttpRequest(HttpMethod.Post, $"{StickerUrl}/{serverId}/sticker", new CreateServerStickerRequest { Name = name, MediaFileId = mediaFileId }, user.AccessToken, ct);
+            => SendAuthorizeHttpRequest(HttpMethod.Post, $"{ServersUrl}/{serverId}/stickers", new CreateServerStickerRequest { Name = name, MediaFileId = mediaFileId }, user.AccessToken, ct);
 
         private async Task<ServerStickerDto> CreateStickerAsync(ApiUser user, Guid serverId, string name, CancellationToken ct)
         {
@@ -236,7 +235,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
 
         private async Task<List<ServerStickerDto>> GetStickersAsync(ApiUser user, Guid serverId, CancellationToken ct)
         {
-            var response = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{StickerUrl}/{serverId}/stickers", user.AccessToken, ct);
+            var response = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServersUrl}/{serverId}/stickers", user.AccessToken, ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             return (await response.Content.ReadFromJsonAsync<List<ServerStickerDto>>(ct))!;
         }

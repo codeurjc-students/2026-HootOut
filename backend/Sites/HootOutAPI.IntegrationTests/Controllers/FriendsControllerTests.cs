@@ -21,6 +21,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
         private const string RequestsUrl = "/api/v1/friends/requests";
         private const string SentRequestsUrl = "/api/v1/friends/requests/sent";
         private const string ReceivedRequestsUrl = "/api/v1/friends/requests/received";
+        private const string UpdateRequestUrl = RequestsUrl + "/7d2f9a64-1b3c-4e5f-8a9b-0c1d2e3f4a5b";
 
         private readonly ILifetimeScope container;
         private readonly ClearAllTables clearTables;
@@ -60,7 +61,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
         [InlineData("GET", SentRequestsUrl)]
         [InlineData("GET", ReceivedRequestsUrl)]
         [InlineData("POST", RequestsUrl)]
-        [InlineData("PUT", RequestsUrl)]
+        [InlineData("PUT", UpdateRequestUrl)]
         public async Task Endpoints_WithoutToken_ReturnUnauthorized(string method, string url)
         {
             var ct = TestContext.Current.CancellationToken;
@@ -70,7 +71,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             request.Content = method switch
             {
                 "POST" => JsonContent.Create(new SendFriendRequest { Username = "user-test-b" }),
-                "PUT" => JsonContent.Create(new UpdateFriendRequest { Id = Guid.NewGuid(), Status = InvitationStatus.Accepted }),
+                "PUT" => JsonContent.Create(new UpdateFriendRequest { Status = InvitationStatus.Accepted }),
                 _ => null
             };
 
@@ -745,7 +746,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
         }
 
         private Task<HttpResponseMessage> UpdateFriendRequestAsync(TestUser user, Guid friendRequestId, InvitationStatus status, CancellationToken ct)
-            => SendAuthorizeHttpRequest(HttpMethod.Put, RequestsUrl, new UpdateFriendRequest { Id = friendRequestId, Status = status }, user.AccessToken, ct);
+            => SendAuthorizeHttpRequest(HttpMethod.Put, $"{RequestsUrl}/{friendRequestId}", new UpdateFriendRequest { Status = status }, user.AccessToken, ct);
 
         private async Task<Guid> AcceptFriendRequestAsync(TestUser user, Guid friendRequestId, CancellationToken ct)
         {

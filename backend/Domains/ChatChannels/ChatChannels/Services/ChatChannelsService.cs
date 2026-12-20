@@ -31,14 +31,19 @@ namespace HootOut.ChatChannels.Services
             this.permissionsService = permissionsService ?? throw new ArgumentNullException(nameof(permissionsService));
         }
 
-        public async Task<ChatChannelDto> CreateChatChannelAsync(CreateChatChannelRequest request, Guid userId, CancellationToken ct = default)
+        public async Task<ChatChannelDto> CreateChatChannelAsync(CreateChatChannelRequest request, Guid serverId, Guid userId, CancellationToken ct = default)
         {
+            ArgumentNullException.ThrowIfNull(request);
+            if (Guid.Empty == serverId)
+            {
+                throw new ValidationException(new[] { new ValidationFailure("Server", "The server is required") });
+            }
             request.Validate();
 
-            await permissionsService.ValidateUserHasPermissionAsync(request.ChatServerId, userId, ServerPermissionType.CreateChannels, ct);
+            await permissionsService.ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.CreateChannels, ct);
 
             ChatChannel newChannel = Persistable.CreateNew<ChatChannel>();
-            newChannel.ChatServerId = request.ChatServerId;
+            newChannel.ChatServerId = serverId;
             newChannel.Name = request.Name;
 
             await saver.SaveAsync(newChannel, ct);
@@ -54,10 +59,15 @@ namespace HootOut.ChatChannels.Services
             return (await search.GetChannelsByServerId(serverId, ct)).Select(x => x.ToDto());
         }
 
-        public async Task<ChatChannelDto> UpdateChatChannelAsync(UpdateChatChannelRequest request, Guid userId, CancellationToken ct = default)
+        public async Task<ChatChannelDto> UpdateChatChannelAsync(UpdateChatChannelRequest request, Guid channelId, Guid userId, CancellationToken ct = default)
         {
+            ArgumentNullException.ThrowIfNull(request);
+            if (Guid.Empty == channelId)
+            {
+                throw new ValidationException(new[] { new ValidationFailure("Channel", "The channel is required") });
+            }
             request.Validate();
-            ChatChannel? channel = await search.GetChannelByIdAsync(request.Id, ct);
+            ChatChannel? channel = await search.GetChannelByIdAsync(channelId, ct);
             if (channel == null) throw new FluentValidation.ValidationException("Channel not found");
 
             await permissionsService.ValidateUserHasPermissionAsync(channel.ChatServerId, userId, ServerPermissionType.UpdateChannels, ct);

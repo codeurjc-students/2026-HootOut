@@ -22,7 +22,6 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
     public class ChatServersControllerMembersPresenceTest : TestControllerBase, IClassFixture<APIFixture>, IAsyncLifetime
     {
         private const string ServersUrl = "/api/v1/chatservers";
-        private const string InvitationUrl = "/api/v1/chatservers/invitation";
 
         private readonly ILifetimeScope container;
         private readonly ClearAllTables clearTables;
@@ -158,13 +157,13 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
 
         private async Task JoinAsync(TestUser inviter, TestUser user, Guid serverId, CancellationToken ct)
         {
-            var invite = await SendAuthorizeHttpRequest(HttpMethod.Post, InvitationUrl,
-                new InviteServerMemberRequest { ChatServerId = serverId, Username = user.Username }, inviter.AccessToken, ct);
+            var invite = await SendAuthorizeHttpRequest(HttpMethod.Post, $"/api/v1/chatservers/{serverId}/invitations",
+                new InviteServerMemberRequest { Username = user.Username }, inviter.AccessToken, ct);
             invite.StatusCode.Should().Be(HttpStatusCode.OK);
             var invitation = (await invite.Content.ReadFromJsonAsync<ServerInvitationDto>(ct))!;
 
-            var accept = await SendAuthorizeHttpRequest(HttpMethod.Put, InvitationUrl,
-                new UpdateServerInvitationRequest { Id = invitation.Id, Status = InvitationStatus.Accepted }, user.AccessToken, ct);
+            var accept = await SendAuthorizeHttpRequest(HttpMethod.Put, $"/api/v1/chatservers/invitations/{invitation.Id}",
+                new UpdateServerInvitationRequest { Status = InvitationStatus.Accepted }, user.AccessToken, ct);
             accept.StatusCode.Should().Be(HttpStatusCode.OK);
         }
 

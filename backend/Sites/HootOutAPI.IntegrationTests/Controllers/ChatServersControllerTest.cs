@@ -192,7 +192,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             Guid userId2 = GetUserIdFromAccessToken(auth2?.AccessToken);
 
             var invitationResponse = await SendAuthorizeHttpRequest(
-                HttpMethod.Post, "/api/v1/chatServers/invitation", new InviteServerMemberRequest { ChatServerId = server.Id, Username = username2 }, auth!.AccessToken!, ct);
+                HttpMethod.Post, $"/api/v1/chatservers/{server.Id}/invitations", new InviteServerMemberRequest { Username = username2 }, auth!.AccessToken!, ct);
 
             invitationResponse.StatusCode.Should().Be(HttpStatusCode.OK);
             var invitation = await invitationResponse.Content.ReadFromJsonAsync<ServerInvitationDto>(ct);
@@ -202,7 +202,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             invitation.Status.Should().Be(InvitationStatus.Pending);
 
             var invitationAcceptResponse = await SendAuthorizeHttpRequest(
-                HttpMethod.Put, "/api/v1/chatServers/invitation", new UpdateServerInvitationRequest { Id = invitation.Id, Status = InvitationStatus.Accepted }, auth2!.AccessToken!, ct);
+                HttpMethod.Put, $"/api/v1/chatservers/invitations/{invitation.Id}", new UpdateServerInvitationRequest { Status = InvitationStatus.Accepted }, auth2!.AccessToken!, ct);
 
             invitationAcceptResponse.StatusCode.Should().Be(HttpStatusCode.OK);
             var memberId = await invitationAcceptResponse.Content.ReadFromJsonAsync<Guid?>(ct);
@@ -253,7 +253,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             Guid userId2 = GetUserIdFromAccessToken(auth2?.AccessToken);
 
             var invitationResponse = await SendAuthorizeHttpRequest(
-                HttpMethod.Post, "/api/v1/chatServers/invitation", new InviteServerMemberRequest { ChatServerId = server.Id, Username = username2 }, auth!.AccessToken!, ct);
+                HttpMethod.Post, $"/api/v1/chatservers/{server.Id}/invitations", new InviteServerMemberRequest { Username = username2 }, auth!.AccessToken!, ct);
 
             invitationResponse.StatusCode.Should().Be(HttpStatusCode.OK);
             var invitation = await invitationResponse.Content.ReadFromJsonAsync<ServerInvitationDto>(ct);
@@ -263,7 +263,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             invitation.Status.Should().Be(InvitationStatus.Pending);
 
             var invitationAcceptResponse = await SendAuthorizeHttpRequest(
-                HttpMethod.Put, "/api/v1/chatServers/invitation", new UpdateServerInvitationRequest { Id = invitation.Id, Status = InvitationStatus.Rejected }, auth2!.AccessToken!, ct);
+                HttpMethod.Put, $"/api/v1/chatservers/invitations/{invitation.Id}", new UpdateServerInvitationRequest { Status = InvitationStatus.Rejected }, auth2!.AccessToken!, ct);
 
             invitationAcceptResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
 

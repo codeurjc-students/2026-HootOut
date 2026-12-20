@@ -17,7 +17,6 @@ namespace HootOut.HootOutAPI.IntegrationTests.Common
     public class PermissionsControllerTestBase : TestControllerBase
     {
         protected const string ServersUrl = "/api/v1/chatservers";
-        protected const string ServerRoleUrl = "/api/v1/serverrole";
         protected const string ChannelsUrl = "/api/v1/chatchannels";
 
         protected static readonly ServerPermissionType[] AllPermissions = Enum.GetValues<ServerPermissionType>()
@@ -43,13 +42,13 @@ namespace HootOut.HootOutAPI.IntegrationTests.Common
         /// <summary>The inviter invites the user and the user accepts the invitation.</summary>
         protected async Task JoinApiServerAsync(ApiUser inviter, ApiUser user, Guid serverId, CancellationToken ct)
         {
-            var response = await SendAuthorizeHttpRequest(HttpMethod.Post, $"{ServersUrl}/invitation",
-                new InviteServerMemberRequest { ChatServerId = serverId, Username = user.Username }, inviter.AccessToken, ct);
+            var response = await SendAuthorizeHttpRequest(HttpMethod.Post, $"/api/v1/chatservers/{serverId}/invitations",
+                new InviteServerMemberRequest { Username = user.Username }, inviter.AccessToken, ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             var invitation = (await response.Content.ReadFromJsonAsync<ServerInvitationDto>(ct))!;
 
-            response = await SendAuthorizeHttpRequest(HttpMethod.Put, $"{ServersUrl}/invitation",
-                new UpdateServerInvitationRequest { Id = invitation.Id, Status = InvitationStatus.Accepted }, user.AccessToken, ct);
+            response = await SendAuthorizeHttpRequest(HttpMethod.Put, $"/api/v1/chatservers/invitations/{invitation.Id}",
+                new UpdateServerInvitationRequest { Status = InvitationStatus.Accepted }, user.AccessToken, ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
         }
 
@@ -62,7 +61,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Common
         }
 
         protected Task<HttpResponseMessage> CreateRoleRequestAsync(ApiUser user, Guid serverId, string name, CancellationToken ct)
-            => SendAuthorizeHttpRequest(HttpMethod.Post, $"{ServerRoleUrl}/{serverId}/role/", new CreateRoleRequest { Name = name }, user.AccessToken, ct);
+            => SendAuthorizeHttpRequest(HttpMethod.Post, $"{ServersUrl}/{serverId}/roles", new CreateRoleRequest { Name = name }, user.AccessToken, ct);
 
         protected async Task<ServerRoleDto> CreateRoleAsync(ApiUser user, Guid serverId, string name, CancellationToken ct, params ServerPermissionType[] permissions)
         {
@@ -79,15 +78,14 @@ namespace HootOut.HootOutAPI.IntegrationTests.Common
         }
 
         protected Task<HttpResponseMessage> UpdateRolePermissionsRequestAsync(ApiUser user, Guid serverId, Guid roleId, ServerPermissionType[] add, ServerPermissionType[] remove, CancellationToken ct)
-            => SendAuthorizeHttpRequest(HttpMethod.Post, $"{ServerRoleUrl}/{serverId}/role/{roleId}/permissions",
+            => SendAuthorizeHttpRequest(HttpMethod.Post, $"{ServersUrl}/{serverId}/roles/{roleId}/permissions",
                 new UpdateRolePermissionsRequest { AddPermissions = add, RemovePermissions = remove }, user.AccessToken, ct);
 
         protected Task<HttpResponseMessage> AddMemberToRoleRequestAsync(ApiUser user, Guid serverId, Guid roleId, Guid serverMemberId, CancellationToken ct)
-            => SendAuthorizeHttpRequest(HttpMethod.Post, $"{ServerRoleUrl}/{serverId}/role/{roleId}/member",
-                new AddMemberToRoleRequest { ServerMemberId = serverMemberId }, user.AccessToken, ct);
+            => SendAuthorizeHttpRequest(HttpMethod.Put, $"{ServersUrl}/{serverId}/roles/{roleId}/members/{serverMemberId}", user.AccessToken, ct);
 
         protected Task<HttpResponseMessage> RemoveMemberFromRoleRequestAsync(ApiUser user, Guid serverId, Guid roleId, Guid serverMemberId, CancellationToken ct)
-            => SendAuthorizeHttpRequest(HttpMethod.Delete, $"{ServerRoleUrl}/{serverId}/role/{roleId}/member/{serverMemberId}", user.AccessToken, ct);
+            => SendAuthorizeHttpRequest(HttpMethod.Delete, $"{ServersUrl}/{serverId}/roles/{roleId}/members/{serverMemberId}", user.AccessToken, ct);
 
         /// <summary>The admin creates a role with the permissions and assigns it to the user.</summary>
         protected async Task<ServerRoleDto> GrantPermissionsAsync(ApiUser admin, Guid serverId, Guid userId, CancellationToken ct, params ServerPermissionType[] permissions)
@@ -100,7 +98,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Common
 
         protected async Task<List<ServerRoleDto>> GetRolesAsync(ApiUser user, Guid serverId, CancellationToken ct)
         {
-            var response = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServerRoleUrl}/{serverId}/roles?pageSize=50", user.AccessToken, ct);
+            var response = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServersUrl}/{serverId}/roles?pageSize=50", user.AccessToken, ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             return (await response.Content.ReadFromJsonAsync<PageResult<ServerRoleDto>>(ct))!.Items.ToList();
         }
@@ -115,7 +113,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Common
 
         protected async Task<List<ServerPermissionType>> GetMyPermissionsAsync(ApiUser user, Guid serverId, CancellationToken ct)
         {
-            var response = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServerRoleUrl}/{serverId}/permissions", user.AccessToken, ct);
+            var response = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServersUrl}/{serverId}/permissions", user.AccessToken, ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             return (await response.Content.ReadFromJsonAsync<List<ServerPermissionType>>(ct))!;
         }

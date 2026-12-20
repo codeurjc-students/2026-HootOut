@@ -71,7 +71,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
                 .StatusCode.Should().Be(HttpStatusCode.BadRequest);
             (await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServersUrl}/{server.Id}/members", member.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-            (await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ChannelsUrl}/getByServerId?serverId={server.Id}", member.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Get, $"/api/v1/chatservers/{server.Id}/channels", member.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.BadRequest);
         }
 

@@ -77,7 +77,7 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
             var owner = await permissions.CreateUserAsync(ct: ct);
             var outsider = await permissions.CreateUserAsync(ct: ct);
             var server = await permissions.CreateServerAsync(owner.Id, ct: ct);
-            await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "secret", ChatServerId = server.Id }, owner.Id, ct);
+            await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "secret" }, server.Id, owner.Id, ct);
 
             await FluentActions.Awaiting(() => chatChannelsService.GetChannelsByServerIdAsync(server.Id, outsider.Id, ct))
                 .Should().ThrowAsync<FluentValidation.ValidationException>();
@@ -90,7 +90,7 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
         {
             var ct = TestContext.Current.CancellationToken;
             var (server, owner, member) = await CreateServerWithMemberAsync(ct);
-            var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "general", ChatServerId = server.Id }, owner.Id, ct);
+            var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "general" }, server.Id, owner.Id, ct);
             await permissions.RemoveAllPermissionsAsync(server.Id, owner.Id, member.Id, ct);
 
             (await chatChannelsService.GetChannelsByServerIdAsync(server.Id, member.Id, ct)).Select(x => x.Id).Should().Equal(channel.Id);
@@ -107,9 +107,8 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
 
             await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest
             {
-                Name = name,
-                ChatServerId = serverId
-            }, user.Id, ct);
+                Name = name
+            }, serverId, user.Id, ct);
 
             IEnumerable<ChatChannelDto> result = await chatChannelsService.GetChannelsByServerIdAsync(serverId, user.Id, ct);
             result.Should().HaveCount(1);
@@ -132,10 +131,10 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
             var serverId = (await permissions.CreateServerAsync(user.Id, "test server", ct)).Id;
             var serverId2 = (await permissions.CreateServerAsync(user.Id, "other test server", ct)).Id;
 
-            await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "1", ChatServerId = serverId }, user.Id, ct);
-            await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "2", ChatServerId = serverId }, user.Id, ct);
-            await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "1", ChatServerId = serverId }, user.Id, ct);
-            await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "1", ChatServerId = serverId2 }, user.Id, ct);
+            await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "1" }, serverId, user.Id, ct);
+            await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "2" }, serverId, user.Id, ct);
+            await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "1" }, serverId, user.Id, ct);
+            await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "1" }, serverId2, user.Id, ct);
 
             (await chatChannelsService.GetChannelsByServerIdAsync(serverId, user.Id, ct)).Should().HaveCount(3);
         }
@@ -149,7 +148,7 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
 
             var serverId = (await permissions.CreateServerAsync(user.Id, "test server", ct)).Id;
 
-            var newChannel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "test", ChatServerId = serverId }, user.Id, ct);
+            var newChannel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "test" }, serverId, user.Id, ct);
 
             IChatChannelRepository search = container.Resolve<IChatChannelRepository>();
             var channel = await search.GetChannelByIdAsync(newChannel.Id, ct);
@@ -160,7 +159,7 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
             channel.Name.Should().Be(newChannel.Name);
 
             var newName = "New Name";
-            var updatedChannel = await chatChannelsService.UpdateChatChannelAsync(new UpdateChatChannelRequest { Id = channel.Id, Name = newName }, user.Id, ct);
+            var updatedChannel = await chatChannelsService.UpdateChatChannelAsync(new UpdateChatChannelRequest { Name = newName }, channel.Id, user.Id, ct);
             updatedChannel.Should().NotBeNull();
             updatedChannel.Name.Should().Be(newName);
 
@@ -177,7 +176,7 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
 
             var serverId = (await permissions.CreateServerAsync(user.Id, "test server", ct)).Id;
 
-            var newChannel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "test", ChatServerId = serverId }, user.Id, ct);
+            var newChannel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "test" }, serverId, user.Id, ct);
 
             IChatChannelRepository search = container.Resolve<IChatChannelRepository>();
             var channel = await search.GetChannelByIdAsync(newChannel.Id, ct);
@@ -202,8 +201,8 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
             var owner = await permissions.CreateUserAsync(ct: ct);
             var server = await permissions.CreateServerAsync(owner.Id, ct: ct);
 
-            var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c", ChatServerId = server.Id }, owner.Id, ct);
-            (await chatChannelsService.UpdateChatChannelAsync(new UpdateChatChannelRequest { Id = channel.Id, Name = "renamed" }, owner.Id, ct)).Name.Should().Be("renamed");
+            var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c" }, server.Id, owner.Id, ct);
+            (await chatChannelsService.UpdateChatChannelAsync(new UpdateChatChannelRequest { Name = "renamed" }, channel.Id, owner.Id, ct)).Name.Should().Be("renamed");
             (await chatChannelsService.DeleteChatChannelAsync(channel.Id, owner.Id, ct)).Should().Be(channel.Id);
         }
 
@@ -213,7 +212,7 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
             var ct = TestContext.Current.CancellationToken;
             var (server, owner, member) = await CreateServerWithMemberAsync(ct);
 
-            var act = () => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c", ChatServerId = server.Id }, member.Id, ct);
+            var act = () => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c" }, server.Id, member.Id, ct);
 
             (await act.Should().ThrowAsync<ForbiddenException>()).Which.RequiredPermission.Should().Be(ServerPermissionType.CreateChannels);
             (await chatChannelsService.GetChannelsByServerIdAsync(server.Id, owner.Id, ct)).Should().BeEmpty();
@@ -226,7 +225,7 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
             var (server, owner, member) = await CreateServerWithMemberAsync(ct);
             await permissions.GrantPermissionsAsync(server.Id, owner.Id, member.Id, ct, ServerPermissionType.CreateChannels);
 
-            var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c", ChatServerId = server.Id }, member.Id, ct);
+            var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c" }, server.Id, member.Id, ct);
 
             channel.ChatServerId.Should().Be(server.Id);
             (await chatChannelsService.GetChannelsByServerIdAsync(server.Id, owner.Id, ct)).Select(x => x.Id).Should().Equal(channel.Id);
@@ -237,9 +236,9 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
         {
             var ct = TestContext.Current.CancellationToken;
             var (server, owner, member) = await CreateServerWithMemberAsync(ct);
-            var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c", ChatServerId = server.Id }, owner.Id, ct);
+            var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c" }, server.Id, owner.Id, ct);
 
-            var act = () => chatChannelsService.UpdateChatChannelAsync(new UpdateChatChannelRequest { Id = channel.Id, Name = "hacked" }, member.Id, ct);
+            var act = () => chatChannelsService.UpdateChatChannelAsync(new UpdateChatChannelRequest { Name = "hacked" }, channel.Id, member.Id, ct);
 
             (await act.Should().ThrowAsync<ForbiddenException>()).Which.RequiredPermission.Should().Be(ServerPermissionType.UpdateChannels);
             (await container.Resolve<IChatChannelRepository>().GetChannelByIdAsync(channel.Id, ct))!.Name.Should().Be("c");
@@ -250,10 +249,10 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
         {
             var ct = TestContext.Current.CancellationToken;
             var (server, owner, member) = await CreateServerWithMemberAsync(ct);
-            var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c", ChatServerId = server.Id }, owner.Id, ct);
+            var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c" }, server.Id, owner.Id, ct);
             await permissions.GrantPermissionsAsync(server.Id, owner.Id, member.Id, ct, ServerPermissionType.UpdateChannels);
 
-            var updated = await chatChannelsService.UpdateChatChannelAsync(new UpdateChatChannelRequest { Id = channel.Id, Name = "new name" }, member.Id, ct);
+            var updated = await chatChannelsService.UpdateChatChannelAsync(new UpdateChatChannelRequest { Name = "new name" }, channel.Id, member.Id, ct);
 
             updated.Name.Should().Be("new name");
             (await container.Resolve<IChatChannelRepository>().GetChannelByIdAsync(channel.Id, ct))!.Name.Should().Be("new name");
@@ -264,7 +263,7 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
         {
             var ct = TestContext.Current.CancellationToken;
             var (server, owner, member) = await CreateServerWithMemberAsync(ct);
-            var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c", ChatServerId = server.Id }, owner.Id, ct);
+            var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c" }, server.Id, owner.Id, ct);
 
             var act = () => chatChannelsService.DeleteChatChannelAsync(channel.Id, member.Id, ct);
 
@@ -277,7 +276,7 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
         {
             var ct = TestContext.Current.CancellationToken;
             var (server, owner, member) = await CreateServerWithMemberAsync(ct);
-            var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c", ChatServerId = server.Id }, owner.Id, ct);
+            var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c" }, server.Id, owner.Id, ct);
             await permissions.GrantPermissionsAsync(server.Id, owner.Id, member.Id, ct, ServerPermissionType.DeleteChannels);
 
             (await chatChannelsService.DeleteChatChannelAsync(channel.Id, member.Id, ct)).Should().Be(channel.Id);
@@ -298,11 +297,11 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
         {
             var ct = TestContext.Current.CancellationToken;
             var (server, owner, member) = await CreateServerWithMemberAsync(ct);
-            var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c", ChatServerId = server.Id }, owner.Id, ct);
+            var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c" }, server.Id, owner.Id, ct);
             await permissions.GrantPermissionsAsync(server.Id, owner.Id, member.Id, ct, granted);
 
-            var create = () => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "other", ChatServerId = server.Id }, member.Id, ct);
-            var update = () => chatChannelsService.UpdateChatChannelAsync(new UpdateChatChannelRequest { Id = channel.Id, Name = "renamed" }, member.Id, ct);
+            var create = () => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "other" }, server.Id, member.Id, ct);
+            var update = () => chatChannelsService.UpdateChatChannelAsync(new UpdateChatChannelRequest { Name = "renamed" }, channel.Id, member.Id, ct);
             var delete = () => chatChannelsService.DeleteChatChannelAsync(channel.Id, member.Id, ct);
 
             if (granted == ServerPermissionType.CreateChannels) await create.Should().NotThrowAsync();
@@ -322,11 +321,11 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
             var owner = await permissions.CreateUserAsync(ct: ct);
             var outsider = await permissions.CreateUserAsync(ct: ct);
             var server = await permissions.CreateServerAsync(owner.Id, ct: ct);
-            var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c", ChatServerId = server.Id }, owner.Id, ct);
+            var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c" }, server.Id, owner.Id, ct);
 
-            await FluentActions.Awaiting(() => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "x", ChatServerId = server.Id }, outsider.Id, ct))
+            await FluentActions.Awaiting(() => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "x" }, server.Id, outsider.Id, ct))
                 .Should().ThrowAsync<ForbiddenException>();
-            await FluentActions.Awaiting(() => chatChannelsService.UpdateChatChannelAsync(new UpdateChatChannelRequest { Id = channel.Id, Name = "hacked" }, outsider.Id, ct))
+            await FluentActions.Awaiting(() => chatChannelsService.UpdateChatChannelAsync(new UpdateChatChannelRequest { Name = "hacked" }, channel.Id, outsider.Id, ct))
                 .Should().ThrowAsync<ForbiddenException>();
             await FluentActions.Awaiting(() => chatChannelsService.DeleteChatChannelAsync(channel.Id, outsider.Id, ct))
                 .Should().ThrowAsync<ForbiddenException>();
@@ -345,16 +344,16 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
             var serverA = await permissions.CreateServerAsync(userA.Id, "server A", ct);
             var serverB = await permissions.CreateServerAsync(ownerB.Id, "server B", ct);
             await permissions.JoinServerAsync(serverB.Id, ownerB.Id, userA, ct);
-            var channelB = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "b", ChatServerId = serverB.Id }, ownerB.Id, ct);
+            var channelB = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "b" }, serverB.Id, ownerB.Id, ct);
 
             // Admin in A
-            await FluentActions.Awaiting(() => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "a", ChatServerId = serverA.Id }, userA.Id, ct))
+            await FluentActions.Awaiting(() => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "a" }, serverA.Id, userA.Id, ct))
                 .Should().NotThrowAsync();
 
             // Nothing in B
-            await FluentActions.Awaiting(() => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "x", ChatServerId = serverB.Id }, userA.Id, ct))
+            await FluentActions.Awaiting(() => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "x" }, serverB.Id, userA.Id, ct))
                 .Should().ThrowAsync<ForbiddenException>();
-            await FluentActions.Awaiting(() => chatChannelsService.UpdateChatChannelAsync(new UpdateChatChannelRequest { Id = channelB.Id, Name = "hacked" }, userA.Id, ct))
+            await FluentActions.Awaiting(() => chatChannelsService.UpdateChatChannelAsync(new UpdateChatChannelRequest { Name = "hacked" }, channelB.Id, userA.Id, ct))
                 .Should().ThrowAsync<ForbiddenException>();
             await FluentActions.Awaiting(() => chatChannelsService.DeleteChatChannelAsync(channelB.Id, userA.Id, ct))
                 .Should().ThrowAsync<ForbiddenException>();
@@ -373,9 +372,9 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
             await permissions.JoinServerAsync(serverB.Id, ownerB.Id, member, ct);
             await permissions.GrantPermissionsAsync(serverA.Id, ownerA.Id, member.Id, ct, ServerPermissionType.CreateChannels);
 
-            await FluentActions.Awaiting(() => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "a", ChatServerId = serverA.Id }, member.Id, ct))
+            await FluentActions.Awaiting(() => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "a" }, serverA.Id, member.Id, ct))
                 .Should().NotThrowAsync();
-            await FluentActions.Awaiting(() => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "b", ChatServerId = serverB.Id }, member.Id, ct))
+            await FluentActions.Awaiting(() => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "b" }, serverB.Id, member.Id, ct))
                 .Should().ThrowAsync<ForbiddenException>();
         }
 
@@ -385,12 +384,12 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
             var ct = TestContext.Current.CancellationToken;
             var (server, owner, member) = await CreateServerWithMemberAsync(ct);
             var role = await permissions.GrantPermissionsAsync(server.Id, owner.Id, member.Id, ct, ServerPermissionType.CreateChannels);
-            await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c", ChatServerId = server.Id }, member.Id, ct);
+            await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c" }, server.Id, member.Id, ct);
 
             await permissions.PermissionsService.UpdateRolePermissionsAsync(
                 new UpdateRolePermissionsRequest { RemovePermissions = [ServerPermissionType.CreateChannels] }, server.Id, role.Id, owner.Id, ct);
 
-            await FluentActions.Awaiting(() => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c2", ChatServerId = server.Id }, member.Id, ct))
+            await FluentActions.Awaiting(() => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c2" }, server.Id, member.Id, ct))
                 .Should().ThrowAsync<ForbiddenException>();
         }
 
@@ -404,7 +403,7 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
             var memberId = await permissions.GetServerMemberIdAsync(server.Id, member.Id, ct);
             await permissions.PermissionsService.RemoveMemberFromRoleAsync(server.Id, role.Id, memberId, owner.Id, ct);
 
-            await FluentActions.Awaiting(() => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c", ChatServerId = server.Id }, member.Id, ct))
+            await FluentActions.Awaiting(() => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c" }, server.Id, member.Id, ct))
                 .Should().ThrowAsync<ForbiddenException>();
         }
 
@@ -417,7 +416,7 @@ namespace HootOut.ChatChannels.IntegrationTests.Services
 
             await permissions.PermissionsService.DeleteServerRoleAsync(server.Id, role.Id, owner.Id, ct);
 
-            await FluentActions.Awaiting(() => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c", ChatServerId = server.Id }, member.Id, ct))
+            await FluentActions.Awaiting(() => chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "c" }, server.Id, member.Id, ct))
                 .Should().ThrowAsync<ForbiddenException>();
         }
 

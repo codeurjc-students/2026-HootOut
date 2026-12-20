@@ -190,7 +190,7 @@ namespace HootOut.Permissions.Services
             return await permissionsRepository.GetRolePermissionsByIdAsync(roleId, ct);
         }
 
-        public async Task<MemberRoleDto> AddMemberToRoleAsync(AddMemberToRoleRequest request, Guid serverId, Guid roleId, Guid userId, CancellationToken ct)
+        public async Task<MemberRoleDto> AddMemberToRoleAsync(Guid serverId, Guid roleId, Guid memberId, Guid userId, CancellationToken ct)
         {
             await ValidateUserHasPermissionAsync(serverId, userId, ServerPermissionType.AssignRoles, ct);
 
@@ -205,18 +205,18 @@ namespace HootOut.Permissions.Services
             await ValidateUserCanModifyRole(serverId, userId, role, ct);
 
             // The member must belong to THIS server. Otherwise a member of another server could get a role of this one.
-            if (!await permissionsRepository.IsActiveServerMemberAsync(serverId, request.ServerMemberId, ct))
+            if (!await permissionsRepository.IsActiveServerMemberAsync(serverId, memberId, ct))
             {
                 throw new ValidationException(new[] { new ValidationFailure("Member", "The member is not part of this server") });
             }
 
-            if (await permissionsRepository.GetMemberRoleByMemberId(roleId, request.ServerMemberId, ct) != null)
+            if (await permissionsRepository.GetMemberRoleByMemberId(roleId, memberId, ct) != null)
             {
                 throw new ValidationException(new[] { new ValidationFailure("Member", "The member already has this role") });
             }
 
             var memberRole = Persistable.CreateNew<MemberRole>();
-            memberRole.ServerMemberId = request.ServerMemberId;
+            memberRole.ServerMemberId = memberId;
             memberRole.ServerRoleId = roleId;
 
             await memberRoleSaver.SaveAsync(memberRole, ct);

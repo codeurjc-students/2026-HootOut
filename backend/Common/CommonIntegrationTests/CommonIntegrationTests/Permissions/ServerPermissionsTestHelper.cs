@@ -63,10 +63,10 @@ namespace HootOut.CommonIntegrationTests.Permissions
         public async Task<Guid> JoinServerAsync(Guid serverId, Guid inviterId, UserDto user, CancellationToken ct = default)
         {
             var invitation = await ChatServerService.InviteMemberAsync(
-                new InviteServerMemberRequest { ChatServerId = serverId, Username = user.Username! }, inviterId, ct);
+                new InviteServerMemberRequest { Username = user.Username! }, serverId, inviterId, ct);
 
             var memberId = await ChatServerService.UpdateServerInvitationAsync(
-                new UpdateServerInvitationRequest { Id = invitation.Id, Status = InvitationStatus.Accepted }, user.Id, ct);
+                new UpdateServerInvitationRequest { Status = InvitationStatus.Accepted }, invitation.Id, user.Id, ct);
 
             return memberId ?? throw new InvalidOperationException("The invitation could not be accepted");
         }
@@ -96,7 +96,7 @@ namespace HootOut.CommonIntegrationTests.Permissions
         public async Task AssignRoleAsync(Guid serverId, Guid adminId, Guid roleId, Guid userId, CancellationToken ct = default)
         {
             var memberId = await GetServerMemberIdAsync(serverId, userId, ct);
-            await PermissionsService.AddMemberToRoleAsync(new AddMemberToRoleRequest { ServerMemberId = memberId }, serverId, roleId, adminId, ct);
+            await PermissionsService.AddMemberToRoleAsync(serverId, roleId, memberId, adminId, ct);
         }
 
         /// <summary>Creates a custom role with the permissions and assigns it to the user.</summary>

@@ -18,12 +18,11 @@ using System.Net.Http.Json;
 namespace HootOut.HootOutAPI.IntegrationTests.Controllers
 {
     /// <summary>
-    /// /api/v1/serveremoji: custom emojis of a server, with the status codes the frontend receives.
+    /// /api/v1/chatservers/{serverId}/emojis: custom emojis of a server, with the status codes the frontend receives.
     /// </summary>
     [Collection("IntegrationTests")]
-    public class ServerEmojiControllerTests : PermissionsControllerTestBase, IClassFixture<APIFixture>, IAsyncLifetime
+    public class ServerEmojisControllerTests : PermissionsControllerTestBase, IClassFixture<APIFixture>, IAsyncLifetime
     {
-        private const string EmojiUrl = "/api/v1/serveremoji";
 
         /// <summary>A valid 1x1 PNG.</summary>
         private static readonly byte[] TinyPng = Convert.FromBase64String(
@@ -33,7 +32,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
         private readonly ClearAllTables clearTables;
         private readonly ISaver<MediaFile> mediaFileSaver;
 
-        public ServerEmojiControllerTests(APIFixture apiFixture)
+        public ServerEmojisControllerTests(APIFixture apiFixture)
         {
             httpClient = apiFixture.CreateHttpsClient();
             container = apiFixture.AutofacRoot.BeginLifetimeScope();
@@ -69,10 +68,10 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             var serverId = Guid.NewGuid();
             var emojiId = Guid.NewGuid();
 
-            (await httpClient!.GetAsync($"{EmojiUrl}/{serverId}/emojis", ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-            (await httpClient!.PostAsJsonAsync($"{EmojiUrl}/{serverId}/emoji", new CreateServerEmojiRequest { Name = "hoot", MediaFileId = Guid.NewGuid() }, ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-            (await httpClient!.PutAsJsonAsync($"{EmojiUrl}/{serverId}/emoji/{emojiId}", new UpdateServerEmojiRequest { Name = "hoot" }, ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-            (await httpClient!.DeleteAsync($"{EmojiUrl}/{serverId}/emoji/{emojiId}", ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            (await httpClient!.GetAsync($"{ServersUrl}/{serverId}/emojis", ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            (await httpClient!.PostAsJsonAsync($"{ServersUrl}/{serverId}/emojis", new CreateServerEmojiRequest { Name = "hoot", MediaFileId = Guid.NewGuid() }, ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            (await httpClient!.PutAsJsonAsync($"{ServersUrl}/{serverId}/emojis/{emojiId}", new UpdateServerEmojiRequest { Name = "hoot" }, ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            (await httpClient!.DeleteAsync($"{ServersUrl}/{serverId}/emojis/{emojiId}", ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         }
 
         /// <summary>The same steps as the frontend: upload the image to /api/v1/files and create the emoji with its id.</summary>
@@ -99,14 +98,14 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             (await GetEmojisAsync(owner, server.Id, ct)).Should().ContainSingle().Which.Id.Should().Be(emoji.Id);
 
             // Rename
-            response = await SendAuthorizeHttpRequest(HttpMethod.Put, $"{EmojiUrl}/{server.Id}/emoji/{emoji.Id}", new UpdateServerEmojiRequest { Name = "owl" }, owner.AccessToken, ct);
+            response = await SendAuthorizeHttpRequest(HttpMethod.Put, $"{ServersUrl}/{server.Id}/emojis/{emoji.Id}", new UpdateServerEmojiRequest { Name = "owl" }, owner.AccessToken, ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             var renamed = (await response.Content.ReadFromJsonAsync<ServerEmojiDto>(ct))!;
             renamed.Name.Should().Be("owl");
             renamed.Url.Should().NotBeNullOrEmpty();
 
             // Delete
-            (await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{EmojiUrl}/{server.Id}/emoji/{emoji.Id}", owner.AccessToken, ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{ServersUrl}/{server.Id}/emojis/{emoji.Id}", owner.AccessToken, ct)).StatusCode.Should().Be(HttpStatusCode.OK);
             (await GetEmojisAsync(owner, server.Id, ct)).Should().BeEmpty();
         }
 
@@ -123,9 +122,9 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
 
             (await GetEmojisAsync(member, server.Id, ct)).Should().ContainSingle();
             (await CreateEmojiRequestAsync(member, server.Id, "mine", file.Id, ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-            (await SendAuthorizeHttpRequest(HttpMethod.Put, $"{EmojiUrl}/{server.Id}/emoji/{emoji.Id}", new UpdateServerEmojiRequest { Name = "renamed" }, member.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Put, $"{ServersUrl}/{server.Id}/emojis/{emoji.Id}", new UpdateServerEmojiRequest { Name = "renamed" }, member.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.Forbidden);
-            (await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{EmojiUrl}/{server.Id}/emoji/{emoji.Id}", member.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{ServersUrl}/{server.Id}/emojis/{emoji.Id}", member.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
             (await GetEmojisAsync(owner, server.Id, ct)).Should().ContainSingle().Which.Name.Should().Be("hoot");
@@ -144,9 +143,9 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             (await GetMyPermissionsAsync(member, server.Id, ct)).Should().Contain(ServerPermissionType.ManageEmojis);
 
             var emoji = await CreateEmojiAsync(member, server.Id, "hoot", ct);
-            (await SendAuthorizeHttpRequest(HttpMethod.Put, $"{EmojiUrl}/{server.Id}/emoji/{emoji.Id}", new UpdateServerEmojiRequest { Name = "renamed" }, member.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Put, $"{ServersUrl}/{server.Id}/emojis/{emoji.Id}", new UpdateServerEmojiRequest { Name = "renamed" }, member.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.OK);
-            (await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{EmojiUrl}/{server.Id}/emoji/{emoji.Id}", member.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{ServersUrl}/{server.Id}/emojis/{emoji.Id}", member.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.OK);
         }
 
@@ -160,7 +159,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             await CreateEmojiAsync(owner, server.Id, "hoot", ct);
             var file = await CreateMediaFileAsync(outsider.Id, ct: ct);
 
-            (await SendAuthorizeHttpRequest(HttpMethod.Get, $"{EmojiUrl}/{server.Id}/emojis", outsider.AccessToken, ct)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServersUrl}/{server.Id}/emojis", outsider.AccessToken, ct)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
             (await CreateEmojiRequestAsync(outsider, server.Id, "mine", file.Id, ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
 
@@ -203,9 +202,9 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             var server = await CreateApiServerAsync(owner, "server-test", ct);
             var missing = Guid.NewGuid();
 
-            (await SendAuthorizeHttpRequest(HttpMethod.Put, $"{EmojiUrl}/{server.Id}/emoji/{missing}", new UpdateServerEmojiRequest { Name = "renamed" }, owner.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Put, $"{ServersUrl}/{server.Id}/emojis/{missing}", new UpdateServerEmojiRequest { Name = "renamed" }, owner.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-            (await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{EmojiUrl}/{server.Id}/emoji/{missing}", owner.AccessToken, ct))
+            (await SendAuthorizeHttpRequest(HttpMethod.Delete, $"{ServersUrl}/{server.Id}/emojis/{missing}", owner.AccessToken, ct))
                 .StatusCode.Should().Be(HttpStatusCode.BadRequest);
         }
 
@@ -224,7 +223,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
         }
 
         private Task<HttpResponseMessage> CreateEmojiRequestAsync(ApiUser user, Guid serverId, string name, Guid mediaFileId, CancellationToken ct)
-            => SendAuthorizeHttpRequest(HttpMethod.Post, $"{EmojiUrl}/{serverId}/emoji", new CreateServerEmojiRequest { Name = name, MediaFileId = mediaFileId }, user.AccessToken, ct);
+            => SendAuthorizeHttpRequest(HttpMethod.Post, $"{ServersUrl}/{serverId}/emojis", new CreateServerEmojiRequest { Name = name, MediaFileId = mediaFileId }, user.AccessToken, ct);
 
         private async Task<ServerEmojiDto> CreateEmojiAsync(ApiUser user, Guid serverId, string name, CancellationToken ct)
         {
@@ -236,7 +235,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
 
         private async Task<List<ServerEmojiDto>> GetEmojisAsync(ApiUser user, Guid serverId, CancellationToken ct)
         {
-            var response = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{EmojiUrl}/{serverId}/emojis", user.AccessToken, ct);
+            var response = await SendAuthorizeHttpRequest(HttpMethod.Get, $"{ServersUrl}/{serverId}/emojis", user.AccessToken, ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             return (await response.Content.ReadFromJsonAsync<List<ServerEmojiDto>>(ct))!;
         }

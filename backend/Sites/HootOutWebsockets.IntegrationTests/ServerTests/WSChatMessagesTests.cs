@@ -126,23 +126,20 @@ namespace HootOut.HootOutWebsockets.IntegrationTests.ServerTests
             IChatChannelsService channelService = container.Resolve<IChatChannelsService>();
             var channel = await channelService.CreateChatChannelAsync(new CreateChatChannelRequest
             {
-                ChatServerId = server.Id,
                 Name = "test123"
-            }, userId1, ct);
+            }, server.Id, userId1, ct);
 
             var conversationId = channel.ChatConversationId;
 
             // Subscriptions are validated now: user 2 has to be a member of the server
             var invitation = await serverService.InviteMemberAsync(new InviteServerMemberRequest
             {
-                ChatServerId = server.Id,
                 Username = username2
-            }, userId1, ct);
+            }, server.Id, userId1, ct);
             await serverService.UpdateServerInvitationAsync(new UpdateServerInvitationRequest
             {
-                Id = invitation.Id,
                 Status = InvitationStatus.Accepted
-            }, userId2, ct);
+            }, invitation.Id, userId2, ct);
 
             WSConnectionManager? connectionManager = null;
             if (IconnectionManager is WSConnectionManager)
@@ -196,9 +193,8 @@ namespace HootOut.HootOutWebsockets.IntegrationTests.ServerTests
             // Subscriptions are validated now: the second subscription has to be a real channel of the server
             var otherChannel = await channelService.CreateChatChannelAsync(new CreateChatChannelRequest
             {
-                ChatServerId = server.Id,
                 Name = "test456"
-            }, userId1, ct);
+            }, server.Id, userId1, ct);
             Guid otherChannelId = otherChannel.ChatConversationId;
             await socket2.SendWithAckAsync(new WebSocketMessageDto
             {

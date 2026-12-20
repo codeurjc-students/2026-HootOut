@@ -235,15 +235,13 @@ namespace HootOut.ChatMessages.IntegrationTests.Services
 
             var invitation = await chatServerService.InviteMemberAsync(new InviteServerMemberRequest
             {
-                ChatServerId = server.Id,
                 Username = username2
-            }, userId, ct);
+            }, server.Id, userId, ct);
 
             await chatServerService.UpdateServerInvitationAsync(new UpdateServerInvitationRequest
             {
-                Id = invitation.Id,
                 Status = Contracts.Common.Enums.InvitationStatus.Accepted
-            }, userId2, ct);
+            }, invitation.Id, userId2, ct);
 
 
             var channel1 = new ChatChannel
@@ -380,7 +378,7 @@ namespace HootOut.ChatMessages.IntegrationTests.Services
             var (serverA, conversationA, ownerA, member) = await CreateServerWithChannelAndMemberAsync(ct);
             var ownerB = await permissions.CreateUserAsync(ct: ct);
             var serverB = await permissions.CreateServerAsync(ownerB.Id, "server B", ct);
-            var channelB = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "b", ChatServerId = serverB.Id }, ownerB.Id, ct);
+            var channelB = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "b" }, serverB.Id, ownerB.Id, ct);
             await permissions.JoinServerAsync(serverB.Id, ownerB.Id, member, ct);
             await permissions.RemoveAllPermissionsAsync(serverB.Id, ownerB.Id, member.Id, ct);
 
@@ -830,7 +828,7 @@ namespace HootOut.ChatMessages.IntegrationTests.Services
             var owner = await permissions.CreateUserAsync(ct: ct);
             var member = await permissions.CreateUserAsync(ct: ct);
             var server = await permissions.CreateServerAsync(owner.Id, ct: ct);
-            var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "general", ChatServerId = server.Id }, owner.Id, ct);
+            var channel = await chatChannelsService.CreateChatChannelAsync(new CreateChatChannelRequest { Name = "general" }, server.Id, owner.Id, ct);
             await permissions.JoinServerAsync(server.Id, owner.Id, member, ct);
             return (server, channel.ChatConversationId, owner, member);
         }

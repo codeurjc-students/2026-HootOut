@@ -64,7 +64,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             Guid chatConversationId = Guid.NewGuid();
             var response = await SendAuthorizeHttpRequest(
                 HttpMethod.Get,
-                $"/api/v1/chatMessages?chatConversationId={chatConversationId.ToString()}",
+                $"/api/v1/chatconversations/{chatConversationId}/messages",
                 auth?.AccessToken!,
                 ct
             );
@@ -94,9 +94,8 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
             IChatChannelsService channelService = container.Resolve<IChatChannelsService>();
             var channel = await channelService.CreateChatChannelAsync(new CreateChatChannelRequest
             {
-                ChatServerId = server.Id,
                 Name = "test123"
-            }, authorId, ct);
+            }, server.Id, authorId, ct);
 
             string content = "test1";
 
@@ -116,9 +115,8 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
 
             var channel2 = await channelService.CreateChatChannelAsync(new CreateChatChannelRequest
             {
-                ChatServerId = server2.Id,
                 Name = "test123"
-            }, authorId, ct);
+            }, server2.Id, authorId, ct);
 
             // store another message so there are more messages
             await chatMessageService.CreateChatMessageAsync(
@@ -131,7 +129,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
 
             var response = await SendAuthorizeHttpRequest(
                 HttpMethod.Get,
-                $"/api/v1/chatMessages?chatConversationId={channel.ChatConversationId.ToString()}",
+                $"/api/v1/chatconversations/{channel.ChatConversationId}/messages",
                 auth?.AccessToken!,
                 ct
             );
@@ -154,7 +152,7 @@ namespace HootOut.HootOutAPI.IntegrationTests.Controllers
 
             response = await SendAuthorizeHttpRequest(
                 HttpMethod.Get,
-                $"/api/v1/chatMessages?chatConversationId={Guid.NewGuid().ToString()}",
+                $"/api/v1/chatconversations/{Guid.NewGuid()}/messages",
                 auth?.AccessToken!,
                 ct
             );
