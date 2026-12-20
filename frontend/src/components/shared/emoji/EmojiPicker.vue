@@ -103,9 +103,9 @@
     emit('select', item)
   }
 
-  onMounted(() => {
+  onMounted(async () => {
     searchInput.value?.focus()
-    load()
+    await load()
   })
 </script>
 

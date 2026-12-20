@@ -79,12 +79,12 @@ describe('usePermissions', () => {
 
   it('uses only the permissions of the current server', async () => {
     const store = serverInfoStore()
-    await store.setCurrentServerSettings({ id: 'A' } as never)
+    store.setCurrentServerSettings({ id: 'A' } as never)
     setPermissions(...ALL_PERMISSIONS)
     const { hasPermissions } = usePermissions()
 
     // Admin in A. When the user opens B, nothing of A is kept
-    await store.setCurrentServerSettings({ id: 'B' } as never)
+    store.setCurrentServerSettings({ id: 'B' } as never)
 
     expect(hasPermissions(...ALL_PERMISSIONS)).toBe(false)
   })

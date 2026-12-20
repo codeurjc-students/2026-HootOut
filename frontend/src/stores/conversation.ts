@@ -87,7 +87,7 @@ export const conversationStore = defineStore('conversation', () => {
     setCurrentMessages(conversationId, pageResult.items)
   }
 
-  async function setCurrentMessages(conversationId: string, messages: ChatMessage[]) {
+  function setCurrentMessages(conversationId: string, messages: ChatMessage[]) {
     currentMessages.value = messages
     pendingMessages.value[conversationId] = {}
   }

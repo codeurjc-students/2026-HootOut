@@ -126,7 +126,7 @@
     }
   }
 
-  function onMessageKeydown(event: KeyboardEvent) {
+  async function onMessageKeydown(event: KeyboardEvent) {
     // Keys used by the open suggestions do not send the message
     if (autocomplete.onKeydown(event)) return
     // After picking an emoji the focus is back in the editor, with the picker still open
@@ -139,7 +139,7 @@
     if (event.key === 'Enter' && !event.isComposing) {
       // The message has one line: Enter (with Shift too) never adds a line break
       event.preventDefault()
-      if (!event.shiftKey) sendMessage()
+      if (!event.shiftKey) await sendMessage()
     }
   }
 

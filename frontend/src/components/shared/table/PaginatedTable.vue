@@ -155,6 +155,7 @@
           <tr class="border-bottom-1">
             <th
               v-for="header in headers"
+              :key="header.key"
               class="py-2"
               :class="header.canSort ? 'pointer' : ''"
               @click="
@@ -181,7 +182,7 @@
         <tbody class="overflow-y-auto">
           <tr v-for="row in tableRows" class="border-bottom-1 hover:background-light">
             <!-- data-label is shown next to the value in the mobile card layout -->
-            <td v-for="header in headers" class="py-4" :data-label="header.name">
+            <td v-for="header in headers" :key="header.key" class="py-4" :data-label="header.name">
               <!-- cell-<key> replaces the content of the cell (e.g. to add an icon) -->
               <slot :name="`cell-${header.key}`" :row="row">
                 {{ row[header.key].display }}

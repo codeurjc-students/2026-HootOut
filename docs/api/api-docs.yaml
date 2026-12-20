@@ -142,13 +142,14 @@ paths:
             text/json:
               schema:
                 $ref: '#/components/schemas/WSTicketResponse'
-  /api/v1/ChatChannels/getByServerId:
+  '/api/v1/ChatServers/{serverId}/channels':
     get:
       tags:
         - ChatChannels
       parameters:
         - name: serverId
-          in: query
+          in: path
+          required: true
           schema:
             type: string
             format: uuid
@@ -171,10 +172,16 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/ChatChannelDto'
-  /api/v1/ChatChannels:
     post:
       tags:
         - ChatChannels
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       requestBody:
         content:
           application/json:
@@ -199,9 +206,17 @@ paths:
             text/json:
               schema:
                 $ref: '#/components/schemas/ChatChannelDto'
+  '/api/v1/ChatChannels/{channelId}':
     put:
       tags:
         - ChatChannels
+      parameters:
+        - name: channelId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       requestBody:
         content:
           application/json:
@@ -226,12 +241,11 @@ paths:
             text/json:
               schema:
                 $ref: '#/components/schemas/ChatChannelDto'
-  '/api/v1/ChatChannels/{id}':
     delete:
       tags:
         - ChatChannels
       parameters:
-        - name: id
+        - name: channelId
           in: path
           required: true
           schema:
@@ -253,12 +267,12 @@ paths:
               schema:
                 type: string
                 format: uuid
-  '/api/v1/ChatConversations/direct/{id}':
+  '/api/v1/ChatConversations/direct/{conversationId}':
     get:
       tags:
         - ChatConversations
       parameters:
-        - name: id
+        - name: conversationId
           in: path
           required: true
           schema:
@@ -277,13 +291,14 @@ paths:
             text/json:
               schema:
                 $ref: '#/components/schemas/DirectConversationDto'
-  /api/v1/ChatMessages:
+  '/api/v1/ChatConversations/{conversationId}/messages':
     get:
       tags:
         - ChatMessages
       parameters:
-        - name: chatConversationId
-          in: query
+        - name: conversationId
+          in: path
+          required: true
           schema:
             type: string
             format: uuid
@@ -418,6 +433,29 @@ paths:
             text/json:
               schema:
                 $ref: '#/components/schemas/ChatServerDto'
+    get:
+      tags:
+        - ChatServers
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/ChatServerDto'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatServerDto'
+            text/json:
+              schema:
+                $ref: '#/components/schemas/ChatServerDto'
   '/api/v1/ChatServers/{serverId}/invitations':
     get:
       tags:
@@ -469,6 +507,30 @@ paths:
             text/json:
               schema:
                 $ref: '#/components/schemas/ServerInvitationDtoPageResult'
+    post:
+      tags:
+        - ChatServers
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InviteServerMemberRequest'
+          text/json:
+            schema:
+              $ref: '#/components/schemas/InviteServerMemberRequest'
+          application/*+json:
+            schema:
+              $ref: '#/components/schemas/InviteServerMemberRequest'
+      responses:
+        '200':
+          description: OK
   /api/v1/ChatServers/invitations:
     get:
       tags:
@@ -509,27 +571,17 @@ paths:
             text/json:
               schema:
                 $ref: '#/components/schemas/ServerInvitationDtoPageResult'
-  /api/v1/ChatServers/invitation:
-    post:
-      tags:
-        - ChatServers
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/InviteServerMemberRequest'
-          text/json:
-            schema:
-              $ref: '#/components/schemas/InviteServerMemberRequest'
-          application/*+json:
-            schema:
-              $ref: '#/components/schemas/InviteServerMemberRequest'
-      responses:
-        '200':
-          description: OK
+  '/api/v1/ChatServers/invitations/{invitationId}':
     put:
       tags:
         - ChatServers
+      parameters:
+        - name: invitationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       requestBody:
         content:
           application/json:
@@ -615,12 +667,12 @@ paths:
       responses:
         '200':
           description: OK
-  '/api/v1/ChatServers/{id}/members/online':
+  '/api/v1/ChatServers/{serverId}/members/online':
     get:
       tags:
         - ChatServers
       parameters:
-        - name: id
+        - name: serverId
           in: path
           required: true
           schema:
@@ -639,12 +691,12 @@ paths:
             text/json:
               schema:
                 $ref: '#/components/schemas/OnlineServerMembersDto'
-  '/api/v1/ChatServers/{id}/members/offline':
+  '/api/v1/ChatServers/{serverId}/members/offline':
     get:
       tags:
         - ChatServers
       parameters:
-        - name: id
+        - name: serverId
           in: path
           required: true
           schema:
@@ -681,30 +733,6 @@ paths:
             text/json:
               schema:
                 $ref: '#/components/schemas/ServerMemberDtoPageResult'
-  '/api/v1/ChatServers/{id}':
-    get:
-      tags:
-        - ChatServers
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-      responses:
-        '200':
-          description: OK
-          content:
-            text/plain:
-              schema:
-                $ref: '#/components/schemas/ChatServerDto'
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ChatServerDto'
-            text/json:
-              schema:
-                $ref: '#/components/schemas/ChatServerDto'
   /api/v1/Files:
     post:
       tags:
@@ -852,9 +880,17 @@ paths:
             text/json:
               schema:
                 $ref: '#/components/schemas/FriendRequestDto'
+  '/api/v1/Friends/requests/{requestId}':
     put:
       tags:
         - Friends
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       requestBody:
         content:
           application/json:
@@ -924,7 +960,7 @@ paths:
             text/json:
               schema:
                 $ref: '#/components/schemas/UserFriendResponsePageResult'
-  '/api/v1/ServerEmoji/{serverId}/emojis':
+  '/api/v1/ChatServers/{serverId}/emojis':
     get:
       tags:
         - ServerEmoji
@@ -954,7 +990,6 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/ServerEmojiDto'
-  '/api/v1/ServerEmoji/{serverId}/emoji':
     post:
       tags:
         - ServerEmoji
@@ -989,7 +1024,7 @@ paths:
             text/json:
               schema:
                 $ref: '#/components/schemas/ServerEmojiDto'
-  '/api/v1/ServerEmoji/{serverId}/emoji/{emojiId}':
+  '/api/v1/ChatServers/{serverId}/emojis/{emojiId}':
     put:
       tags:
         - ServerEmoji
@@ -1049,7 +1084,7 @@ paths:
       responses:
         '200':
           description: OK
-  '/api/v1/ServerRole/{serverId}/role':
+  '/api/v1/ChatServers/{serverId}/roles':
     post:
       tags:
         - ServerRole
@@ -1084,7 +1119,57 @@ paths:
             text/json:
               schema:
                 $ref: '#/components/schemas/ServerRoleDto'
-  '/api/v1/ServerRole/{serverId}/role/{roleId}':
+    get:
+      tags:
+        - ServerRole
+      parameters:
+        - name: Next
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: SortBy
+          in: query
+          schema:
+            type: string
+        - name: Descending
+          in: query
+          schema:
+            type: boolean
+        - name: PageSize
+          in: query
+          schema:
+            type: integer
+            format: int32
+        - name: Search
+          in: query
+          schema:
+            type: string
+        - name: Size
+          in: query
+          schema:
+            type: integer
+            format: int32
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/ServerRoleDtoPageResult'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerRoleDtoPageResult'
+            text/json:
+              schema:
+                $ref: '#/components/schemas/ServerRoleDtoPageResult'
+  '/api/v1/ChatServers/{serverId}/roles/{roleId}':
     put:
       tags:
         - ServerRole
@@ -1173,59 +1258,8 @@ paths:
             text/json:
               schema:
                 $ref: '#/components/schemas/ServerRoleDto'
-  '/api/v1/ServerRole/{serverId}/roles':
-    get:
-      tags:
-        - ServerRole
-      parameters:
-        - name: Next
-          in: query
-          schema:
-            type: string
-            format: uuid
-        - name: SortBy
-          in: query
-          schema:
-            type: string
-        - name: Descending
-          in: query
-          schema:
-            type: boolean
-        - name: PageSize
-          in: query
-          schema:
-            type: integer
-            format: int32
-        - name: Search
-          in: query
-          schema:
-            type: string
-        - name: Size
-          in: query
-          schema:
-            type: integer
-            format: int32
-        - name: serverId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-      responses:
-        '200':
-          description: OK
-          content:
-            text/plain:
-              schema:
-                $ref: '#/components/schemas/ServerRoleDtoPageResult'
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ServerRoleDtoPageResult'
-            text/json:
-              schema:
-                $ref: '#/components/schemas/ServerRoleDtoPageResult'
-  '/api/v1/ServerRole/{serverId}/role/{roleId}/member':
-    post:
+  '/api/v1/ChatServers/{serverId}/roles/{roleId}/members/{memberId}':
+    put:
       tags:
         - ServerRole
       parameters:
@@ -1241,17 +1275,12 @@ paths:
           schema:
             type: string
             format: uuid
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AddMemberToRoleRequest'
-          text/json:
-            schema:
-              $ref: '#/components/schemas/AddMemberToRoleRequest'
-          application/*+json:
-            schema:
-              $ref: '#/components/schemas/AddMemberToRoleRequest'
+        - name: memberId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       responses:
         '200':
           description: OK
@@ -1265,121 +1294,6 @@ paths:
             text/json:
               schema:
                 $ref: '#/components/schemas/MemberRoleDto'
-  '/api/v1/ServerRole/{serverId}/role/{roleId}/members':
-    get:
-      tags:
-        - ServerRole
-      parameters:
-        - name: Next
-          in: query
-          schema:
-            type: string
-            format: uuid
-        - name: SortBy
-          in: query
-          schema:
-            type: string
-        - name: Descending
-          in: query
-          schema:
-            type: boolean
-        - name: PageSize
-          in: query
-          schema:
-            type: integer
-            format: int32
-        - name: Search
-          in: query
-          schema:
-            type: string
-        - name: Size
-          in: query
-          schema:
-            type: integer
-            format: int32
-        - name: serverId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-        - name: roleId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-      responses:
-        '200':
-          description: OK
-          content:
-            text/plain:
-              schema:
-                $ref: '#/components/schemas/MemberRoleDtoPageResult'
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MemberRoleDtoPageResult'
-            text/json:
-              schema:
-                $ref: '#/components/schemas/MemberRoleDtoPageResult'
-  '/api/v1/ServerRole/{serverId}/role/{roleId}/nonMembers':
-    get:
-      tags:
-        - ServerRole
-      parameters:
-        - name: Next
-          in: query
-          schema:
-            type: string
-            format: uuid
-        - name: SortBy
-          in: query
-          schema:
-            type: string
-        - name: Descending
-          in: query
-          schema:
-            type: boolean
-        - name: PageSize
-          in: query
-          schema:
-            type: integer
-            format: int32
-        - name: Search
-          in: query
-          schema:
-            type: string
-        - name: Size
-          in: query
-          schema:
-            type: integer
-            format: int32
-        - name: serverId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-        - name: roleId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-      responses:
-        '200':
-          description: OK
-          content:
-            text/plain:
-              schema:
-                $ref: '#/components/schemas/ServerMemberDtoPageResult'
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ServerMemberDtoPageResult'
-            text/json:
-              schema:
-                $ref: '#/components/schemas/ServerMemberDtoPageResult'
-  '/api/v1/ServerRole/{serverId}/role/{roleId}/member/{memberId}':
     delete:
       tags:
         - ServerRole
@@ -1405,7 +1319,121 @@ paths:
       responses:
         '200':
           description: OK
-  '/api/v1/ServerRole/{serverId}/role/{roleId}/permissions':
+  '/api/v1/ChatServers/{serverId}/roles/{roleId}/members':
+    get:
+      tags:
+        - ServerRole
+      parameters:
+        - name: Next
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: SortBy
+          in: query
+          schema:
+            type: string
+        - name: Descending
+          in: query
+          schema:
+            type: boolean
+        - name: PageSize
+          in: query
+          schema:
+            type: integer
+            format: int32
+        - name: Search
+          in: query
+          schema:
+            type: string
+        - name: Size
+          in: query
+          schema:
+            type: integer
+            format: int32
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: roleId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/MemberRoleDtoPageResult'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberRoleDtoPageResult'
+            text/json:
+              schema:
+                $ref: '#/components/schemas/MemberRoleDtoPageResult'
+  '/api/v1/ChatServers/{serverId}/roles/{roleId}/nonMembers':
+    get:
+      tags:
+        - ServerRole
+      parameters:
+        - name: Next
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: SortBy
+          in: query
+          schema:
+            type: string
+        - name: Descending
+          in: query
+          schema:
+            type: boolean
+        - name: PageSize
+          in: query
+          schema:
+            type: integer
+            format: int32
+        - name: Search
+          in: query
+          schema:
+            type: string
+        - name: Size
+          in: query
+          schema:
+            type: integer
+            format: int32
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: roleId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/ServerMemberDtoPageResult'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerMemberDtoPageResult'
+            text/json:
+              schema:
+                $ref: '#/components/schemas/ServerMemberDtoPageResult'
+  '/api/v1/ChatServers/{serverId}/roles/{roleId}/permissions':
     get:
       tags:
         - ServerRole
@@ -1487,7 +1515,7 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/RolePermissionDto'
-  '/api/v1/ServerRole/{serverId}/permissions':
+  '/api/v1/ChatServers/{serverId}/permissions':
     get:
       tags:
         - ServerRole
@@ -1517,7 +1545,7 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/ServerPermissionType'
-  '/api/v1/ServerSticker/{serverId}/stickers':
+  '/api/v1/ChatServers/{serverId}/stickers':
     get:
       tags:
         - ServerSticker
@@ -1547,7 +1575,6 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/ServerStickerDto'
-  '/api/v1/ServerSticker/{serverId}/sticker':
     post:
       tags:
         - ServerSticker
@@ -1582,7 +1609,7 @@ paths:
             text/json:
               schema:
                 $ref: '#/components/schemas/ServerStickerDto'
-  '/api/v1/ServerSticker/{serverId}/sticker/{stickerId}':
+  '/api/v1/ChatServers/{serverId}/stickers/{stickerId}':
     put:
       tags:
         - ServerSticker
@@ -1689,13 +1716,6 @@ paths:
                 $ref: '#/components/schemas/PictureDto'
 components:
   schemas:
-    AddMemberToRoleRequest:
-      type: object
-      properties:
-        serverMemberId:
-          type: string
-          format: uuid
-      additionalProperties: false
     AuthRefreshRequest:
       type: object
       properties:
@@ -1905,9 +1925,6 @@ components:
         name:
           type: string
           nullable: true
-        chatServerId:
-          type: string
-          format: uuid
       additionalProperties: false
     CreateChatServerRequest:
       type: object
@@ -2038,9 +2055,6 @@ components:
     InviteServerMemberRequest:
       type: object
       properties:
-        chatServerId:
-          type: string
-          format: uuid
         username:
           type: string
           nullable: true
@@ -2372,9 +2386,6 @@ components:
     UpdateChatChannelRequest:
       type: object
       properties:
-        id:
-          type: string
-          format: uuid
         name:
           type: string
           nullable: true
@@ -2393,9 +2404,6 @@ components:
     UpdateFriendRequest:
       type: object
       properties:
-        id:
-          type: string
-          format: uuid
         status:
           $ref: '#/components/schemas/InvitationStatus'
       additionalProperties: false
@@ -2437,9 +2445,6 @@ components:
     UpdateServerInvitationRequest:
       type: object
       properties:
-        id:
-          type: string
-          format: uuid
         status:
           $ref: '#/components/schemas/InvitationStatus'
       additionalProperties: false

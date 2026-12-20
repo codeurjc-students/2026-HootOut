@@ -1,5 +1,9 @@
-## [0.2.0] - Unreleased
+## [0.2.0] - 2026/12/20
 
+#### Added
+
+- Added custom Stickers in Servers. Users can upload images to a Server and send them as Stickers. Messages can be of type "text" or "sticker"
+- Added custom Emojis in Servers. Users can upload images to a Server and send them as part of the messages as Emojis.
 - Added roles and permissions in Servers. Users can create roles, assign members and permissions to a role.
 - Users can see the connection status (connected or disconnected) of friends and server members.
 - Users can see the profile picture of friends, server members and in direct messages.

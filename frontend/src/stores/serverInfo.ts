@@ -78,7 +78,7 @@ export const serverInfoStore = defineStore('serverInfo', () => {
     }
   }
 
-  async function setCurrentServerSettings(server: ChatServer | undefined) {
+  function setCurrentServerSettings(server: ChatServer | undefined) {
     // The permissions of the previous server are not valid in this one
     if (currentServer.value?.id !== server?.id) serverPermissions.value = []
     currentServer.value = server
