@@ -72,7 +72,7 @@ async function storeWithServer(
   openChannelId?: string
 ) {
   const store = serverInfoStore()
-  await store.setCurrentServerSettings({
+  store.setCurrentServerSettings({
     id: 's1',
     name: 'My Server',
     channels,
@@ -363,7 +363,7 @@ describe('serverInfoStore', () => {
     it('sets the server of the settings page without any request', async () => {
       const store = serverInfoStore()
 
-      await store.setCurrentServerSettings({ id: 's1' } as ChatServer)
+      store.setCurrentServerSettings({ id: 's1' } as ChatServer)
 
       expect(store.currentServer).toEqual({ id: 's1' })
       expect(serverService.getServerById).not.toHaveBeenCalled()
@@ -394,7 +394,7 @@ describe('serverInfoStore', () => {
     it('shows no channels when the server has none', async () => {
       const store = serverInfoStore()
       store.setServerChannels([general])
-      await store.setCurrentServerSettings({ id: 's1' } as ChatServer)
+      store.setCurrentServerSettings({ id: 's1' } as ChatServer)
 
       await store.fetchServerChannels(store.currentServer!)
 
@@ -504,7 +504,7 @@ describe('serverInfoStore', () => {
 
     it('drops the permissions of the previous server while the new server is loading', async () => {
       const store = serverInfoStore()
-      await store.setCurrentServerSettings(A)
+      store.setCurrentServerSettings(A)
       store.serverPermissions = ADMIN
       const server = deferred<ChatServer>()
       serverService.getServerById.mockReturnValueOnce(server.promise)
@@ -519,7 +519,7 @@ describe('serverInfoStore', () => {
 
     it('keeps the permissions when the same server is loaded again', async () => {
       const store = serverInfoStore()
-      await store.setCurrentServerSettings(A)
+      store.setCurrentServerSettings(A)
       store.serverPermissions = ADMIN
       const server = deferred<ChatServer>()
       serverService.getServerById.mockReturnValueOnce(server.promise)
@@ -535,7 +535,7 @@ describe('serverInfoStore', () => {
 
     it('does not keep the permissions of the previous server when the new ones fail', async () => {
       const store = serverInfoStore()
-      await store.setCurrentServerSettings(A)
+      store.setCurrentServerSettings(A)
       store.serverPermissions = ADMIN
       serverService.getServerById.mockResolvedValueOnce(B)
       permissionsService.getUserPermissions.mockRejectedValueOnce(new ApiError(400, 'No access'))
@@ -547,13 +547,13 @@ describe('serverInfoStore', () => {
 
     it('ignores the permissions of a server the user already left', async () => {
       const store = serverInfoStore()
-      await store.setCurrentServerSettings(A)
+      store.setCurrentServerSettings(A)
       const permissionsOfA = deferred<ServerPermissionType[]>()
       permissionsService.getUserPermissions.mockReturnValueOnce(permissionsOfA.promise)
 
       const loadingA = store.getCurrentServerPermissions()
       // The user opens B before the permissions of A arrive
-      await store.setCurrentServerSettings(B)
+      store.setCurrentServerSettings(B)
       permissionsService.getUserPermissions.mockResolvedValueOnce([])
       await store.getCurrentServerPermissions()
       permissionsOfA.resolve(ADMIN)
@@ -565,10 +565,10 @@ describe('serverInfoStore', () => {
 
     it('setCurrentServerSettings drops the permissions when the server changes', async () => {
       const store = serverInfoStore()
-      await store.setCurrentServerSettings(A)
+      store.setCurrentServerSettings(A)
       store.serverPermissions = ADMIN
 
-      await store.setCurrentServerSettings(B)
+      store.setCurrentServerSettings(B)
 
       expect(store.serverPermissions).toEqual([])
       expect(permissionsService.getUserPermissions).not.toHaveBeenCalled()
@@ -576,20 +576,20 @@ describe('serverInfoStore', () => {
 
     it('setCurrentServerSettings keeps the permissions for the same server', async () => {
       const store = serverInfoStore()
-      await store.setCurrentServerSettings(A)
+      store.setCurrentServerSettings(A)
       store.serverPermissions = ADMIN
 
-      await store.setCurrentServerSettings({ ...A, name: 'Renamed' })
+      store.setCurrentServerSettings({ ...A, name: 'Renamed' })
 
       expect(store.serverPermissions).toEqual(ADMIN)
     })
 
     it('setCurrentServerSettings(undefined) (direct conversations) drops the permissions', async () => {
       const store = serverInfoStore()
-      await store.setCurrentServerSettings(A)
+      store.setCurrentServerSettings(A)
       store.serverPermissions = ADMIN
 
-      await store.setCurrentServerSettings(undefined)
+      store.setCurrentServerSettings(undefined)
 
       expect(store.serverPermissions).toEqual([])
     })
@@ -603,7 +603,7 @@ describe('serverInfoStore', () => {
 
     it('getCurrentServerPermissions loads and returns the permissions of the current server', async () => {
       const store = serverInfoStore()
-      await store.setCurrentServerSettings(B)
+      store.setCurrentServerSettings(B)
       permissionsService.getUserPermissions.mockResolvedValueOnce([
         ServerPermissionType.ModifyRoles,
       ])

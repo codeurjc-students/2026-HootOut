@@ -54,7 +54,7 @@
     }
   }
 
-  async function cleanForm() {
+  function cleanForm() {
     formErrors.value = new Map()
     form.username = ''
     submitting.value = false

@@ -61,7 +61,7 @@
   }
 
   async function onCreateRoleSuccess(role: ServerRole) {
-    router.push({ name: 'roleSettings', params: { roleId: role.id } })
+    await router.push({ name: 'roleSettings', params: { roleId: role.id } })
   }
 </script>
 

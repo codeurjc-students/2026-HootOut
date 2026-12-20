@@ -81,7 +81,7 @@
     try {
       const id = await PermissionsService.deleteServerRole(currentServer.value?.id, role.value?.id)
       notify.success(`Deleted role ${form.name.trim()}`)
-      router.push({ name: 'serverRoles' })
+      await router.push({ name: 'serverRoles' })
     } catch (err) {
       error.value = errorMessage(err)
     } finally {

@@ -57,7 +57,7 @@ import {
 
 // Each test creates its own server: user1 (page) is the owner and user2 (secondPage) a member.
 // The setup goes through the UI of the owner, so these tests also cover the roles pages
-
+test.describe.configure({ mode: 'parallel' })
 test.describe('server owner (admin)', () => {
   test('sees every action of the server', async ({ page: owner, secondPage, secondAccount }) => {
     const { server, channel } = await setupChannelWithTwoUsers(

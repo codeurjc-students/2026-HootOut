@@ -92,7 +92,7 @@
     fileInput.value?.click()
   }
 
-  async function cleanForm() {
+  function cleanForm() {
     formErrors.value = new Map()
     submitting.value = false
     profilePicture.value = undefined

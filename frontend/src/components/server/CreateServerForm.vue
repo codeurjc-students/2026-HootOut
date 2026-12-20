@@ -90,7 +90,7 @@
     fileInput.value?.click()
   }
 
-  async function cleanForm() {
+  function cleanForm() {
     formErrors.value = new Map()
     error.value = ''
     form.name = ''
