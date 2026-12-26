@@ -101,6 +101,7 @@
     >
       <div
         v-for="permission in permissionsToEdit"
+        :key="permission.value"
         class="flex justify-between p-4 border-bottom-1 hover:background-light"
       >
         <div>

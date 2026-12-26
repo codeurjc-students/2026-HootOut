@@ -18,7 +18,6 @@
   watch(
     () => route.name,
     async (name) => {
-      serverInfo.setCurrentServer
       if (name == 'userSettings') {
         mobileClass.value = 'settings-list'
       } else {
