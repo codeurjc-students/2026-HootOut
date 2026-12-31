@@ -18,7 +18,6 @@
   watch(
     () => route.name,
     async (name) => {
-      serverInfo.setCurrentServer
       if (name == 'userSettings') {
         mobileClass.value = 'settings-list'
       } else {
@@ -55,8 +54,8 @@
 
 <style>
   .user-settings {
-    max-height: calc(100vh - var(--navbar-height));
-    height: calc(100vh - var(--navbar-height));
+    max-height: calc(var(--app-height) - var(--navbar-height));
+    height: calc(var(--app-height) - var(--navbar-height));
   }
 
   @media (max-width: 520px) {

@@ -207,7 +207,7 @@ describe('ServerSettingsProfile.vue', () => {
       expect(nameInput(wrapper).element.value).toBe('My Server')
       expect(nameInput(wrapper).attributes('maxlength')).toBe('50')
       expect(pictureSrc(wrapper)).toBe('https://media.test/old.png')
-      expect(wrapper.find('#change-server-picture').text()).toBe('Change Profile picture')
+      expect(wrapper.find('#change-server-picture').text()).toBe('Change Profile Picture')
       expect(wrapper.text()).toContain('A server to talk about Vue')
       expect(wrapper.text()).toContain(dateTimeMapper('2026-11-05T10:42:00Z'))
     })

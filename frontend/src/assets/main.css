@@ -8,8 +8,11 @@
   box-sizing: border-box;
 }
 
+:root { --app-height: 100vh; }
+@supports (height: 100dvh) { :root { --app-height: 100dvh; } }
+
 body {
-  min-height: 100vh;
+  min-height: var(--app-height);
   color: rgb(var(--color-text));
   background: rgb(var(--color-background));
   transition:
