@@ -19,7 +19,7 @@
         <NavbarUser />
       </div>
     </nav>
-    <section id="main-content">
+    <section id="main-content" class="min-w-0">
       <slot v-if="user?.id" />
     </section>
   </div>

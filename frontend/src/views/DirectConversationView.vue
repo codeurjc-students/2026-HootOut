@@ -71,7 +71,7 @@
 </script>
 
 <template>
-  <section class="chat-layout grid grid-cols-[100px_300px_1fr]" :class="mobileClass">
+  <section class="chat-layout grid grid-cols-[100px_300px_minmax(0,1fr)]" :class="mobileClass">
     <ChatSideBar class="chat-side-bar" :class="mobileClass" />
     <FriendsBar
       class="chat-left-bar grid grid-rows-[auto_auto_1fr] rounded-l-[30px] background-soft max-sm:rounded-[30px]"
@@ -104,11 +104,11 @@
 
   @media (width < 520px) {
     .chat-layout.view-chat {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
 
     .chat-layout.view-channels {
-      grid-template-columns: 80px 1fr;
+      grid-template-columns: 80px minmax(0, 1fr);
     }
 
     .chat-side-bar.view-chat {

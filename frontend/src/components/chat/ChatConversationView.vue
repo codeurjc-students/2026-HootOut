@@ -19,7 +19,7 @@
   <div
     v-if="chatName"
     id="chat"
-    class="chat-conversation grid grid-rows-[auto_1fr_auto] border-1 background-primary"
+    class="chat-conversation grid min-w-0 grid-rows-[auto_1fr_auto] border-1 background-primary"
   >
     <ChatInfo :chat-name="chatName" :back-link="backLink"> <slot></slot></ChatInfo>
     <ChatMessages />
@@ -34,5 +34,6 @@
 <style>
   .chat-conversation {
     max-height: calc(var(--app-height) - var(--navbar-height));
+    grid-template-columns: minmax(0, 1fr);
   }
 </style>

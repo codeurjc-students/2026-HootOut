@@ -53,7 +53,7 @@
 
 <template>
   <section
-    class="chat-layout grid grid-cols-[100px_300px_1fr]"
+    class="chat-layout grid grid-cols-[100px_300px_minmax(0,1fr)]"
     :class="[mobileClass, { 'with-members': currentServer }]"
   >
     <ChatSideBar class="chat-side-bar" :class="mobileClass" />
@@ -95,7 +95,7 @@
 
   @media (width >= 1280px) {
     .chat-layout.with-members {
-      grid-template-columns: 100px 300px 1fr 240px;
+      grid-template-columns: 100px 300px minmax(0, 1fr) 240px;
     }
 
     .chat-members {
@@ -105,11 +105,11 @@
 
   @media (width < 520px) {
     .chat-layout.view-chat {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
 
     .chat-layout.view-channels {
-      grid-template-columns: 80px 1fr;
+      grid-template-columns: 80px minmax(0, 1fr);
     }
 
     .chat-side-bar.view-chat {
