@@ -4,7 +4,7 @@ HootOut aims to be an instant messaging application where you can chat with dire
 
 ## Functional Goals:
 
-The goals of this project are that users can send messages to other users. They can send them via direct messages or in group chats called "Servers".
+The main goal of this project is that users can send messages to other users. They can send them via direct messages or in group chats called "Servers".
 
 - Add other users as friends so you can send direct messages to them.
 - Send emojis, gifs, images, videos, audio and files.

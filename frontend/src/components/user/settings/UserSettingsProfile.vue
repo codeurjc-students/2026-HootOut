@@ -126,7 +126,7 @@
           class="pointer button-action py-1! md:w-fit"
           @click="async () => await selectFile()"
         >
-          Change Profile picture
+          Change Profile Picture
         </button>
         <input
           id="file-input"

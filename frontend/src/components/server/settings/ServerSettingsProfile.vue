@@ -155,7 +155,7 @@
           :disabled="uploading || submitting"
           @click="selectFile"
         >
-          {{ uploading ? 'Uploading...' : 'Change Profile picture' }}
+          {{ uploading ? 'Uploading...' : 'Change Profile Picture' }}
         </button>
         <input
           id="server-picture-input"

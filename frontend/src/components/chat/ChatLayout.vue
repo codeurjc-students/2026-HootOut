@@ -58,7 +58,7 @@
   >
     <ChatSideBar class="chat-side-bar" :class="mobileClass" />
     <ChatLeftBar
-      class="chat-left-bar grid-rows-[auto_auto_minmax(0, 1fr)] grid rounded-l-[30px] background-soft max-sm:rounded-[30px]"
+      class="chat-left-bar grid grid-rows-[auto_auto_minmax(0,1fr)] rounded-l-[30px] background-soft max-sm:rounded-[30px]"
       :class="mobileClass"
     />
     <ChatConversationView
