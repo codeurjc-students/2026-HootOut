@@ -58,7 +58,7 @@
   >
     <ChatSideBar class="chat-side-bar" :class="mobileClass" />
     <ChatLeftBar
-      class="chat-left-bar grid grid-rows-[auto_auto_1fr] rounded-l-[30px] background-soft max-sm:rounded-[30px]"
+      class="chat-left-bar grid-rows-[auto_auto_minmax(0, 1fr)] grid rounded-l-[30px] background-soft max-sm:rounded-[30px]"
       :class="mobileClass"
     />
     <ChatConversationView
@@ -77,12 +77,12 @@
 
 <style>
   .chat-layout {
-    max-height: calc(100vh - var(--navbar-height));
-    height: calc(100vh - var(--navbar-height));
+    max-height: calc(var(--app-height) - var(--navbar-height));
+    height: calc(var(--app-height) - var(--navbar-height));
   }
 
   .chat-left-bar {
-    max-height: calc(100vh - var(--navbar-height));
+    max-height: calc(var(--app-height) - var(--navbar-height));
     /* A grid item is at least as wide as its content: a long username would make it wider
        than its 300px column and the chat would cover its right side (e.g. its buttons) */
     min-width: 0;

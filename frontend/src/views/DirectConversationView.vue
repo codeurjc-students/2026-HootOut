@@ -92,12 +92,12 @@
 
 <style>
   .chat-layout {
-    max-height: calc(100vh - var(--navbar-height));
-    height: calc(100vh - var(--navbar-height));
+    max-height: calc(var(--app-height) - var(--navbar-height));
+    height: calc(var(--app-height) - var(--navbar-height));
   }
 
   .chat-left-bar {
-    max-height: calc(100vh - var(--navbar-height));
+    max-height: calc(var(--app-height) - var(--navbar-height));
     min-width: 0;
     grid-template-columns: minmax(0, 1fr);
   }

@@ -221,7 +221,7 @@
 </script>
 
 <template>
-  <div class="max-w-screen pt-2 border-top-1">
+  <div class="max-w-screen pt-2 border-top-1 md:max-w-full">
     <FilePreviewList
       v-if="attachments.length > 0"
       :files="attachments"
@@ -260,7 +260,7 @@
         />
       </div>
       <div
-        class="max-width-full m-0 flex h-12 items-center rounded-[10px] border-1 background-primary p-3 md:mx-auto md:max-w-[80%]"
+        class="itemSs-center m-0 flex h-12 max-w-full rounded-[10px] border-1 background-primary p-3 md:mx-auto md:max-w-[80%]"
       >
         <div id="message-box-icons" class="flex items-center">
           <button

@@ -9,10 +9,7 @@
 </script>
 
 <template>
-  <div
-    id="home-layout"
-    class="mx-auto my-0 grid h-screen max-h-screen w-screen grid-rows-[5rem_1fr]"
-  >
+  <div id="home-layout" class="mx-auto my-0 grid h-dvh max-h-dvh w-screen grid-rows-[5rem_1fr]">
     <nav class="flex max-h-20 content-between items-center background-primary px-[10vw]">
       <RouterLink to="/" class="pointer">
         <img id="home-navbar-logo" class="h-10" :src="navbarLogo" alt="HootOutLogo" />

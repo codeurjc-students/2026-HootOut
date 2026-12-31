@@ -33,6 +33,6 @@
 
 <style>
   .chat-conversation {
-    max-height: calc(100vh - var(--navbar-height));
+    max-height: calc(var(--app-height) - var(--navbar-height));
   }
 </style>

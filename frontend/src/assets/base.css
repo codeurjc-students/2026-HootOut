@@ -254,16 +254,16 @@
 /* Settings responsive menus */
 
 .settings-container {
-  max-height: calc(100vh - var(--navbar-height));
-  height: calc(100vh - var(--navbar-height));
+  max-height: calc(var(--app-height) - var(--navbar-height));
+  height: calc(var(--app-height) - var(--navbar-height));
 }
 
 .settings-view {
-  max-height: calc(100vh - var(--navbar-height));
+  max-height: calc(var(--app-height) - var(--navbar-height));
 }
 
 .settings-side-bar {
-  max-height: calc(100vh - var(--navbar-height));
+  max-height: calc(var(--app-height) - var(--navbar-height));
 }
 
 @media (width < 520px) {
